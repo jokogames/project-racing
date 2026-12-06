@@ -1,0 +1,44 @@
+# Puts main's car tuning (server/data/car.ron) on the machine, and nothing else: the server reads
+# the file again every second, so the next race drives with it, in about a minute rather than a
+# whole deployment's fifteen. For calibrating the handling in rounds (docs/simulation.md#tuning);
+# the clients follow, the tuning being sent to them in the lobby state. A tuning the server finds
+# invalid is reported in its log and ignored, the old one kept.
+# Started by hand; needs the same DEPLOY_HOST variable and DEPLOY_SSH_KEY secret as Deploy.
+name: Tune the car
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  tune:
+    if: vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    env:
+      HOST: ${{ vars.DEPLOY_HOST }}
+      NAME: project-racing
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      # Copied beside the live file and renamed over it, so the server never reads half a file.
+      - name: Upload the tuning
+        run: |
+          scp -i ~/.ssh/deploy -o BatchMode=yes server/data/car.ron "root@$HOST:/tmp/$NAME-car.ron"
+          ssh -i ~/.ssh/deploy -o BatchMode=yes "root@$HOST" "set -e
+            install -o $NAME -g $NAME -m 644 /tmp/$NAME-car.ron /home/$NAME/data/car.ron.new
+            mv -f /home/$NAME/data/car.ron.new /home/$NAME/data/car.ron
+            rm -f /tmp/$NAME-car.ron
+            sleep 3
+            journalctl -u $NAME --since '-10s' --no-pager | grep -i 'tuning\\|car.ron' || true"
+          echo "Tuning of $(git log -1 --format=%h) on $HOST" >> "$GITHUB_STEP_SUMMARY"

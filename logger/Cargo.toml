@@ -1,0 +1,8 @@
+[package]
+name = "project-racing-logger"
+version = "1.0.0-rc.39"
+edition = "2024"
+license = "Unlicense"
+
+[dependencies]
+tracing-subscriber.workspace = true

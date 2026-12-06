@@ -1,0 +1,211 @@
+# A GitHub release for every version tag: the desktop client built for Windows, Linux and macOS,
+# attached under names that never change, so the site's download page can link to
+# releases/latest/download/<name> and always hand out the newest one. Claude pushes a tag
+# `vX.Y.Z` each time a version is deployed (docs/releases.md); a run can also be started by hand
+# for an existing tag.
+# Manual only since 2026-11-17: the global rule for every repository is a CI without
+# deployment for now, so a pushed tag no longer releases on its own; start it by hand with the tag.
+# Since v1.0.0-rc.36 the tag need not exist: the cloud sessions Claude works from cannot push tags,
+# so the first job makes it, on the commit titled "vX.Y.Z: ..." (every commit is a version), and
+# with no tag given it takes main's version from client/Cargo.toml.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The version to release, such as v1.0.0-rc.35 (empty for the version main is at)
+        required: false
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - id: tag
+        env:
+          WANTED: ${{ github.event.inputs.tag }}
+        run: |
+          tag="$WANTED"
+          if [ -z "$tag" ]; then
+            tag="v$(sed -n 's/^version = "\(.*\)"$/\1/p' client/Cargo.toml | head -1)"
+          fi
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "$tag exists"
+          else
+            commit=$(git log --format=%H --grep="^$tag: " -1 main)
+            [ -n "$commit" ] || { echo "::error::no commit on main is titled '$tag: ...'"; exit 1; }
+            git tag "$tag" "$commit"
+            git push origin "refs/tags/$tag"
+            echo "$tag made on $commit"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: tag
+    env:
+      TAG: ${{ needs.tag.outputs.tag }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            asset: project-racing-windows-x86_64.zip
+            binary: project-racing-client.exe
+            standalone: project-racing-windows-x86_64.exe
+          - os: ubuntu-latest
+            asset: project-racing-linux-x86_64.tar.gz
+            binary: project-racing-client
+            standalone: project-racing-linux-x86_64
+          - os: macos-latest
+            asset: project-racing-macos-arm64.tar.gz
+            binary: project-racing-client
+            standalone: project-racing-macos-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+
+      # What Bevy needs to link on Linux (see build-client-native.yml).
+      - name: Install Bevy's Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev \
+            libudev-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libx11-dev \
+            libxcursor-dev \
+            libxi-dev \
+            libxrandr-dev
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: release-${{ matrix.os }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: release-${{ matrix.os }}-
+
+      # The client alone, optimized: one file, its fonts inside it, playing on the server the
+      # repository's GAME_SERVER variable names (PROJECT_RACING_SERVER), unless told otherwise.
+      - run: cargo build --locked --release -p project-racing-client
+        env:
+          PROJECT_RACING_SERVER: ${{ vars.GAME_SERVER }}
+
+      - name: Package
+        shell: bash
+        run: |
+          # The program alone too, since v1.0.0-rc15 (the user's word on 2026-11-25: "Tu proposeras
+          # les binaires en standalone aussi, et .exe pour windows"): one file that runs as it is,
+          # its fonts inside it, nothing to unpack or install.
+          cp "target/release/${{ matrix.binary }}" "${{ matrix.standalone }}"
+          mkdir -p package/project-racing
+          cp "target/release/${{ matrix.binary }}" package/project-racing/
+          cp LICENSE package/project-racing/
+          cp client/assets/fonts/OFL.txt package/project-racing/FONT-LICENSE.txt
+          cd package
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            7z a "../${{ matrix.asset }}" project-racing
+          else
+            tar czf "../${{ matrix.asset }}" project-racing
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.standalone }}
+          path: ${{ matrix.standalone }}
+
+      # The Windows installer and the update feed, by Velopack (docs/installer.md): Setup.exe
+      # installs the game for the user in one click, with its shortcuts, and the installed game
+      # reads releases.win.json and the full package from the latest release to update itself.
+      # vpk is pinned to the velopack crate the client uses.
+      - name: Pack the installer
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          dotnet tool install --global vpk --version 1.3.39-g8d2844f
+          "$USERPROFILE/.dotnet/tools/vpk" pack \
+            --packId StarRacer \
+            --packVersion "${TAG#v}" \
+            --packDir package/project-racing \
+            --mainExe project-racing-client.exe \
+            --packTitle "Project Racing" \
+            --packAuthors "Joko Games" \
+            --icon logo/project-racing.ico \
+            --splashImage logo/project-racing.png \
+            --outputDir velopack
+          ls -l velopack
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: velopack-windows
+          path: velopack/*
+
+  # Published even when a build did not come back: macOS's hosted runners are often out of
+  # capacity (the job is then cancelled unacquired, twice for v1.0.0-rc2), and the user chose a
+  # release without macOS over none on 2026-11-24 ("Oui, sans macOS"). Windows and Linux are still
+  # required.
+  release:
+    needs: [tag, build]
+    if: ${{ !cancelled() && needs.tag.result == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.tag.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Check the required builds are there
+        run: |
+          ls -l assets
+          for required in project-racing-windows-x86_64.zip project-racing-linux-x86_64.tar.gz \
+              project-racing-windows-x86_64.exe project-racing-linux-x86_64 \
+              StarRacer-win-Setup.exe releases.win.json; do
+            [ -f "assets/$required" ] || { echo "::error::$required was not built"; exit 1; }
+          done
+          [ -f assets/project-racing-macos-arm64.tar.gz ] && [ -f assets/project-racing-macos-arm64 ] \
+            || echo "::warning::no macOS build this time: released without it"
+
+      # The notes are the version's commit message, which says what changed and why.
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+          path: source
+      - name: Write the notes
+        run: git -C source log -1 --format=%B "$TAG" > notes.md
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" assets/* \
+            --repo "${{ github.repository }}" \
+            --title "Project Racing $TAG" \
+            --notes-file notes.md \
+            --latest \
+          || gh release upload "$TAG" assets/* --repo "${{ github.repository }}" --clobber

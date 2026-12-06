@@ -1,0 +1,69 @@
+plugins {
+    id "com.android.application"
+}
+
+// The version shown in the phone's settings: the crates' version, read from the client's
+// Cargo.toml so it is written in one place, and a code that grows with every build CI makes.
+def crateVersion = (file("../../client/Cargo.toml").text =~ /(?m)^version = "([^"]+)"/)[0][1]
+
+android {
+    namespace "org.jokogames.projectracing"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "org.jokogames.projectracing"
+        // AAudio, which the game's sound goes through, came in Android 8.0.
+        minSdk 26
+        targetSdk 35
+        versionCode((System.getenv("ANDROID_VERSION_CODE") ?: "1") as int)
+        versionName crateVersion
+        ndk {
+            abiFilters "arm64-v8a"
+        }
+    }
+
+    // Signed with the key in ANDROID_KEYSTORE when there is one (the Release workflow's secret),
+    // so every APK can be installed over the last; otherwise with the debug key, enough to try.
+    signingConfigs {
+        release {
+            def keystore = System.getenv("ANDROID_KEYSTORE")
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "project-racing"
+                keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv("ANDROID_KEYSTORE") ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // The native library is already stripped by Cargo's `android` profile, and is compressed in the
+    // APK: stored as it is, the APK is three times the size to download.
+    packaging {
+        jniLibs {
+            keepDebugSymbols += "**/*.so"
+            useLegacyPackaging true
+        }
+    }
+}
+
+dependencies {
+    // One Kotlin standard library: appcompat brings 1.8's, which holds what the old -jdk7 and
+    // -jdk8 halves another library pulls in still carry, and Gradle refuses the duplicates.
+    implementation platform("org.jetbrains.kotlin:kotlin-bom:1.8.22")
+    implementation "androidx.appcompat:appcompat:1.7.1"
+    implementation "androidx.core:core:1.16.0"
+    // The Java half of GameActivity, at the version android-activity 0.6 speaks.
+    implementation "androidx.games:games-activity:4.4.0"
+}

@@ -1,0 +1,150 @@
+// Meridian (v1.0.0-rc.28): the first circuit of quality, at the user's word on 2026-12-01 ("Un vrai
+// circuit"), drawn for the car held by the road of v1.0.0-rc.26: fast where the hold pays, tight and
+// banked where the drift does. 2.80 km round, 30 to 40 m wide, from 5 to 38 m up, counterclockwise.
+//
+//   the line            160 m east out of the line, 12 m up
+//   the kink            a fast left of 50 degrees, radius 140, flat out
+//   the drop-in         a right of 55 degrees, radius 70, falling toward the bowl
+//   the bowl            a left hairpin of 145 degrees, radius 40, banked 22, the low point of the lap
+//   the climb           a right and a left, radius 55, banked 14, 38 m wide, climbing 24 m
+//   the crest           a fast left of 30 degrees onto the top, 38 m up, and the road missing for
+//                       16 m on the crest: a hop
+//   the dive            420 m west, 30 m wide, falling 24 m, two pads off the middle and a tunnel
+//   the chicane         a right and a left, radius 65, at the foot of the dive
+//   the corkscrew       a left hairpin of 170 degrees, radius 40, banked 24, 40 m wide, climbing 16 m
+//                       as it turns
+//   the needle          370 m down the back, over a hump where the road pinches to 18 m
+//   the last turn       a left of 80 degrees, radius 65, onto the line
+//
+// The two long straights were solved to close the lap. The format is described in docs/tracks.md.
+(
+    name: "Meridian",
+    width: 34.0,
+    segments: [
+        // The line.
+        Straight(length: 160.0),
+        // The kink.
+        Turn(angle: 50.0, radius: 140.0, transition: 50.0, banking: 6.0),
+        Straight(length: 80.0),
+        // The drop-in.
+        Turn(angle: -55.0, radius: 70.0, transition: 30.0, banking: 12.0),
+        Straight(length: 50.0),
+        // The bowl.
+        Turn(angle: 145.0, radius: 40.0, transition: 30.0, banking: 22.0),
+        Straight(length: 100.0),
+        // The climb.
+        Turn(angle: -65.0, radius: 55.0, transition: 28.0, banking: 14.0),
+        Turn(angle: 75.0, radius: 55.0, transition: 28.0, banking: 14.0),
+        Straight(length: 80.0),
+        // The crest.
+        Turn(angle: 30.0, radius: 150.0, transition: 40.0, banking: 6.0),
+        // The dive.
+        Straight(length: 419.394),
+        // The chicane.
+        Turn(angle: -45.0, radius: 65.0, transition: 28.0, banking: 12.0),
+        Turn(angle: 45.0, radius: 65.0, transition: 28.0, banking: 12.0),
+        Straight(length: 80.0),
+        // The corkscrew.
+        Turn(angle: 170.0, radius: 40.0, transition: 30.0, banking: 24.0),
+        Straight(length: 90.0),
+        Turn(angle: -70.0, radius: 55.0, transition: 28.0, banking: 14.0),
+        // The needle.
+        Straight(length: 372.871),
+        // The last turn.
+        Turn(angle: 80.0, radius: 65.0, transition: 30.0, banking: 14.0),
+        Straight(length: 140.0),
+    ],
+    elevation: [
+        (at: 0.0, height: 12.0),
+        (at: 300.0, height: 12.0),
+        // Down into the bowl.
+        (at: 560.0, height: 8.0),
+        (at: 690.0, height: 6.0),
+        // The climb to the crest.
+        (at: 790.0, height: 16.0),
+        (at: 980.0, height: 30.0),
+        (at: 1080.0, height: 36.0),
+        (at: 1195.0, height: 38.0),
+        // The dive.
+        (at: 1400.0, height: 28.0),
+        (at: 1600.0, height: 14.0),
+        (at: 1760.0, height: 10.0),
+        (at: 1840.0, height: 10.0),
+        // The corkscrew climbing, then the hump of the needle.
+        (at: 1990.0, height: 26.0),
+        (at: 2080.0, height: 28.0),
+        (at: 2300.0, height: 18.0),
+        (at: 2450.0, height: 22.0),
+        (at: 2560.0, height: 12.0),
+    ],
+    // Room to drift in the two hairpins and up the climb; the dive narrower.
+    widths: [
+        (at: 0.0, width: 34.0),
+        (at: 520.0, width: 40.0),
+        (at: 730.0, width: 38.0),
+        (at: 1000.0, width: 34.0),
+        (at: 1180.0, width: 30.0),
+        (at: 1600.0, width: 34.0),
+        (at: 1800.0, width: 40.0),
+        (at: 2020.0, width: 34.0),
+    ],
+    // The needle, over the hump.
+    narrows: [
+        (at: 2420.0, length: 40.0, width: 18.0, blend: 25.0),
+    ],
+    // The hop on the crest.
+    gaps: [
+        (at: 1200.0, length: 16.0),
+    ],
+    // Out of the bowl, down the dive, out of the corkscrew.
+    checkpoints: [720.0, 1400.0, 2220.0],
+    // Two down the dive, either side, and one out of the corkscrew.
+    pads: [
+        (at: 1300.0, lateral: 7.0),
+        (at: 1480.0, lateral: -7.0),
+        (at: 2250.0, lateral: 6.0),
+    ],
+    scenery: [
+        // The line under its gantry, between two stands, the city inside the lap.
+        Gantry(at: 0.0),
+        Grandstand(at: 30.0, side: Right, offset: 4.0, length: 100.0, rows: 8),
+        Grandstand(at: 2700.0, side: Right, offset: 4.0, length: 90.0),
+        Skyline(at: 40.0, side: Left, offset: 10.0, length: 240.0, depth: 120.0, height: 36.0),
+        // The kink and the drop-in.
+        Skyline(at: 180.0, side: Right, offset: 12.0, length: 200.0, depth: 80.0, height: 42.0),
+        Chevrons(at: 395.0, side: Left),
+        Pylon(at: 455.0, side: Right, offset: 2.0),
+        // The bowl, a tower in its middle and a stand round its outside.
+        Chevrons(at: 540.0, side: Right),
+        Tower(at: 625.0, side: Left, offset: 22.0, height: 72.0, width: 26.0, depth: 26.0),
+        Grandstand(at: 575.0, side: Right, offset: 5.0, length: 90.0, rows: 7),
+        // The climb.
+        Pylon(at: 835.0, side: Right, offset: 2.0, height: 20.0),
+        Pylon(at: 930.0, side: Left, offset: 2.0, height: 20.0),
+        Billboard(at: 1020.0, side: Right, offset: 4.0),
+        // The crest: an arch over the lip, a slab out in the dark beyond it.
+        Gantry(at: 1185.0),
+        Monolith(at: 1215.0, side: Right, offset: 60.0, height: 56.0),
+        // The dive, between districts, and a tunnel over its middle.
+        Skyline(at: 1230.0, side: Left, offset: 10.0, length: 180.0, depth: 160.0, height: 46.0),
+        Skyline(at: 1410.0, side: Left, offset: 10.0, length: 180.0, depth: 160.0, height: 40.0),
+        Skyline(at: 1260.0, side: Right, offset: 10.0, length: 240.0, depth: 90.0, height: 40.0),
+        Tunnel(at: 1420.0, length: 70.0),
+        Billboard(at: 1560.0, side: Right, offset: 3.0),
+        // The chicane.
+        Chevrons(at: 1585.0, side: Left),
+        Chevrons(at: 1665.0, side: Right),
+        // The corkscrew, round a spire.
+        Chevrons(at: 1820.0, side: Right),
+        Tower(at: 1905.0, side: Left, offset: 22.0, height: 90.0, width: 22.0, depth: 22.0),
+        Grandstand(at: 1850.0, side: Right, offset: 5.0, length: 110.0, rows: 8),
+        Pylon(at: 2120.0, side: Left, offset: 2.0),
+        // The needle, under an arch over its narrowest, facades along the hump.
+        Facade(at: 2270.0, side: Right, offset: 4.0, length: 120.0, height: 20.0),
+        Gantry(at: 2440.0),
+        Skyline(at: 2200.0, side: Left, offset: 10.0, length: 250.0, depth: 140.0, height: 38.0),
+        // The last turn.
+        Chevrons(at: 2525.0, side: Right),
+        Pylon(at: 2600.0, side: Left, offset: 2.0),
+    ],
+)

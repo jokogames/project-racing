@@ -1,0 +1,104 @@
+# The Android app (docs/android.md): the game's native library for 64-bit ARM phones, then the APK,
+# kept as the run's artifact. Started by hand with a tag, it also attaches the APK to that tag's
+# GitHub release as project-racing-android.apk, the name the download links use.
+name: Build Android app
+
+# Since v1.0.0-rc.38 the game is not offered on phones (the user's word on 2026-12-04: "On ne
+# propose plus le jeu sur mobile"): no longer built on every push nor attached to releases, kept
+# to be started by hand should it come back.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: A released version tag to attach the APK to, such as v1.0.0-rc.30 (empty for none)
+        required: false
+  # Called by the Release workflow, which attaches the APK itself with the other builds.
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: false
+      release_build:
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      - run: rustup target add aarch64-linux-android
+      - run: cargo install cargo-ndk --locked
+
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: build-android-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: build-android-
+
+      # The keystore, when the repository has one, so every APK installs over the last; without
+      # it the APK is signed with a debug key of this run's own (docs/android.md#signing).
+      - name: Unpack the signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "ANDROID_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::no ANDROID_KEYSTORE_BASE64 secret: signed with a debug key"
+          fi
+
+      - name: Build
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          PROJECT_RACING_SERVER: ${{ vars.GAME_SERVER }}
+        run: ./android/build.sh
+
+      - uses: actions/cache/save@v4
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: build-android-${{ hashFiles('**/Cargo.lock') }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: project-racing-android
+          path: target/android/project-racing-android.apk
+
+      - name: Attach to the release
+        if: inputs.tag != '' && !inputs.release_build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ inputs.tag }}" target/android/project-racing-android.apk \
+            --repo "${{ github.repository }}" --clobber

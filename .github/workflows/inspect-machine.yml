@@ -1,0 +1,43 @@
+# Looks at the machine without changing anything: what the game has there (its users, homes, web
+# directories, services, Apache configuration) and what the machine is. For when a deployment
+# finds the machine not as docs/deploy.md describes it and nobody has a shell on it at hand.
+# Started by hand; needs the same DEPLOY_HOST variable and DEPLOY_SSH_KEY secret as Deploy.
+name: Inspect the machine
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    if: vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    env:
+      HOST: ${{ vars.DEPLOY_HOST }}
+    steps:
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      # Read only: every command here only lists or prints. No secret file is printed, only
+      # whether it exists.
+      - name: Inspect
+        run: |
+          ssh -i ~/.ssh/deploy -o BatchMode=yes "root@$HOST" 'sh -s' <<'EOF'
+          section() { echo; echo "=== $1"; }
+          section "machine"; uname -a; grep PRETTY /etc/os-release; uptime; nproc; free -m; df -h /
+          section "users"; getent passwd | grep -E "racer|racing|space" || echo "none"
+          section "homes"; ls -la /home
+          for d in /home/*racer* /home/*racing*; do [ -d "$d" ] && { echo "-- $d"; ls -la "$d"; }; done
+          section "web"; ls -la /var/www/html
+          section "services"; systemctl list-unit-files | grep -E "racer|racing|apache" || echo "none"
+          for s in star-racer project-racing; do systemctl status "$s" --no-pager 2>&1 | head -5; done
+          section "apache files"; ls -la /etc/apache2 /etc/apache2/sites-enabled /etc/apache2/conf-enabled
+          section "apache mentions"; grep -rn -E "racer|racing|Include|ProxyPass|Alias|DocumentRoot|ServerName" /etc/apache2/sites-enabled/ /etc/apache2/conf-enabled/ /etc/apache2/*.conf 2>/dev/null | grep -v "^/etc/apache2/apache2.conf:.*#"
+          section "apache vhosts"; apache2ctl -S 2>&1
+          section "root"; ls -la /root
+          section "listening"; ss -ltnp | head -20
+          EOF

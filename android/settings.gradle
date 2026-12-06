@@ -1,0 +1,18 @@
+// The Android app (docs/android.md): a GameActivity around the game's native library, which
+// `cargo ndk` builds into app/src/main/jniLibs before Gradle runs.
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "project-racing"
+include ":app"

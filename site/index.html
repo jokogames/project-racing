@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project Racing — online arcade racing at full speed</title>
+  <meta name="description" content="Project Racing: an online arcade racing game at full speed, with no brakes. Drift to charge a boost, jump and fly over the void, race fifteen others through a neon city at night. In beta, out January 1, 2027. Play in your browser or download it for Windows and Linux.">
+  <meta property="og:title" content="Project Racing">
+  <meta property="og:description" content="Online arcade racing at full speed. No brakes. Out January 1, 2027.">
+  <meta property="og:image" content="img/hero.jpg">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="favicon.ico?v=2" sizes="any">
+  <link rel="icon" href="favicon.png?v=2" type="image/png">
+  <style>
+    /* The game's own font (client/assets/fonts, SIL Open Font License, fonts/OFL.txt), served from
+       here: the site asks nothing of anyone else's server, as the game does not. */
+    @font-face { font-family: Saira; src: url(fonts/Saira.ttf); font-weight: 100 900; font-display: swap; }
+    @font-face { font-family: Saira; src: url(fonts/Saira-Italic.ttf); font-style: italic; font-weight: 100 900; font-display: swap; }
+
+    /* The menus' colors (client/src/ui/theme.rs): black, neon blue, magenta, and the beta's amber.
+       Since v1.0.0-rc.20 the page reads as the game's first screen does: the title and the ways in
+       down the left, the race on the right (the user's word on 2026-11-27, "Améliore/refonds
+       l'accueil"). */
+    :root {
+      --background: #000;
+      --panel: rgba(8, 10, 16, 0.86);
+      --border: rgba(26, 155, 255, 0.3);
+      --neon: #1a9bff;
+      --text: #eef2ff;
+      --dim: #9aa6bd;
+      --faint: #66708a;
+      --magenta: #ff4795;
+      --amber: #ffb833;
+      --green: #4df299;
+      --gutter: clamp(16px, 5vw, 72px);
+      --width: 1200px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    html, body { margin: 0; }
+    body {
+      background: var(--background);
+      color: var(--text);
+      font-family: Saira, system-ui, sans-serif;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+    a { color: inherit; }
+    img { display: block; max-width: 100%; }
+
+    /* The bar along the top. */
+    header {
+      position: fixed;
+      inset: 0 0 auto 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      padding: 12px var(--gutter);
+      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0));
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-style: italic;
+      font-weight: 800;
+      font-size: 22px;
+      letter-spacing: -0.5px;
+      text-decoration: none;
+      text-shadow: 2px 2px 0 rgba(26, 155, 255, 0.85);
+      white-space: nowrap;
+    }
+    .brand img { width: 34px; height: 34px; }
+    nav { display: flex; gap: 22px; margin-left: auto; align-items: center; }
+    nav a {
+      color: var(--dim);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 14px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+    nav a:hover { color: var(--text); }
+    .nav-links { display: flex; gap: 22px; }
+    @media (max-width: 760px) { .nav-links { display: none; } }
+
+    /* Buttons, as the game draws them. */
+    .button {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 26px;
+      border-radius: 8px;
+      border: 1.5px solid var(--neon);
+      font-weight: 800;
+      font-size: 17px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: box-shadow 0.15s, background 0.15s, transform 0.15s;
+    }
+    .button:hover { transform: translateX(3px); }
+    .button.primary { background: var(--neon); color: #01060c; }
+    .button.primary:hover { box-shadow: 0 0 26px rgba(26, 155, 255, 0.75); }
+    .button.off, .button.off:hover { background: transparent; color: var(--dim); border: 1px solid var(--border, rgba(255,255,255,0.2)); box-shadow: none; cursor: default; }
+    .button.secondary { color: var(--text); background: rgba(26, 155, 255, 0.08); }
+    .button.secondary:hover { background: rgba(26, 155, 255, 0.2); }
+    .button.small { padding: 7px 16px; font-size: 13px; letter-spacing: 1.5px; }
+    .button.small:hover { transform: none; }
+
+    /* The beta's tag: amber, as in the game's beta panel. */
+    .beta {
+      display: inline-block;
+      padding: 1px 10px;
+      border-radius: 999px;
+      border: 1.5px solid var(--amber);
+      background: rgba(255, 184, 51, 0.14);
+      color: var(--amber);
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 2px;
+    }
+
+    /* The first screen: the race behind, and down the left the title and the ways in, as the
+       game's own first screen lays them out. */
+    .hero {
+      position: relative;
+      min-height: 100svh;
+      display: flex;
+      align-items: center;
+      padding: 96px var(--gutter) 60px;
+      overflow: hidden;
+    }
+    .hero .shot {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 70% 50%;
+      z-index: -2;
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background:
+        linear-gradient(to right, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.7) 32%, rgba(0, 0, 0, 0.05) 65%),
+        linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0) 30%);
+    }
+    @media (max-width: 760px) {
+      .hero::after { background: linear-gradient(to top, #000 10%, rgba(0, 0, 0, 0.75) 55%, rgba(0, 0, 0, 0.35) 100%); }
+      .hero { align-items: flex-end; }
+    }
+    .hero-inner { width: min(620px, 100%); }
+    .kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; color: var(--dim); font-weight: 600; letter-spacing: 2px; font-size: 14px; }
+    h1 {
+      margin: 10px 0 0;
+      font-style: italic;
+      font-weight: 800;
+      font-size: clamp(46px, 7.2vw, 108px);
+      line-height: 0.95;
+      white-space: nowrap;
+      letter-spacing: -2px;
+      text-shadow: 6px 6px 0 rgba(26, 155, 255, 0.85);
+    }
+    .tagline {
+      margin: 18px 0 0;
+      font-size: clamp(18px, 2.2vw, 22px);
+      color: var(--text);
+      font-weight: 500;
+    }
+    .tagline strong { color: var(--neon); font-weight: 700; }
+    .menu { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin: 30px 0 0; max-width: 380px; }
+    .menu .button { justify-content: flex-start; }
+    .menu .button .sub { margin-left: auto; font-size: 12px; font-weight: 600; letter-spacing: 1px; opacity: 0.75; }
+    .release {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 18px;
+      margin: 28px 0 0;
+      padding: 12px 16px;
+      border: 1px solid rgba(255, 71, 149, 0.4);
+      border-radius: 10px;
+      background: rgba(20, 0, 10, 0.55);
+      width: fit-content;
+      max-width: 100%;
+    }
+    .release .date {
+      font-style: italic;
+      font-weight: 800;
+      font-size: clamp(20px, 2.6vw, 26px);
+      color: var(--magenta);
+    }
+    .countdown { display: flex; gap: 14px; font-variant-numeric: tabular-nums; }
+    .countdown div { display: flex; flex-direction: column; align-items: center; min-width: 40px; }
+    .countdown b { font-size: 22px; font-weight: 700; line-height: 1.1; }
+    .countdown span { font-size: 10px; letter-spacing: 2px; color: var(--dim); text-transform: uppercase; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
+    .chip {
+      padding: 4px 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--dim);
+      font-weight: 600;
+      font-size: 13px;
+      letter-spacing: 1px;
+    }
+    .scroll {
+      position: absolute;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      color: var(--faint);
+      font-size: 12px;
+      letter-spacing: 3px;
+      text-decoration: none;
+      text-transform: uppercase;
+    }
+
+    /* Sections below. */
+    section { padding: clamp(56px, 10vh, 110px) var(--gutter); scroll-margin-top: 40px; }
+    .section-head { max-width: var(--width); margin: 0 auto 36px; }
+    h2 {
+      margin: 0;
+      font-style: italic;
+      font-weight: 800;
+      font-size: clamp(34px, 5vw, 54px);
+      letter-spacing: -1px;
+      text-shadow: 4px 4px 0 rgba(26, 155, 255, 0.7);
+    }
+    .lead { margin: 10px 0 0; color: var(--dim); font-size: 18px; max-width: 720px; }
+
+    .features {
+      max-width: var(--width);
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+    .feature {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+    .feature:hover { border-color: var(--neon); transform: translateY(-3px); }
+    .feature img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+    .feature .body { padding: 16px 18px 20px; }
+    .feature h3 { margin: 0; font-size: 21px; font-weight: 700; }
+    .feature h3 em { color: var(--neon); font-style: normal; }
+    .feature p { margin: 6px 0 0; color: var(--dim); font-size: 15px; }
+    .more {
+      max-width: var(--width);
+      margin: 18px auto 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+    .more article { padding: 18px 20px; border-left: 3px solid var(--neon); background: rgba(26, 155, 255, 0.05); border-radius: 0 10px 10px 0; }
+    .more h3 { margin: 0; font-size: 19px; }
+    .more h3 em { color: var(--neon); font-style: normal; }
+    .more p { margin: 6px 0 0; color: var(--dim); font-size: 15px; }
+
+    /* How to drive: the keys and buttons, as the game's hints draw them. */
+    .controls {
+      max-width: var(--width);
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+    }
+    .control { padding: 14px 16px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
+    .control .what { font-weight: 700; }
+    .control .keys { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+    kbd {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+    }
+    kbd.pad { border-color: rgba(26, 155, 255, 0.55); color: var(--neon); }
+
+    .circuit {
+      position: relative;
+      max-width: var(--width);
+      margin: 0 auto;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      min-height: clamp(280px, 40vw, 440px);
+      display: flex;
+      align-items: flex-end;
+    }
+    .circuit img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+    .circuit::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.92) 8%, rgba(0, 0, 0, 0.05) 65%);
+    }
+    .circuit .body { padding: clamp(18px, 3vw, 32px); }
+    .circuit h3 {
+      margin: 0;
+      font-style: italic;
+      font-weight: 800;
+      font-size: clamp(30px, 4vw, 44px);
+      text-shadow: 3px 3px 0 rgba(26, 155, 255, 0.8);
+    }
+    .circuit .facts { margin: 2px 0 0; color: var(--neon); font-weight: 600; letter-spacing: 1px; font-size: 14px; }
+    .circuit p { margin: 8px 0 0; color: var(--dim); max-width: 560px; }
+
+    /* The way in, last: framed in amber, as the game's beta panel is. */
+    .beta-box {
+      max-width: var(--width);
+      margin: 0 auto;
+      position: relative;
+      border: 1.5px solid rgba(255, 184, 51, 0.7);
+      border-radius: 12px;
+      background: rgba(18, 12, 0, 0.6);
+      padding: 34px clamp(18px, 4vw, 44px);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 24px 48px;
+      align-items: center;
+    }
+    .beta-box > .beta { position: absolute; top: -13px; left: 22px; background: #120a00; }
+    .beta-box h2 { text-shadow: 4px 4px 0 rgba(255, 184, 51, 0.45); }
+    .beta-box p { color: var(--dim); margin: 10px 0 0; }
+    .beta-box ul { margin: 0; padding-left: 20px; color: var(--dim); }
+    .beta-box li { margin: 6px 0; }
+    .beta-box li b { color: var(--text); }
+    .beta-box .menu { margin-top: 0; }
+
+    footer {
+      padding: 36px var(--gutter) 46px;
+      border-top: 1px solid rgba(26, 155, 255, 0.15);
+      color: var(--faint);
+      font-size: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px 28px;
+      justify-content: space-between;
+      align-items: center;
+    }
+    footer a { color: var(--dim); }
+    .studio { display: flex; align-items: center; gap: 12px; color: var(--dim); }
+    .studio img { width: 40px; height: 40px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .button:hover, .feature:hover { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="./"><img src="img/logo.png" alt="">PROJECT RACING</a>
+    <nav>
+      <span class="nav-links">
+        <a href="#features">The game</a>
+        <a href="#controls">Controls</a>
+        <a href="#circuits">Circuits</a>
+        <a href="download.html">Download</a>
+      </span>
+      <a class="button primary small" href="play/">Play</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <img class="shot" src="img/hero.jpg" alt="A car racing at full speed down a neon-lined road through a city at night, a ringed planet above">
+      <div class="hero-inner">
+        <div class="kicker"><span class="beta">BETA</span><span>BY JOKO GAMES</span></div>
+        <h1>PROJECT RACING</h1>
+        <p class="tagline">Online arcade racing at full speed. <strong>No brakes.</strong> Drift to charge a boost, jump and fly over the void, race fifteen others through a neon city at night.</p>
+        <div class="menu">
+          <a class="button primary" href="play/">Play now <span class="sub">IN THE BROWSER</span></a>
+          <a class="button secondary" href="download.html">Download <span class="sub">WINDOWS · LINUX</span></a>
+        </div>
+        <div class="chips">
+          <span class="chip">Free</span>
+          <span class="chip">Keyboard</span>
+          <span class="chip">Gamepad</span>
+        </div>
+        <div class="release">
+          <span class="date">Out January 1, 2027</span>
+          <div class="countdown" id="countdown" aria-label="Time left before the release">
+            <div><b id="days">–</b><span>days</span></div>
+            <div><b id="hours">–</b><span>hours</span></div>
+            <div><b id="minutes">–</b><span>min</span></div>
+            <div><b id="seconds">–</b><span>sec</span></div>
+          </div>
+        </div>
+      </div>
+      <a class="scroll" href="#features">Scroll</a>
+    </div>
+
+    <section id="features">
+      <div class="section-head">
+        <h2>The game</h2>
+        <p class="lead">Every race is at full speed, and it is all about keeping it: hold the line, drift through the turns, take off where the road ends.</p>
+      </div>
+      <div class="features">
+        <article class="feature">
+          <img src="img/drift.jpg" alt="A car drifting through a turn, its trail glowing behind it">
+          <div class="body">
+            <h3><em>Star</em> Drift</h3>
+            <p>Throw the car sideways into a turn. The longer you hold the slide, the bigger the boost when you straighten out.</p>
+          </div>
+        </article>
+        <article class="feature">
+          <img src="img/flight.jpg" alt="A car flying on its thruster over the void between two parts of the road">
+          <div class="body">
+            <h3><em>Star</em> Jump &amp; Fly</h3>
+            <p>Hop, then light the thruster and fly over the gaps in the road, or straight across for a shortcut.</p>
+          </div>
+        </article>
+        <article class="feature">
+          <img src="img/grid.jpg" alt="Sixteen cars on the starting grid under the start lights">
+          <div class="body">
+            <h3>Sixteen on the grid</h3>
+            <p>Quick play puts you in a race in seconds, bots filling the field. Ranked will match you against players of your level.</p>
+          </div>
+        </article>
+      </div>
+      <div class="more">
+        <article>
+          <h3><em>Star</em> Turbo</h3>
+          <p>Drifting fills the turbo meter. Three charges, each a burst past 300 km/h, to fire where it pays.</p>
+        </article>
+        <article>
+          <h3>The garage</h3>
+          <p>Six cars, sixteen paints, neons, trails, turbos and horns. Race to level up and win the rest.</p>
+        </article>
+        <article>
+          <h3>The level editor</h3>
+          <p>Lay out your own circuit piece by piece in the game, bridges included, and race it at once.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="controls">
+      <div class="section-head">
+        <h2>How to drive</h2>
+        <p class="lead">Every key and button can be changed in the game's settings. On a phone, the left thumb steers and the right one holds a cross.</p>
+      </div>
+      <div class="controls">
+        <div class="control"><div class="what">Accelerate</div><div class="keys"><kbd>W</kbd><kbd class="pad">RB</kbd></div></div>
+        <div class="control"><div class="what">Steer</div><div class="keys"><kbd>A</kbd><kbd>D</kbd><kbd class="pad">Left stick</kbd></div></div>
+        <div class="control"><div class="what">Star Drift</div><div class="keys"><kbd>Shift</kbd><kbd class="pad">RT</kbd></div></div>
+        <div class="control"><div class="what">Star Turbo</div><div class="keys"><kbd>E</kbd><kbd class="pad">Y</kbd></div></div>
+        <div class="control"><div class="what">Star Jump &amp; Fly</div><div class="keys"><kbd>Space</kbd><kbd class="pad">A</kbd></div></div>
+        <div class="control"><div class="what">Menu</div><div class="keys"><kbd>Esc</kbd><kbd class="pad">Start</kbd></div></div>
+      </div>
+    </section>
+
+    <section id="circuits">
+      <div class="section-head">
+        <h2>Circuits</h2>
+        <p class="lead">One oval for now, over a city at night, to learn the drift on. Richer circuits are on their way.</p>
+      </div>
+      <article class="circuit">
+        <img src="img/hippodrome.jpg" alt="A car drifting down the Hippodrome's straight under searchlights and a pale moon">
+        <div class="body">
+          <h3>Hippodrome</h3>
+          <div class="facts">0.9 KM · 2 BANKED TURNS · 5 LAPS IN QUICK PLAY</div>
+          <p>Two long straights between two tight banked turns: room to reach top speed, and two corners to drift through on every lap.</p>
+        </div>
+      </article>
+    </section>
+
+    <section id="beta">
+      <div class="beta-box">
+        <span class="beta">BETA</span>
+        <div>
+          <h2>Race now, help us finish it</h2>
+          <p>Project Racing is in beta until its release on January 1, 2027. Everything can still change, and what you tell us will change it.</p>
+          <ul style="margin-top:14px">
+            <li><b>In the game</b>, the BETA panel's FEEDBACK / BUG button sends us a note with your version.</li>
+            <li>Ratings and levels earned during the beta may be reset before the release.</li>
+          </ul>
+        </div>
+        <div class="menu">
+          <a class="button primary" href="play/">Play now <span class="sub">IN THE BROWSER</span></a>
+          <a class="button secondary" href="download.html">Download <span class="sub">WINDOWS · LINUX</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span class="studio"><img src="img/joko.png" alt="">A game by Joko Games · Project Racing beta</span>
+    <span>Every line of code written by Claude. Font: Saira (<a href="fonts/OFL.txt">SIL OFL</a>).</span>
+  </footer>
+
+  <script>
+    // Not offered on phones and tablets (since v1.0.0-rc.38): the play buttons say so.
+    const touchOnly = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
+    if (touchOnly || /Android|iPhone|iPad|iPod|Mobile/.test(navigator.userAgent)) {
+      for (const play of document.querySelectorAll('a[href="play/"]')) {
+        play.removeAttribute("href");
+        play.classList.add("off");
+        play.innerHTML = play.classList.contains("small") ? "On a computer" : 'Play on a computer <span class="sub">NOT ON PHONES</span>';
+      }
+    }
+  </script>
+  <script>
+    // The countdown to the release, midnight UTC on January 1, 2027.
+    (function () {
+      var release = Date.UTC(2027, 0, 1, 0, 0, 0);
+      var parts = ["days", "hours", "minutes", "seconds"].map(function (id) {
+        return document.getElementById(id);
+      });
+      function pad(n) { return n < 10 ? "0" + n : String(n); }
+      function tick() {
+        var left = Math.max(0, Math.floor((release - Date.now()) / 1000));
+        var values = [Math.floor(left / 86400), Math.floor(left / 3600) % 24, Math.floor(left / 60) % 60, left % 60];
+        parts.forEach(function (part, i) { part.textContent = i === 0 ? String(values[i]) : pad(values[i]); });
+      }
+      tick();
+      setInterval(tick, 1000);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+[package]
+name = "project-racing-android"
+version = "1.0.0-rc.39"
+edition = "2024"
+license = "Unlicense"
+publish = false
+
+# The Android app's native library (docs/android.md): the Java side, Bevy's GameActivity, loads
+# `libproject_racing_android.so` and calls `android_main`, which starts the game the desktop
+# program starts. Everything is behind `target_os = "android"`, so on any other system this is an
+# empty library that costs a build nothing.
+[lib]
+crate-type = ["cdylib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+bevy = { version = "0.19.1", default-features = false, features = ["android-game-activity"] }
+project-racing-client = { path = "../client" }
