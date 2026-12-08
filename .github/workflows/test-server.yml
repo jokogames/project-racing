@@ -5,9 +5,7 @@ name: Test server
 
 on:
   push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
+    tags: ["v*"]
 
 env:
   CARGO_TERM_COLOR: always
@@ -15,11 +13,14 @@ env:
 
 jobs:
   test:
+    name: Tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - name: Checkout
+        uses: actions/checkout@v5
 
-      - uses: actions/cache/restore@v4
+      - name: Restore the cache
+        uses: actions/cache/restore@v4
         id: cache
         with:
           path: |
@@ -32,12 +33,14 @@ jobs:
 
       # These tests never count snapshots or assume timing: a runner is slower than a desktop and
       # a test waits for the state it expects, with a timeout.
-      - run: cargo test --locked -p project-racing-server -p project-racing-protocol -p project-racing-sim -p project-racing-logger
+      - name: Tests
+        run: cargo test --locked -p project-racing-server -p project-racing-protocol -p project-racing-sim -p project-racing-logger
 
       # Saved even when the step above failed: actions/cache writes only on success,
       # and a red build is exactly when the next run should not start from nothing.
       # Skipped on an exact hit, since that key already holds this Cargo.lock.
-      - uses: actions/cache/save@v4
+      - name: Save the cache
+        uses: actions/cache/save@v4
         if: always() && steps.cache.outputs.cache-hit != 'true'
         with:
           path: |

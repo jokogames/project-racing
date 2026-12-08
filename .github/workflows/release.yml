@@ -1,21 +1,12 @@
-# A GitHub release for every version tag: the desktop client built for Windows, Linux and macOS,
-# attached under names that never change, so the site's download page can link to
-# releases/latest/download/<name> and always hand out the newest one. Claude pushes a tag
-# `vX.Y.Z` each time a version is deployed (docs/releases.md); a run can also be started by hand
-# for an existing tag.
-# Manual only since 2026-11-17: the global rule for every repository is a CI without
-# deployment for now, so a pushed tag no longer releases on its own; start it by hand with the tag.
-# Since v1.0.0-rc.36 the tag need not exist: the cloud sessions Claude works from cannot push tags,
-# so the first job makes it, on the commit titled "vX.Y.Z: ..." (every commit is a version), and
-# with no tag given it takes main's version from client/Cargo.toml.
+# A GitHub release for every version tag (v*): the desktop client built for Windows, Linux and
+# macOS, attached under names that never change, so the site's download page can link to
+# releases/latest/download/<name> and always hand out the newest one. The tag must match the
+# version in client/Cargo.toml; it is pushed by hand, on the user's request (docs/releases.md).
 name: Release
 
 on:
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: The version to release, such as v1.0.0-rc.35 (empty for the version main is at)
-        required: false
+  push:
+    tags: ["v*"]
 
 permissions:
   contents: write
@@ -25,34 +16,26 @@ env:
 
 jobs:
   tag:
+    name: Tag
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: main
-          fetch-depth: 0
-      - id: tag
-        env:
-          WANTED: ${{ github.event.inputs.tag }}
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Check the tag matches client/Cargo.toml
+        id: tag
         run: |
-          tag="$WANTED"
-          if [ -z "$tag" ]; then
-            tag="v$(sed -n 's/^version = "\(.*\)"$/\1/p' client/Cargo.toml | head -1)"
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' client/Cargo.toml | head -n 1)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in client/Cargo.toml."
+            exit 1
           fi
-          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-            echo "$tag exists"
-          else
-            commit=$(git log --format=%H --grep="^$tag: " -1 main)
-            [ -n "$commit" ] || { echo "::error::no commit on main is titled '$tag: ...'"; exit 1; }
-            git tag "$tag" "$commit"
-            git push origin "refs/tags/$tag"
-            echo "$tag made on $commit"
-          fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
 
   build:
+    name: Build (${{ matrix.os }})
     needs: tag
     env:
       TAG: ${{ needs.tag.outputs.tag }}
@@ -74,7 +57,8 @@ jobs:
             standalone: project-racing-macos-arm64
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
+      - name: Checkout
+        uses: actions/checkout@v5
         with:
           ref: ${{ env.TAG }}
 
@@ -93,7 +77,8 @@ jobs:
             libxi-dev \
             libxrandr-dev
 
-      - uses: actions/cache@v4
+      - name: Cache cargo
+        uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry/index
@@ -105,7 +90,8 @@ jobs:
 
       # The client alone, optimized: one file, its fonts inside it, playing on the server the
       # repository's GAME_SERVER variable names (PROJECT_RACING_SERVER), unless told otherwise.
-      - run: cargo build --locked --release -p project-racing-client
+      - name: Release build
+        run: cargo build --locked --release -p project-racing-client
         env:
           PROJECT_RACING_SERVER: ${{ vars.GAME_SERVER }}
 
@@ -127,12 +113,14 @@ jobs:
             tar czf "../${{ matrix.asset }}" project-racing
           fi
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload the archive
+        uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}
           path: ${{ matrix.asset }}
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload the standalone executable
+        uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.standalone }}
           path: ${{ matrix.standalone }}
@@ -158,7 +146,8 @@ jobs:
             --outputDir velopack
           ls -l velopack
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
         with:
           name: velopack-windows
@@ -169,13 +158,15 @@ jobs:
   # release without macOS over none on 2026-11-24 ("Oui, sans macOS"). Windows and Linux are still
   # required.
   release:
+    name: Release
     needs: [tag, build]
     if: ${{ !cancelled() && needs.tag.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       TAG: ${{ needs.tag.outputs.tag }}
     steps:
-      - uses: actions/download-artifact@v4
+      - name: Download the builds
+        uses: actions/download-artifact@v4
         with:
           path: assets
           merge-multiple: true
@@ -192,7 +183,8 @@ jobs:
             || echo "::warning::no macOS build this time: released without it"
 
       # The notes are the version's commit message, which says what changed and why.
-      - uses: actions/checkout@v5
+      - name: Checkout the notes
+        uses: actions/checkout@v5
         with:
           ref: ${{ env.TAG }}
           path: source

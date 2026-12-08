@@ -10,12 +10,12 @@
 # The machine must have been set up by the maintainer's setup-server.sh, which lives outside this
 # repository because it sets up the whole host, both games included. The DEPLOY_SSH_KEY secret must
 # hold a private key that machine's root accepts. docs/deploy.md has both.
-# Manual only since 2026-11-17: the global rule for every repository is a CI without
-# deployment for now. It no longer runs on a push; start it by hand from the Actions tab.
+# Runs only on a version tag (v*), like the rest of the CI.
 name: Deploy
 
 on:
-  workflow_dispatch:
+  push:
+    tags: ["v*"]
 
 # One at a time, and never cancelled halfway. install.sh swaps a binary, a data directory and a
 # web directory one after another; a run killed between two of them leaves the machine serving a
@@ -35,13 +35,16 @@ jobs:
   # The same tests the "Test server" workflow runs, restored from its cache and never saving to
   # it: that workflow owns the key. Nothing goes online on a red test.
   test:
+    name: Tests
     # A fork that pushes to its own main has no key and no business deploying anywhere.
     if: github.repository == 'primo-games/project-racing' && vars.DEPLOY_HOST != ''
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - name: Checkout
+        uses: actions/checkout@v5
 
-      - uses: actions/cache/restore@v4
+      - name: Restore the test cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry/index
@@ -51,26 +54,30 @@ jobs:
           key: test-server-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: test-server-
 
-      - run: cargo test --locked -p project-racing-server -p project-racing-protocol -p project-racing-sim -p project-racing-logger
+      - name: Tests
+        run: cargo test --locked -p project-racing-server -p project-racing-protocol -p project-racing-sim -p project-racing-logger
 
   deploy:
+    name: Deploy
     needs: test
     runs-on: ubuntu-latest
     # Referenced, not configured: GitHub creates it on the first run. Adding a required reviewer
     # to it, later, is how a deployment gets a human gate without touching this file.
     environment: production
     steps:
-      - uses: actions/checkout@v5
+      - name: Checkout
+        uses: actions/checkout@v5
 
       - name: Add the Rust targets
         run: rustup target add x86_64-unknown-linux-musl wasm32-unknown-unknown
 
       # The registry only, deliberately not `target`. A release build of Bevy for wasm leaves a
       # target directory of several gigabytes, and the whole repository shares one 10 GB cache:
-      # saving it here would evict the four check caches that run on every pull request, to speed
+      # saving it here would evict the four check caches that run on every tag, to speed
       # up the job that runs least often. The runner is far faster than the maintainer's machine
       # and builds it cold in the time this would have saved.
-      - uses: actions/cache@v4
+      - name: Cache the cargo registry
+        uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry/index

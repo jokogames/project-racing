@@ -3,9 +3,7 @@ name: Build server
 
 on:
   push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
+    tags: ["v*"]
 
 env:
   CARGO_TERM_COLOR: always
@@ -15,14 +13,17 @@ env:
 
 jobs:
   build:
+    name: Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - name: Checkout
+        uses: actions/checkout@v5
 
       # Each workflow caches under a key of its own: naming a single crate changes the feature
       # unification, so two workflows sharing a target directory would fight over it
       # (see docs/architecture.md#feature-unification).
-      - uses: actions/cache/restore@v4
+      - name: Restore the cache
+        uses: actions/cache/restore@v4
         id: cache
         with:
           path: |
@@ -33,12 +34,14 @@ jobs:
           key: build-server-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: build-server-
 
-      - run: cargo build --locked -p project-racing-server --all-targets
+      - name: Build the server
+        run: cargo build --locked -p project-racing-server --all-targets
 
       # Saved even when the step above failed: actions/cache writes only on success,
       # and a red build is exactly when the next run should not start from nothing.
       # Skipped on an exact hit, since that key already holds this Cargo.lock.
-      - uses: actions/cache/save@v4
+      - name: Save the cache
+        uses: actions/cache/save@v4
         if: always() && steps.cache.outputs.cache-hit != 'true'
         with:
           path: |

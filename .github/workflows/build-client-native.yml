@@ -4,9 +4,7 @@ name: Build client (native)
 
 on:
   push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
+    tags: ["v*"]
 
 env:
   CARGO_TERM_COLOR: always
@@ -14,9 +12,11 @@ env:
 
 jobs:
   build:
+    name: Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - name: Checkout
+        uses: actions/checkout@v5
 
       # What Bevy needs to link on Linux. A runner image carries none of the -dev packages, and a
       # missing one shows up as a pkg-config failure deep in a build script, so the whole set is
@@ -38,7 +38,8 @@ jobs:
             libxi-dev \
             libxrandr-dev
 
-      - uses: actions/cache/restore@v4
+      - name: Restore the cache
+        uses: actions/cache/restore@v4
         id: cache
         with:
           path: |
@@ -49,12 +50,14 @@ jobs:
           key: build-client-native-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: build-client-native-
 
-      - run: cargo build --locked -p project-racing-client --all-targets
+      - name: Build the native client
+        run: cargo build --locked -p project-racing-client --all-targets
 
       # Saved even when the step above failed: actions/cache writes only on success,
       # and a red build is exactly when the next run should not start from nothing.
       # Skipped on an exact hit, since that key already holds this Cargo.lock.
-      - uses: actions/cache/save@v4
+      - name: Save the cache
+        uses: actions/cache/save@v4
         if: always() && steps.cache.outputs.cache-hit != 'true'
         with:
           path: |
