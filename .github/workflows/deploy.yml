@@ -37,7 +37,7 @@ jobs:
   test:
     name: Tests
     # A fork that pushes to its own main has no key and no business deploying anywhere.
-    if: github.repository == 'primo-games/project-racing' && vars.DEPLOY_HOST != ''
+    if: github.repository == 'jokogames/project-racing' && vars.DEPLOY_HOST != ''
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
