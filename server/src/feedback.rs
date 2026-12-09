@@ -14,7 +14,9 @@ use std::process::Stdio;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use project_racing_protocol::{FEEDBACK_EVERY_SECONDS, MAX_FEEDBACK_CHARS, MAX_FEEDBACK_CONTEXT_CHARS};
+use project_racing_protocol::{
+    FEEDBACK_EVERY_SECONDS, MAX_FEEDBACK_CHARS, MAX_FEEDBACK_CONTEXT_CHARS,
+};
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 use tracing::{info, warn};
@@ -104,7 +106,9 @@ impl Desk {
 
 /// One feedback as kept in the file and mailed: a header line, the context, the text.
 fn entry(from: &str, context: &str, text: &str, at: SystemTime) -> String {
-    let seconds = at.duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs());
+    let seconds = at
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
     format!(
         "=== {} UTC  from {from}\n{context}\n\n{text}\n\n",
         utc(seconds)
@@ -168,7 +172,14 @@ async fn mail(login: &std::path::Path, subject: &str, body: &str) -> anyhow::Res
         .arg(format!("smtps://{server}:465"))
         .arg("--netrc-file")
         .arg(login)
-        .args(["--mail-from", &sender, "--mail-rcpt", &sender, "--upload-file", "-"])
+        .args([
+            "--mail-from",
+            &sender,
+            "--mail-rcpt",
+            &sender,
+            "--upload-file",
+            "-",
+        ])
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
@@ -178,10 +189,7 @@ async fn mail(login: &std::path::Path, subject: &str, body: &str) -> anyhow::Res
     }
     let output = curl.wait_with_output().await?;
     if !output.status.success() {
-        anyhow::bail!(
-            "curl: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        );
+        anyhow::bail!("curl: {}", String::from_utf8_lossy(&output.stderr).trim());
     }
     Ok(true)
 }
@@ -209,18 +217,27 @@ mod tests {
 
     #[tokio::test]
     async fn feedback_is_kept_and_limited() {
-        let dir = std::env::temp_dir().join(format!("project-racing-feedback-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("project-racing-feedback-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let log = dir.join("feedback.log");
         let _ = std::fs::remove_file(&log);
         let feedback = Feedback::new(log.clone(), dir.join("no-login"));
         let mut desk = feedback.desk("Ada".into());
         assert!(!desk.submit("   ", "v0.1.5").await, "empty");
-        assert!(!desk.submit(&"x".repeat(MAX_FEEDBACK_CHARS + 1), "v0.1.5").await, "too long");
+        assert!(
+            !desk
+                .submit(&"x".repeat(MAX_FEEDBACK_CHARS + 1), "v0.1.5")
+                .await,
+            "too long"
+        );
         assert!(desk.submit("The canyon is great", "v0.1.5 native").await);
         assert!(!desk.submit("Again at once", "v0.1.5").await, "too soon");
         let kept = std::fs::read_to_string(&log).unwrap();
-        assert!(kept.contains("from Ada") && kept.contains("The canyon is great"), "{kept}");
+        assert!(
+            kept.contains("from Ada") && kept.contains("The canyon is great"),
+            "{kept}"
+        );
         assert!(kept.contains("v0.1.5 native"));
         assert!(!kept.contains("Again at once"));
         let _ = std::fs::remove_dir_all(&dir);

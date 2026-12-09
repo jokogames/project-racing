@@ -42,7 +42,10 @@ impl Plugin for UpdatePlugin {
             .expect("starts the update thread");
         app.insert_resource(found)
             .add_systems(OnEnter(Screen::Login), spawn_banner)
-            .add_systems(Update, spawn_banner_when_ready.run_if(in_state(Screen::Login)));
+            .add_systems(
+                Update,
+                spawn_banner_when_ready.run_if(in_state(Screen::Login)),
+            );
     }
 }
 
@@ -71,7 +74,10 @@ fn look_for_an_update(found: &Found) {
             return;
         }
     };
-    info!("version {}, looking for an update", manager.get_current_version_as_string());
+    info!(
+        "version {}, looking for an update",
+        manager.get_current_version_as_string()
+    );
     let update = match manager.check_for_updates() {
         Ok(UpdateCheck::UpdateAvailable(update)) => update,
         Ok(_) => {
@@ -146,13 +152,21 @@ fn spawn_banner(found: Res<Found>, mut commands: Commands, fonts: Res<Fonts>) {
                 ))
                 .with_children(|banner| {
                     banner.spawn((
-                        Text::new(format!("VERSION {} IS READY", update.Version.to_uppercase())),
+                        Text::new(format!(
+                            "VERSION {} IS READY",
+                            update.Version.to_uppercase()
+                        )),
                         fonts.caption(13.0),
                         theme::CAPTION_SPACING,
                         TextColor(theme::TEXT),
                     ));
                     banner
-                        .spawn(button_of_size(&fonts, ButtonKind::Secondary, "RESTART", 13.0))
+                        .spawn(button_of_size(
+                            &fonts,
+                            ButtonKind::Secondary,
+                            "RESTART",
+                            13.0,
+                        ))
                         .observe(restart);
                 });
         });
@@ -164,7 +178,9 @@ fn restart(_: On<Activate>, found: Res<Found>) {
         return;
     };
     match manager().and_then(|manager| {
-        manager.apply_updates_and_restart(&update).map_err(|error| error.to_string())
+        manager
+            .apply_updates_and_restart(&update)
+            .map_err(|error| error.to_string())
     }) {
         Ok(()) => std::process::exit(0),
         Err(error) => warn!("could not restart into version {}: {error}", update.Version),

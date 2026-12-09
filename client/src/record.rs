@@ -112,7 +112,9 @@ fn take_frame(
                 }
                 *count += 1;
             }
-            if frames.try_send((path.clone(), captured.image.clone())).is_err()
+            if frames
+                .try_send((path.clone(), captured.image.clone()))
+                .is_err()
                 && let Ok(mut count) = queued.lock()
             {
                 *count = count.saturating_sub(1);

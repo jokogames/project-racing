@@ -895,7 +895,10 @@ impl Car {
         }
         let limit = track.half_width_at(here.distance) - tuning.collision_radius;
         let wall = limit * toward_left.signum();
-        if track.breached(here.distance, wall + toward_left.signum() * tuning.collision_radius) {
+        if track.breached(
+            here.distance,
+            wall + toward_left.signum() * tuning.collision_radius,
+        ) {
             return None;
         }
         Some(((wall - here.lateral) / toward_left).max(0.0))
@@ -934,7 +937,10 @@ impl Car {
         if self.roll <= 0.0 || tuning.roll_time <= 0.0 {
             return (0.0, 0.0);
         }
-        (1.0 - self.roll / tuning.roll_time, f32::from(self.roll_side))
+        (
+            1.0 - self.roll / tuning.roll_time,
+            f32::from(self.roll_side),
+        )
     }
 
     /// Moves the car's last gate on when it drives across the next one, from `before` to `after`
@@ -1301,7 +1307,10 @@ impl Car {
             }
             // Decided on the stick itself, which says what the player means before the steering
             // has followed it.
-            if input.drift && self.drift_against == 0.0 && input.steer() * f32::from(self.drift) < -DRIFT_SWITCH_STICK {
+            if input.drift
+                && self.drift_against == 0.0
+                && input.steer() * f32::from(self.drift) < -DRIFT_SWITCH_STICK
+            {
                 self.drift = -self.drift;
             }
             let exit = DRIFT_EXIT_ANGLE.to_radians();
@@ -1333,7 +1342,10 @@ impl Car {
             let side = if kicked {
                 // Steering right is a drift to the right, side 1.
                 input.steer().signum() as i8
-            } else if self.unscrewed_past(tuning.drift_entry_angle.to_radians() / self.load(tuning), tuning) {
+            } else if self.unscrewed_past(
+                tuning.drift_entry_angle.to_radians() / self.load(tuning),
+                tuning,
+            ) {
                 // A nose to the left of the travel is a car coming round to the left, side -1.
                 if self.body > 0.0 { -1 } else { 1 }
             } else {
@@ -1543,7 +1555,8 @@ impl Car {
         if self.is_airborne() && speed > 1e-3 {
             // In the air the travel keeps its direction, following the turn only as slowly as a
             // gripping car's follows its nose there.
-            let turned = wrap_angle(self.heading - travel) * (1.0 - decay(self.air_grip(input, tuning), dt));
+            let turned =
+                wrap_angle(self.heading - travel) * (1.0 - decay(self.air_grip(input, tuning), dt));
             self.velocity = Vec2::from_angle(travel + turned) * speed;
             return;
         }
@@ -1701,8 +1714,14 @@ mod tests {
         assert!(!car.is_drifting(), "half lock broke away");
         // Steering right: the nose is to the right of the heading, a negative angle.
         let unscrewed = -car.body.to_degrees();
-        assert!(unscrewed > 4.0 && unscrewed < tuning().drift_entry_angle, "{unscrewed}");
-        assert!(car.slip.abs() < unscrewed.to_radians(), "carried wider than it unscrews");
+        assert!(
+            unscrewed > 4.0 && unscrewed < tuning().drift_entry_angle,
+            "{unscrewed}"
+        );
+        assert!(
+            car.slip.abs() < unscrewed.to_radians(),
+            "carried wider than it unscrews"
+        );
 
         let mut car = at_top_speed(&track);
         run(&mut car, CarInput::new(true, 1.0), 1.5, &track);
@@ -1724,7 +1743,11 @@ mod tests {
         let car = Car::new(Vec2::ZERO, 0.0);
         assert_eq!(car.load(&held), 1.0);
         let fast = at_top_speed(&track);
-        assert!((fast.load(&held) - 1.5).abs() < 0.05, "{}", fast.load(&held));
+        assert!(
+            (fast.load(&held) - 1.5).abs() < 0.05,
+            "{}",
+            fast.load(&held)
+        );
         assert_eq!(fast.load(&tuning()), 1.0);
 
         // Gripping at half lock: less unscrewed, less slide.
@@ -1737,21 +1760,37 @@ mod tests {
             (car.body.abs(), car.slip.abs())
         };
         let ((free_body, free_slip), (held_body, held_slip)) = (turn(&tuning()), turn(&held));
-        assert!(held_body < free_body * 0.8, "{held_body} against {free_body}");
-        assert!(held_slip < free_slip * 0.8, "{held_slip} against {free_slip}");
+        assert!(
+            held_body < free_body * 0.8,
+            "{held_body} against {free_body}"
+        );
+        assert!(
+            held_slip < free_slip * 0.8,
+            "{held_slip} against {free_slip}"
+        );
 
         // Drifting: the body nearer the travel, the path the same.
         let drift = |tuning: &CarTuning| {
             let mut car = at_top_speed(&track);
             let start = car.velocity.to_angle();
             for tick in 0..ticks(1.0) {
-                car.step(CarInput::new(true, 1.0).with_drift(tick < 3), tuning, &track);
+                car.step(
+                    CarInput::new(true, 1.0).with_drift(tick < 3),
+                    tuning,
+                    &track,
+                );
             }
             assert!(car.is_drifting());
-            (car.body.abs(), wrap_angle(car.velocity.to_angle() - start).abs())
+            (
+                car.body.abs(),
+                wrap_angle(car.velocity.to_angle() - start).abs(),
+            )
         };
         let ((free_body, free_path), (held_body, held_path)) = (drift(&tuning()), drift(&held));
-        assert!(held_body < free_body * 0.8, "{held_body} against {free_body}");
+        assert!(
+            held_body < free_body * 0.8,
+            "{held_body} against {free_body}"
+        );
         assert!(
             (held_path - free_path).abs() < 10f32.to_radians(),
             "{held_path} against {free_path}"
@@ -1770,7 +1809,10 @@ mod tests {
             (highest, airborne)
         };
         let ((free_high, free_air), (held_high, held_air)) = (hop(&tuning()), hop(&held));
-        assert!((held_high - free_high).abs() < 0.05, "{held_high} against {free_high}");
+        assert!(
+            (held_high - free_high).abs() < 0.05,
+            "{held_high} against {free_high}"
+        );
         assert!(held_air < free_air, "{held_air} ticks against {free_air}");
     }
 
@@ -1787,7 +1829,11 @@ mod tests {
             let (mut highest, mut airborne, mut emptiest) = (0.0f32, 0usize, f32::MAX);
             for tick in 0..ticks(4.0) {
                 let held = (tick as f32 * TICK_SECONDS) < hold;
-                car.step(ACCELERATE.with_jump(held).with_thrust(held), &tuning(), &track);
+                car.step(
+                    ACCELERATE.with_jump(held).with_thrust(held),
+                    &tuning(),
+                    &track,
+                );
                 highest = highest.max(car.altitude);
                 airborne += usize::from(car.is_airborne());
                 emptiest = emptiest.min(car.thrust);
@@ -1798,7 +1844,10 @@ mod tests {
         let (hop, hop_time, hop_tank, _) = flight(0.05);
         assert!(hop > 0.3 && hop < 1.0, "a hop of {hop} m");
         assert!(hop_time < 0.7, "a hop of {hop_time} s");
-        assert!(hop_tank > tuning().thrust_seconds - 0.01, "a hop spent {hop_tank} of thrust");
+        assert!(
+            hop_tank > tuning().thrust_seconds - 0.01,
+            "a hop spent {hop_tank} of thrust"
+        );
 
         let (thrust, thrust_time, emptiest, landed) = flight(3.0);
         assert!(thrust > 2.0 * hop, "the thruster took it {thrust} m up");
@@ -1809,7 +1858,11 @@ mod tests {
         // Back on the road, the tank fills again.
         let mut car = landed;
         run(&mut car, ACCELERATE, 3.0, &track);
-        assert!((car.thrust - tuning().thrust_seconds).abs() < 1e-3, "{}", car.thrust);
+        assert!(
+            (car.thrust - tuning().thrust_seconds).abs() < 1e-3,
+            "{}",
+            car.thrust
+        );
     }
 
     /// The jump and the thrust are two inputs: the thrust alone on the road lifts the car at once,
@@ -1824,9 +1877,16 @@ mod tests {
         for _ in 0..ticks(1.0) {
             car.step(ACCELERATE.with_thrust(true), &tuning(), &track);
             first_climb.get_or_insert(car.climb);
-            assert!(car.is_airborne() && car.thrusting, "the thrust alone did not lift the car");
+            assert!(
+                car.is_airborne() && car.thrusting,
+                "the thrust alone did not lift the car"
+            );
         }
-        assert!(car.altitude > 1.0, "the thrust alone rose only {} m", car.altitude);
+        assert!(
+            car.altitude > 1.0,
+            "the thrust alone rose only {} m",
+            car.altitude
+        );
         // The kick: off the road on the very tick, climbing fast.
         let first_climb = first_climb.unwrap();
         assert!(first_climb > 5.0, "it lifted off at {first_climb} m/s");
@@ -1834,7 +1894,10 @@ mod tests {
         let mut car = at_top_speed(&track);
         run(&mut car, ACCELERATE.with_thrust(true), 6.0, &track);
         run(&mut car, ACCELERATE.with_thrust(true), 2.0, &track);
-        assert!(!car.is_airborne(), "held through a landing, the thrust lifted the car again");
+        assert!(
+            !car.is_airborne(),
+            "held through a landing, the thrust lifted the car again"
+        );
 
         let mut car = at_top_speed(&track);
         run(&mut car, ACCELERATE, 1.0, &track);
@@ -1872,18 +1935,33 @@ mod tests {
                 // A press every quarter of a second, two ticks long, the stick fully in.
                 let pressed = tick < 2 || (taps && tick % 15 < 2);
                 let before = car.yaw_rate;
-                car.step(CarInput::new(true, 1.0).with_drift(pressed), &tuning(), &track);
+                car.step(
+                    CarInput::new(true, 1.0).with_drift(pressed),
+                    &tuning(),
+                    &track,
+                );
                 if tick > 30 {
                     jump = jump.max((car.yaw_rate - before).abs().to_degrees());
                 }
-                assert!(car.is_drifting() || tick < 3, "the drift ended at tick {tick}");
+                assert!(
+                    car.is_drifting() || tick < 3,
+                    "the drift ended at tick {tick}"
+                );
             }
-            (wrap_angle(car.velocity.to_angle() - start).to_degrees().abs(), jump)
+            (
+                wrap_angle(car.velocity.to_angle() - start)
+                    .to_degrees()
+                    .abs(),
+                jump,
+            )
         };
         let (once, steady) = turned(false);
         let (spammed, jolt) = turned(true);
         assert!(spammed > once + 5.0, "{spammed} degrees against {once}");
-        assert!(jolt > steady + tuning().drift_tap_yaw * 0.6, "a jolt of {jolt} against {steady}");
+        assert!(
+            jolt > steady + tuning().drift_tap_yaw * 0.6,
+            "a jolt of {jolt} against {steady}"
+        );
     }
 
     /// A tap of the drift with the stick against the turn ends the drift and straightens the car
@@ -1895,7 +1973,11 @@ mod tests {
         let drifted = |held: bool| {
             let mut car = at_top_speed(&track);
             for tick in 0..ticks(1.0) {
-                car.step(CarInput::new(true, 1.0).with_drift(held || tick < 3), &tuning(), &track);
+                car.step(
+                    CarInput::new(true, 1.0).with_drift(held || tick < 3),
+                    &tuning(),
+                    &track,
+                );
             }
             assert!(car.is_drifting());
             assert!(car.body.abs().to_degrees() > 20.0);
@@ -1906,9 +1988,16 @@ mod tests {
         let boosted = car.pending_boost(&tuning()) > 0.0;
         // The tap is three ticks long, and straightens the car as it is let go of.
         for tick in 0..ticks(0.45) {
-            car.step(CarInput::new(true, -1.0).with_drift(tick < 3), &tuning(), &track);
+            car.step(
+                CarInput::new(true, -1.0).with_drift(tick < 3),
+                &tuning(),
+                &track,
+            );
             if tick < 3 {
-                assert!(car.is_drifting(), "the tap ended the drift before it was let go of");
+                assert!(
+                    car.is_drifting(),
+                    "the tap ended the drift before it was let go of"
+                );
             }
             if tick == 3 {
                 assert!(!car.is_drifting(), "the tap did not end the drift");
@@ -1916,13 +2005,21 @@ mod tests {
             }
         }
         assert!(!car.is_drifting(), "it drifted the other way");
-        assert!(car.body.abs().to_degrees() < 8.0, "{} degrees across", car.body.to_degrees());
+        assert!(
+            car.body.abs().to_degrees() < 8.0,
+            "{} degrees across",
+            car.body.to_degrees()
+        );
 
         // Held through: carried over.
         let mut car = drifted(true);
         let side = car.drift;
         for _ in 0..ticks(0.4) {
-            car.step(CarInput::new(true, -1.0).with_drift(true), &tuning(), &track);
+            car.step(
+                CarInput::new(true, -1.0).with_drift(true),
+                &tuning(),
+                &track,
+            );
         }
         assert_eq!(car.drift, -side, "held, the drift was not carried over");
     }
@@ -1936,12 +2033,23 @@ mod tests {
         for stick in [-0.6, -1.0] {
             let mut car = at_top_speed(&track);
             for tick in 0..ticks(1.0) {
-                car.step(CarInput::new(true, 1.0).with_drift(tick < 3), &tuning(), &track);
+                car.step(
+                    CarInput::new(true, 1.0).with_drift(tick < 3),
+                    &tuning(),
+                    &track,
+                );
             }
             assert!(car.is_drifting());
             for _ in 0..ticks(0.3) {
-                car.step(CarInput::new(true, stick).with_drift(true), &tuning(), &track);
-                assert!(car.is_drifting(), "the held press against ({stick}) ended the drift");
+                car.step(
+                    CarInput::new(true, stick).with_drift(true),
+                    &tuning(),
+                    &track,
+                );
+                assert!(
+                    car.is_drifting(),
+                    "the held press against ({stick}) ended the drift"
+                );
             }
             // And straightened, held still: it stays in the drift.
             for _ in 0..ticks(1.0) {
@@ -1970,9 +2078,18 @@ mod tests {
             if car.is_airborne() {
                 airborne += 1;
                 assert!(car.is_drifting(), "the drift ended in the air");
-                assert!((car.drift_charge - charge).abs() < 0.05, "{}", car.drift_charge);
+                assert!(
+                    (car.drift_charge - charge).abs() < 0.05,
+                    "{}",
+                    car.drift_charge
+                );
             }
-            assert_eq!(car.boost, 0.0, "the drift paid out, airborne {}", car.is_airborne());
+            assert_eq!(
+                car.boost,
+                0.0,
+                "the drift paid out, airborne {}",
+                car.is_airborne()
+            );
         }
         assert!(airborne > ticks(1.5), "in the air for {airborne} ticks");
         // Down again, the stick still centered: the drift ends and pays.
@@ -2015,7 +2132,10 @@ mod tests {
             wrap_angle(travel.unwrap() - car.velocity.to_angle()).to_degrees()
         };
         let (straight, natural) = (turned_after(0.0), turned_after(tuning().drift_exit_share));
-        assert!(natural > straight + 3.0, "{natural} against {straight} degrees");
+        assert!(
+            natural > straight + 3.0,
+            "{natural} against {straight} degrees"
+        );
     }
 
     /// In the air nothing grips: with the stick turned, the nose turns but the travel keeps its
@@ -2031,17 +2151,27 @@ mod tests {
         turned.steer = 127;
         run(&mut car, turned, 0.5, &track);
         assert!(car.is_airborne());
-        let travel_turned = wrap_angle(car.velocity.to_angle() - travel).abs().to_degrees();
+        let travel_turned = wrap_angle(car.velocity.to_angle() - travel)
+            .abs()
+            .to_degrees();
         let nose_turned = wrap_angle(car.heading - travel).abs().to_degrees();
-        assert!(nose_turned > 2.0 * travel_turned, "nose {nose_turned}, travel {travel_turned}");
+        assert!(
+            nose_turned > 2.0 * travel_turned,
+            "nose {nose_turned}, travel {travel_turned}"
+        );
 
         // The same half second on the road turns the travel much further.
         let mut grounded = at_top_speed(&track);
         let mut steered = ACCELERATE;
         steered.steer = 127;
         run(&mut grounded, steered, 0.5, &track);
-        let on_road = wrap_angle(grounded.velocity.to_angle() - travel).abs().to_degrees();
-        assert!(on_road > 2.0 * travel_turned, "road {on_road}, air {travel_turned}");
+        let on_road = wrap_angle(grounded.velocity.to_angle() - travel)
+            .abs()
+            .to_degrees();
+        assert!(
+            on_road > 2.0 * travel_turned,
+            "road {on_road}, air {travel_turned}"
+        );
     }
 
     /// Thrown into a drift with the stick turned, the car turns in at once: its rotation reaches
@@ -2076,11 +2206,20 @@ mod tests {
         assert!(kicked > plain + 15.0, "{kicked} against {plain} deg/s");
         // It reaches what the stick asks, the gripping car's full lock, and no more.
         let asked = (tuning().top_speed / tuning().turn_radius_fast).to_degrees();
-        assert!(kicked < asked * 1.05, "{kicked} deg/s where the stick asks {asked}");
+        assert!(
+            kicked < asked * 1.05,
+            "{kicked} deg/s where the stick asks {asked}"
+        );
         // Once it has faded, the drift turns as it would have.
-        assert!((kicked_later - plain_later).abs() < 15.0, "{kicked_later}, {plain_later}");
+        assert!(
+            (kicked_later - plain_later).abs() < 15.0,
+            "{kicked_later}, {plain_later}"
+        );
         let (gentle, _) = peak_and_later(tuning().drift_kick_time, 0.3);
-        assert!(gentle < kicked - 20.0, "a light stick kicked {gentle} deg/s");
+        assert!(
+            gentle < kicked - 20.0,
+            "a light stick kicked {gentle} deg/s"
+        );
     }
 
     /// Thrown into a drift, the body pivots on its own axis at once: a tenth of a second in it
@@ -2095,7 +2234,11 @@ mod tests {
             };
             let mut car = at_top_speed(&track);
             for tick in 0..ticks(seconds) {
-                car.step(CarInput::new(true, 1.0).with_drift(tick < 3), &tuning, &track);
+                car.step(
+                    CarInput::new(true, 1.0).with_drift(tick < 3),
+                    &tuning,
+                    &track,
+                );
             }
             assert!(car.is_drifting());
             car.body.abs().to_degrees()
@@ -2123,7 +2266,11 @@ mod tests {
         for _ in 0..ticks(seconds) {
             let at = track_distance(track, car);
             let jump = (from..to).contains(&at) && car.respawns == 0;
-            car.step(ACCELERATE.with_jump(jump).with_thrust(jump), &tuning(), track);
+            car.step(
+                ACCELERATE.with_jump(jump).with_thrust(jump),
+                &tuning(),
+                track,
+            );
         }
     }
 
@@ -2178,14 +2325,21 @@ mod tests {
             if fly && lit_after.is_none() {
                 lit_after = Some(tick);
             }
-            car.step(ACCELERATE.with_thrust(fly && (90.0..170.0).contains(&at)), &tuning(), &track);
+            car.step(
+                ACCELERATE.with_thrust(fly && (90.0..170.0).contains(&at)),
+                &tuning(),
+                &track,
+            );
             lowest = lowest.min(car.altitude);
             if lit_after == Some(tick) {
                 assert!(car.thrusting, "Star Fly did not light in the fall");
             }
         }
         assert!(lowest < -3.0, "it never fell: {lowest} m");
-        assert_eq!(car.respawns, 0, "Star Fly did not bring the car back out of the gap");
+        assert_eq!(
+            car.respawns, 0,
+            "Star Fly did not bring the car back out of the gap"
+        );
         assert_eq!(car.altitude, 0.0);
         assert!(track_distance(&track, &car) > 170.0);
     }
@@ -2198,7 +2352,11 @@ mod tests {
         let mut car = flying_start();
         let mut thrust_under_road = false;
         for _ in 0..ticks(3.0) {
-            car.step(ACCELERATE.with_thrust(car.altitude < -1.0), &tuning(), &track);
+            car.step(
+                ACCELERATE.with_thrust(car.altitude < -1.0),
+                &tuning(),
+                &track,
+            );
             let here = track.project(car.position);
             let under_road = track.within_walls(&here) && !track.in_gap(here.distance);
             thrust_under_road |= car.thrusting && under_road && car.is_falling();
@@ -2206,7 +2364,10 @@ mod tests {
                 break;
             }
         }
-        assert!(!thrust_under_road, "the thruster pushed the car up under the road");
+        assert!(
+            !thrust_under_road,
+            "the thruster pushed the car up under the road"
+        );
     }
 
     /// Star Fly pressed on its own during a hop lights at once, without waiting for the top of
@@ -2260,9 +2421,21 @@ mod tests {
             }
             car.checkpoint
         };
-        assert_eq!(drive_from(280.0, 0), 1, "the first checkpoint was not passed");
-        assert_eq!(drive_from(580.0, 1), 2, "the second checkpoint was not passed");
-        assert_eq!(drive_from(580.0, 0), 0, "a checkpoint was passed out of order");
+        assert_eq!(
+            drive_from(280.0, 0),
+            1,
+            "the first checkpoint was not passed"
+        );
+        assert_eq!(
+            drive_from(580.0, 1),
+            2,
+            "the second checkpoint was not passed"
+        );
+        assert_eq!(
+            drive_from(580.0, 0),
+            0,
+            "a checkpoint was passed out of order"
+        );
     }
 
     /// A car at top speed on the line of a 16 m oval, heading 20 degrees to the left of the road.
@@ -2283,8 +2456,17 @@ mod tests {
         for hop in [false, true] {
             let mut car = aimed_at_the_wall();
             for tick in 0..ticks(1.0) {
-                car.step(ACCELERATE.with_jump(hop && tick < 2).with_thrust(hop && tick < 2), &tuning(), &track);
-                assert!(track.within_walls(&track.project(car.position)), "left the road");
+                car.step(
+                    ACCELERATE
+                        .with_jump(hop && tick < 2)
+                        .with_thrust(hop && tick < 2),
+                    &tuning(),
+                    &track,
+                );
+                assert!(
+                    track.within_walls(&track.project(car.position)),
+                    "left the road"
+                );
             }
             assert_eq!(car.respawns, 0);
             assert!(!car.is_astray());
@@ -2293,7 +2475,11 @@ mod tests {
         let mut car = aimed_at_the_wall();
         let (mut outside, mut longest) = (false, 0.0_f32);
         for _ in 0..ticks(5.0) {
-            car.step(ACCELERATE.with_jump(true).with_thrust(true), &tuning(), &track);
+            car.step(
+                ACCELERATE.with_jump(true).with_thrust(true),
+                &tuning(),
+                &track,
+            );
             outside |= !track.within_walls(&track.project(car.position));
             longest = longest.max(car.astray);
             if car.respawns > 0 {
@@ -2302,8 +2488,15 @@ mod tests {
         }
         assert!(outside, "the thruster did not carry the car over the wall");
         assert_eq!(car.respawns, 1, "never brought back");
-        assert!(longest > 1.0 && longest <= ASTRAY_SECONDS + 0.02, "counted {longest} s");
-        assert!(car.position.distance(Vec2::ZERO) < 0.1, "{:?}", car.position);
+        assert!(
+            longest > 1.0 && longest <= ASTRAY_SECONDS + 0.02,
+            "counted {longest} s"
+        );
+        assert!(
+            car.position.distance(Vec2::ZERO) < 0.1,
+            "{:?}",
+            car.position
+        );
         assert_eq!((car.altitude, car.astray), (0.0, 0.0));
     }
 
@@ -2386,7 +2579,11 @@ mod tests {
         car.thrust = tuning().thrust_seconds;
         let mut boosted = false;
         for _ in 0..ticks(1.5) {
-            car.step(ACCELERATE.with_jump(true).with_thrust(true), &tuning(), &track);
+            car.step(
+                ACCELERATE.with_jump(true).with_thrust(true),
+                &tuning(),
+                &track,
+            );
             boosted |= car.is_boosting();
         }
         assert!(!boosted, "boosted in the air");
@@ -2417,7 +2614,11 @@ mod tests {
         };
         let (on, car) = drive_past(0.0);
         assert!(on, "the pad gave nothing");
-        assert!(car.velocity.length() > tuning().top_speed, "{}", car.velocity.length());
+        assert!(
+            car.velocity.length() > tuning().top_speed,
+            "{}",
+            car.velocity.length()
+        );
         let (beside, _) = drive_past(8.0);
         assert!(!beside, "a car beside the pad was boosted");
     }
@@ -2518,7 +2719,10 @@ mod tests {
             for _ in 0..(3.0 * TICK_RATE as f32) as usize {
                 car.step(ACCELERATE, &tuning(), &track);
                 let road = car.road.expect("a car on the road knows it");
-                assert!((from..until).contains(&road), "left its road at {road}: {car:?}");
+                assert!(
+                    (from..until).contains(&road),
+                    "left its road at {road}: {car:?}"
+                );
                 assert!(!car.is_falling(), "fell through at {road}");
                 furthest = furthest.max(road);
             }
@@ -2554,11 +2758,22 @@ mod tests {
             }
         }
         assert!(car.pressed > 0.0, "never reached the wall");
-        assert!((car.position.y + wall).abs() < 0.3, "at {} m", car.position.y);
+        assert!(
+            (car.position.y + wall).abs() < 0.3,
+            "at {} m",
+            car.position.y
+        );
         // Thrown across at dash_speed, the car is over its top speed for a moment, which the
         // overspeed drag bleeds a little; the wall itself takes nothing.
-        assert!(car.velocity.x > speed - 2.5, "the landing cost {} m/s", speed - car.velocity.x);
-        assert!(rolled > 0.8 && car.press_share() == (1.0, 1.0), "rolled {rolled}");
+        assert!(
+            car.velocity.x > speed - 2.5,
+            "the landing cost {} m/s",
+            speed - car.velocity.x
+        );
+        assert!(
+            rolled > 0.8 && car.press_share() == (1.0, 1.0),
+            "rolled {rolled}"
+        );
         // Held, the button does not dash again, and a new press waits.
         assert!(car.dash_wait > 0.0);
         run(&mut car, ACCELERATE, tuning.dash_press, &track);
@@ -2597,7 +2812,11 @@ mod tests {
             let mut car = at_top_speed(&track);
             // Up on the thruster, then let go with the Air Roll held.
             for _ in 0..ticks(1.0) {
-                car.step(ACCELERATE.with_jump(true).with_thrust(true), &tuning, &track);
+                car.step(
+                    ACCELERATE.with_jump(true).with_thrust(true),
+                    &tuning,
+                    &track,
+                );
             }
             let (altitude, travel) = (car.altitude, car.velocity.to_angle());
             for _ in 0..ticks(0.2) {
@@ -3204,7 +3423,10 @@ mod tests {
         for tick in 0..ticks(8.0) {
             car.step(CarInput::new(true, 1.0).with_drift(true), &tuning, &track);
             assert!(car.is_drifting(), "the drift ended at tick {tick}");
-            for (index, level) in [start + third, start + 2.0 * third, full].iter().enumerate() {
+            for (index, level) in [start + third, start + 2.0 * third, full]
+                .iter()
+                .enumerate()
+            {
                 if reached.len() == index && car.drift_charge >= *level {
                     reached.push(tick);
                 }
@@ -3213,7 +3435,12 @@ mod tests {
                 break;
             }
         }
-        assert_eq!(reached.len(), 3, "the charge never got full: {}", car.drift_charge);
+        assert_eq!(
+            reached.len(),
+            3,
+            "the charge never got full: {}",
+            car.drift_charge
+        );
         let middle = reached[1] - reached[0];
         let last = reached[2] - reached[1];
         // The mean of a rate falling from 1 to 0.4 is 0.7: about 1.4 times as long.
@@ -3260,8 +3487,14 @@ mod tests {
                 }
                 released.step(ACCELERATE, &tuning, &track);
             }
-            assert!(!released.is_drifting(), "stick at {rest}: let go of, it never ended");
-            assert!(released.boost > 0.0, "stick at {rest}: let go of, it paid nothing");
+            assert!(
+                !released.is_drifting(),
+                "stick at {rest}: let go of, it never ended"
+            );
+            assert!(
+                released.boost > 0.0,
+                "stick at {rest}: let go of, it paid nothing"
+            );
         }
     }
 
@@ -3536,8 +3769,9 @@ mod tests {
         let off = std::cell::RefCell::new(Vec::new());
         let near = |what: &str, value: f32, expected: f32, margin: f32| {
             if (value - expected).abs() > margin {
-                off.borrow_mut()
-                    .push(format!("{what}: {value:.2} where it was measured at {expected}"));
+                off.borrow_mut().push(format!(
+                    "{what}: {value:.2} where it was measured at {expected}"
+                ));
             }
         };
         // Body angle and how far the travel has turned, in degrees, after `seconds`, the button
@@ -3546,9 +3780,15 @@ mod tests {
             let mut car = fast();
             let start = car.velocity.to_angle();
             for tick in 0..ticks(seconds) {
-                car.step(CarInput::new(true, 1.0).with_drift(tick < hold), &tuning, &track);
+                car.step(
+                    CarInput::new(true, 1.0).with_drift(tick < hold),
+                    &tuning,
+                    &track,
+                );
             }
-            let turned = wrap_angle(car.velocity.to_angle() - start).to_degrees().abs();
+            let turned = wrap_angle(car.velocity.to_angle() - start)
+                .to_degrees()
+                .abs();
             (car.body.abs().to_degrees(), turned)
         };
         // Since v1.0.0-rc.26 the road holds the car (`downforce`, docs/simulation.md#held-by-the-road):
@@ -3568,13 +3808,25 @@ mod tests {
             let mut car = fast();
             let speed = car.velocity.length();
             for tick in 0..ticks(1.0) {
-                car.step(CarInput::new(true, 1.0).with_drift(tick < hold), &tuning, &track);
+                car.step(
+                    CarInput::new(true, 1.0).with_drift(tick < hold),
+                    &tuning,
+                    &track,
+                );
             }
             (car.velocity.length() - speed, car.drift_charge)
         };
         let ((held_lost, held_charge), (_, tapped_charge)) = (held_for(usize::MAX), held_for(3));
-        assert!(held_lost > -0.5, "held, the drift lost {held_lost} m/s in a second");
-        near("held, charge against a tap's", held_charge / tapped_charge, 1.67, 0.1);
+        assert!(
+            held_lost > -0.5,
+            "held, the drift lost {held_lost} m/s in a second"
+        );
+        near(
+            "held, charge against a tap's",
+            held_charge / tapped_charge,
+            1.67,
+            0.1,
+        );
         // Since v1.0.0-rc.37 the car turns in a little quicker (`yaw_acceleration` 480 and
         // `steering_rate` 20, docs/simulation.md#the-phone-calibrated), so a drift broken into
         // has turned 33.6 degrees by half a second rather than 31.2.
@@ -3590,7 +3842,11 @@ mod tests {
         // Let go of after a second: back to gripping in under half a second, on a curve.
         let mut car = fast();
         for tick in 0..ticks(1.0) {
-            car.step(CarInput::new(true, 1.0).with_drift(tick < 3), &tuning, &track);
+            car.step(
+                CarInput::new(true, 1.0).with_drift(tick < 3),
+                &tuning,
+                &track,
+            );
         }
         let travel = car.velocity.to_angle();
         let mut ticks_out = 0;
@@ -3598,8 +3854,15 @@ mod tests {
             car.step(CarInput::new(true, 0.0), &tuning, &track);
             ticks_out += 1;
         }
-        near("let go of, seconds", ticks_out as f32 * TICK_SECONDS, 0.48, 0.04);
-        let turned = wrap_angle(car.velocity.to_angle() - travel).to_degrees().abs();
+        near(
+            "let go of, seconds",
+            ticks_out as f32 * TICK_SECONDS,
+            0.48,
+            0.04,
+        );
+        let turned = wrap_angle(car.velocity.to_angle() - travel)
+            .to_degrees()
+            .abs();
         near("let go of, path", turned, 14.5, 2.0);
 
         // Carried over through an S, the button held: the body 20 degrees past the line (45 until
@@ -3614,11 +3877,22 @@ mod tests {
             car.step(drifting(-1.0), &tuning, &track);
             ticks_over += 1;
         }
-        near("carried over, seconds", ticks_over as f32 * TICK_SECONDS, 0.63, 0.04);
+        near(
+            "carried over, seconds",
+            ticks_over as f32 * TICK_SECONDS,
+            0.63,
+            0.04,
+        );
         let off = off.into_inner();
-        assert!(off.is_empty(), "
-{}", off.join("
-"));
+        assert!(
+            off.is_empty(),
+            "
+{}",
+            off.join(
+                "
+"
+            )
+        );
     }
 
     /// The drift traced tick by tick on the shipped car, in five ways in: what the body, the path
@@ -3650,11 +3924,23 @@ mod tests {
                 CarInput::new(true, if t < ticks(1.5) { 1.0 } else { 0.0 })
             }),
             ("tapped, then half lock from 0.5 s", |t| {
-                let steer = if t < ticks(0.5) { 1.0 } else if t < ticks(1.5) { 0.5 } else { 0.0 };
+                let steer = if t < ticks(0.5) {
+                    1.0
+                } else if t < ticks(1.5) {
+                    0.5
+                } else {
+                    0.0
+                };
                 CarInput::new(true, steer).with_drift(t < 3)
             }),
             ("tapped, then counter-steered at 0.8 s", |t| {
-                let steer = if t < ticks(0.8) { 1.0 } else if t < ticks(1.5) { -0.4 } else { 0.0 };
+                let steer = if t < ticks(0.8) {
+                    1.0
+                } else if t < ticks(1.5) {
+                    -0.4
+                } else {
+                    0.0
+                };
                 CarInput::new(true, steer).with_drift(t < 3)
             }),
         ];
@@ -3714,8 +4000,15 @@ mod tests {
                 car.step(CarInput::new(true, steer), &tuning, &track);
                 let path = wrap_angle(car.velocity.to_angle() - start).to_degrees();
                 let slip = wrap_angle(car.heading - car.velocity.to_angle()).to_degrees();
-                if [ticks(0.05), ticks(0.1), ticks(0.2), ticks(0.3), ticks(0.5), ticks(1.0)]
-                    .contains(&tick)
+                if [
+                    ticks(0.05),
+                    ticks(0.1),
+                    ticks(0.2),
+                    ticks(0.3),
+                    ticks(0.5),
+                    ticks(1.0),
+                ]
+                .contains(&tick)
                 {
                     line += &format!(
                         " t{:.2} path {path:.1} yaw {:.0}/s slip {slip:.1} body {:.1} drift {} |",
@@ -3750,7 +4043,10 @@ mod tests {
             car.step(CarInput::new(true, 0.0), &tuning, &track);
             if tick % 3 == 0 {
                 let now = car.velocity.to_angle();
-                line += &format!(" {:.1}", wrap_angle(now - last).to_degrees() / (3.0 * TICK_SECONDS));
+                line += &format!(
+                    " {:.1}",
+                    wrap_angle(now - last).to_degrees() / (3.0 * TICK_SECONDS)
+                );
                 last = now;
             }
         }

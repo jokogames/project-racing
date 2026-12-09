@@ -8,11 +8,11 @@
 //! editor closes it with the shortest way back to the line (`editing::closing`), the width coming
 //! back to the first piece's and the road down to the line's height on the way.
 
-use serde::{Deserialize, Serialize};
 use project_racing_sim::track::editing;
 use project_racing_sim::track::{
     Elevation, MAX_WIDTH, MIN_WIDTH, Segment, TrackDescription, Widening,
 };
+use serde::{Deserialize, Serialize};
 
 /// What a piece of road is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -222,7 +222,9 @@ impl Draft {
     /// Adds a piece after `after` (at the end without one), shaped like its neighbor: as wide and
     /// as high, a turn of 90 degrees. Answers where it went.
     pub fn add(&mut self, new: New, after: Option<usize>) -> usize {
-        let at = after.map_or(self.pieces.len(), |index| (index + 1).min(self.pieces.len()));
+        let at = after.map_or(self.pieces.len(), |index| {
+            (index + 1).min(self.pieces.len())
+        });
         let neighbor = at.checked_sub(1).and_then(|index| self.pieces.get(index));
         let (width, height) = neighbor.map_or((30.0, 0.0), |piece| (piece.width, piece.height));
         let piece = match new {
@@ -407,4 +409,3 @@ mod tests {
         }
     }
 }
-

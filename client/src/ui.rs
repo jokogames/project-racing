@@ -12,10 +12,11 @@ pub mod leaderboard;
 mod lobbies;
 mod login;
 pub mod navigation;
-mod sound_graphics;
 mod player_card;
+mod podium;
 pub mod safe_area;
 mod settings;
+mod sound_graphics;
 pub mod theme;
 pub mod thumbnail;
 pub mod touch;
@@ -58,7 +59,7 @@ impl Plugin for UiPlugin {
             settings::SettingsPlugin,
             garage::GaragePlugin,
         ))
-        .add_plugins(beta::BetaPlugin)
+        .add_plugins((beta::BetaPlugin, podium::PodiumPlugin))
         .add_systems(PreUpdate, scale_to_window);
     }
 }

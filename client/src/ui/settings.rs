@@ -333,7 +333,9 @@ fn listen(
         Heard::Button(pressed) => {
             preferences.update(|preferences| preferences.controls.bind_button(action, pressed));
         }
-        Heard::Unbind => preferences.update(|preferences| preferences.controls.clear(action, input)),
+        Heard::Unbind => {
+            preferences.update(|preferences| preferences.controls.clear(action, input))
+        }
         Heard::GiveUp => {}
     }
     listening.current = None;
@@ -421,7 +423,12 @@ fn spawn_dialog(
     let mut first = None;
     if touchscreen.0 {
         // No keys on a phone: what its thumbs care about.
-        for choice in [Choice::Side, Choice::Size, Choice::Steering, Choice::Vibration] {
+        for choice in [
+            Choice::Side,
+            Choice::Size,
+            Choice::Steering,
+            Choice::Vibration,
+        ] {
             let row = choice_row(commands, fonts, choice, touchscreen);
             first.get_or_insert(row.1);
             commands.entity(card).add_child(row.0);
@@ -717,8 +724,8 @@ fn refresh(
         }
     };
     for (bind, children) in &binds {
-        let listening_here =
-            waiting.is_some_and(|listen| listen.action == bind.action && listen.input == bind.input);
+        let listening_here = waiting
+            .is_some_and(|listen| listen.action == bind.action && listen.input == bind.input);
         let label = if listening_here {
             "PRESS\u{2026}"
         } else {

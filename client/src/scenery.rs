@@ -149,7 +149,12 @@ const TUNNEL_GAP: f32 = 0.03;
 
 /// Builds every prop of a track into the meshes the track itself is built into, and says where the
 /// city stands for what moves around it.
-pub fn build(lit: &mut Geometry, neon: &mut Geometry, track: &Track, scenery: &[Prop]) -> Landmarks {
+pub fn build(
+    lit: &mut Geometry,
+    neon: &mut Geometry,
+    track: &Track,
+    scenery: &[Prop],
+) -> Landmarks {
     let mut landmarks = Landmarks::default();
     // The ground the buildings the file places stand on, so the districts fill the rest of it: each
     // district avoids them, and those before it.
@@ -371,7 +376,12 @@ fn swept_footing(lit: &mut Geometry, frames: &[Frame], front: f32, back: f32, co
         let inside = near.point(Vec3::new(0.0, -1.0, middle));
         for out in [front, back] {
             lit.quad_facing_away_shaded(
-                [low(near, out), low(far, out), high(far, out), high(near, out)],
+                [
+                    low(near, out),
+                    low(far, out),
+                    high(far, out),
+                    high(near, out),
+                ],
                 inside,
                 shades,
             );
@@ -999,10 +1009,18 @@ fn windows(
     // Each face from one corner to the next across the frame's ground, `x` along the road and `y`
     // away from it, and the way it looks.
     let faces = [
-        (Vec2::new(low.x, low.y), Vec2::new(high.x, low.y), Vec2::NEG_Y),
+        (
+            Vec2::new(low.x, low.y),
+            Vec2::new(high.x, low.y),
+            Vec2::NEG_Y,
+        ),
         (Vec2::new(high.x, low.y), Vec2::new(high.x, high.y), Vec2::X),
         (Vec2::new(high.x, high.y), Vec2::new(low.x, high.y), Vec2::Y),
-        (Vec2::new(low.x, high.y), Vec2::new(low.x, low.y), Vec2::NEG_X),
+        (
+            Vec2::new(low.x, high.y),
+            Vec2::new(low.x, low.y),
+            Vec2::NEG_X,
+        ),
     ];
     let floors = ((top - bottom) / spacing).floor() as usize;
     for (from, to, out) in faces {
@@ -1014,9 +1032,8 @@ fn windows(
         let across = (to - from) / width;
         let margin = (width - columns as f32 * WINDOW_PITCH) / 2.0;
         let proud = out * PROUD;
-        let corner = |at: Vec2, height: f32| {
-            frame.point(Vec3::new(at.x + proud.x, height, at.y + proud.y))
-        };
+        let corner =
+            |at: Vec2, height: f32| frame.point(Vec3::new(at.x + proud.x, height, at.y + proud.y));
         for floor in 0..floors {
             let sill = bottom + (floor as f32 + (1.0 - WINDOW_HEIGHT) / 2.0) * spacing;
             let lintel = sill + WINDOW_HEIGHT * spacing;
@@ -1025,7 +1042,8 @@ fn windows(
                     continue;
                 }
                 let start = from
-                    + across * (margin + (column as f32 + (1.0 - WINDOW_WIDTH) / 2.0) * WINDOW_PITCH);
+                    + across
+                        * (margin + (column as f32 + (1.0 - WINDOW_WIDTH) / 2.0) * WINDOW_PITCH);
                 let end = start + across * WINDOW_WIDTH * WINDOW_PITCH;
                 let light = if dice.range(0.0, 1.0) < WINDOWS_ODD {
                     WINDOW_LIGHTS[dice.below(WINDOW_LIGHTS.len())]
@@ -1160,14 +1178,20 @@ fn clear_of_the_road(track: &Track, footprint: &[Vec2; 4], clearance: f32) -> bo
 /// one of their sides: the separating axis test, with room to spare.
 fn apart(a: &[Vec2; 4], b: &[Vec2; 4], gap: f32) -> bool {
     let axes = (0..4).flat_map(|corner| {
-        [a, b].map(|shape| (shape[(corner + 1) % 4] - shape[corner]).perp().normalize_or_zero())
+        [a, b].map(|shape| {
+            (shape[(corner + 1) % 4] - shape[corner])
+                .perp()
+                .normalize_or_zero()
+        })
     });
     axes.into_iter().any(|axis| {
         let span = |shape: &[Vec2; 4]| {
-            shape.iter().fold((f32::INFINITY, f32::NEG_INFINITY), |(low, high), corner| {
-                let along = corner.dot(axis);
-                (low.min(along), high.max(along))
-            })
+            shape
+                .iter()
+                .fold((f32::INFINITY, f32::NEG_INFINITY), |(low, high), corner| {
+                    let along = corner.dot(axis);
+                    (low.min(along), high.max(along))
+                })
         };
         let ((a_low, a_high), (b_low, b_high)) = (span(a), span(b));
         a_high + gap <= b_low || b_high + gap <= a_low
@@ -1268,9 +1292,8 @@ fn tunnel(
     let outer = |point: &TrackPoint| inner(point) + TUNNEL_WALL;
     let under = |point: &TrackPoint, lateral: f32| track.height_beside(point, lateral) + clearance;
     let over = |point: &TrackPoint, lateral: f32| under(point, lateral) + TUNNEL_ROOF;
-    let foot = |point: &TrackPoint, side: f32| {
-        track.height_beside(point, side * point.half_width) - SLAB
-    };
+    let foot =
+        |point: &TrackPoint, side: f32| track.height_beside(point, side * point.half_width) - SLAB;
     // Across the roof: a share of the way from one side to the other, `reach` meters each side of
     // the centerline.
     let across = |share: f32, reach: f32| (1.0 - 2.0 * share) * reach;
@@ -1291,13 +1314,8 @@ fn tunnel(
             let inside = place(a, middle, (foot(a, side) + under(a, middle)) / 2.0);
             // The inner face, up to the roof's underside, and the outer one, up to its top.
             for outside in [false, true] {
-                let lateral = |point: &TrackPoint| {
-                    side * if outside {
-                        outer(point)
-                    } else {
-                        inner(point)
-                    }
-                };
+                let lateral =
+                    |point: &TrackPoint| side * if outside { outer(point) } else { inner(point) };
                 let top = |point: &TrackPoint| {
                     if outside {
                         over(point, lateral(point))
@@ -1358,8 +1376,16 @@ fn tunnel(
             let corners = [
                 place(&point, side * inner(&point), foot(&point, side)),
                 place(&point, side * outer(&point), foot(&point, side)),
-                place(&point, side * outer(&point), over(&point, side * outer(&point))),
-                place(&point, side * inner(&point), under(&point, side * inner(&point))),
+                place(
+                    &point,
+                    side * outer(&point),
+                    over(&point, side * outer(&point)),
+                ),
+                place(
+                    &point,
+                    side * inner(&point),
+                    under(&point, side * inner(&point)),
+                ),
             ];
             let middle = corners.iter().copied().sum::<Vec3>() / 4.0;
             lit.quad_facing_away(corners, middle + behind, CITY);
@@ -1370,7 +1396,11 @@ fn tunnel(
                 place(&point, side * inner(&point), road),
                 place(&point, rim, road),
                 place(&point, rim, under(&point, rim)),
-                place(&point, side * inner(&point), under(&point, side * inner(&point))),
+                place(
+                    &point,
+                    side * inner(&point),
+                    under(&point, side * inner(&point)),
+                ),
             ]
             .map(|corner| corner - behind * 0.05);
             neon.quad_facing_away(light, middle + behind, NEON_BLUE);
@@ -1402,7 +1432,10 @@ fn tunnel(
     let rings = (length / TUNNEL_RING).floor() as usize;
     for ring in 1..rings.max(1) {
         let start = at + ring as f32 * TUNNEL_RING;
-        let (a, b) = (track.point_at(start), track.point_at(start + TUNNEL_RING_WIDTH));
+        let (a, b) = (
+            track.point_at(start),
+            track.point_at(start + TUNNEL_RING_WIDTH),
+        );
         for side in [1.0_f32, -1.0] {
             let lateral = |point: &TrackPoint| side * (inner(point) - 2.0 * TUNNEL_GAP);
             let low = |point: &TrackPoint| {
@@ -1637,9 +1670,18 @@ mod tests {
                 height: 12.0,
             },
         );
-        let highest = neon.positions().map(|position| position.y).fold(0.0, f32::max);
-        assert!((highest - (30.0 + 12.0 + 0.5)).abs() < 0.01, "{highest} m up");
-        let lowest = lit.positions().map(|position| position.y).fold(0.0, f32::min);
+        let highest = neon
+            .positions()
+            .map(|position| position.y)
+            .fold(0.0, f32::max);
+        assert!(
+            (highest - (30.0 + 12.0 + 0.5)).abs() < 0.01,
+            "{highest} m up"
+        );
+        let lowest = lit
+            .positions()
+            .map(|position| position.y)
+            .fold(0.0, f32::min);
         assert!((lowest - ABYSS).abs() < 0.01, "{lowest} m down");
         for (position, color) in lit.positions().zip(lit.colors()) {
             if (position.y - ABYSS).abs() < 0.01 {

@@ -197,7 +197,9 @@ fn navigate(
     let order = || -> Vec<Entity> {
         reading_order(&widgets)
             .into_iter()
-            .filter(|&entity| inside(entity) && (!disabled.contains(entity) || Some(entity) == focused))
+            .filter(|&entity| {
+                inside(entity) && (!disabled.contains(entity) || Some(entity) == focused)
+            })
             .collect()
     };
     let lost = focused.is_none_or(|entity| {
@@ -310,10 +312,9 @@ fn pick_toward(
     widgets: &Query<NavigableWidget, With<AutoDirectionalNavigation>>,
 ) -> Option<Entity> {
     let rect = |entity: Entity| {
-        widgets
-            .get(entity)
-            .ok()
-            .map(|(_, node, transform, _)| Rect::from_center_size(transform.translation, node.size()))
+        widgets.get(entity).ok().map(|(_, node, transform, _)| {
+            Rect::from_center_size(transform.translation, node.size())
+        })
     };
     let from = rect(start)?;
     let others: Vec<(Entity, Rect)> = candidates
@@ -527,7 +528,9 @@ mod tests {
     /// direction right after.
     #[test]
     fn a_move_goes_to_what_is_lined_up_ahead() {
-        let at = |x: f32, y: f32, w: f32, h: f32| Rect::from_center_size(Vec2::new(x, y), Vec2::new(w, h));
+        let at = |x: f32, y: f32, w: f32, h: f32| {
+            Rect::from_center_size(Vec2::new(x, y), Vec2::new(w, h))
+        };
         let mut world = World::new();
         let [below, below_wide, beside, far_side, above] =
             [(); 5].map(|_| world.spawn_empty().id());
@@ -540,11 +543,20 @@ mod tests {
             (above, at(110.0, 40.0, 200.0, 30.0)),
         ];
         // Down: the one in its column, though another is nearer but off to the side.
-        assert_eq!(best_toward(from, CompassOctant::South, &others), Some(below));
+        assert_eq!(
+            best_toward(from, CompassOctant::South, &others),
+            Some(below)
+        );
         // Right: the nearer of the two in its row; nothing of a row below.
-        assert_eq!(best_toward(from, CompassOctant::East, &others), Some(beside));
+        assert_eq!(
+            best_toward(from, CompassOctant::East, &others),
+            Some(beside)
+        );
         // Up: the wide one overlapping its column.
-        assert_eq!(best_toward(from, CompassOctant::North, &others), Some(above));
+        assert_eq!(
+            best_toward(from, CompassOctant::North, &others),
+            Some(above)
+        );
         // Left: nothing there, so the focus stays.
         assert_eq!(best_toward(from, CompassOctant::West, &others), None);
     }

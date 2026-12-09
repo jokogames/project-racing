@@ -20,8 +20,7 @@ use project_racing_protocol::ranked::{LeaderboardEntry, QueueStatus, RankedProfi
 use project_racing_protocol::{
     self as protocol, CarId, CarLook, ClientMessage, Identity, JoinError, LobbyId, LobbySettings,
     LobbyState, LobbySummary, Login, OnlinePlayer, PROTOCOL_VERSION, PublishError, RejectReason,
-    ServerMessage,
-    Snapshot, TrackInfo,
+    ServerMessage, Snapshot, TrackInfo,
 };
 use tokio::sync::{mpsc as async_mpsc, oneshot};
 use tokio_tungstenite_wasm::{Message, WebSocketStream};
@@ -253,7 +252,9 @@ impl Plugin for NetPlugin {
         // The preferences are loaded by the time this is built: their plugin is added first.
         let preferences = app.world().get_resource::<StoredPreferences>();
         let chosen = preferences.and_then(|preferences| preferences.get().host.clone());
-        let look = preferences.map_or(CarLook::default(), |preferences| preferences.get().car_look());
+        let look = preferences.map_or(CarLook::default(), |preferences| {
+            preferences.get().car_look()
+        });
         let server = server_to_use(self.server.clone(), chosen.as_deref());
 
         // rustls is told who does its arithmetic once, before the first `wss://` connection. A

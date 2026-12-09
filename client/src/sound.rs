@@ -663,7 +663,8 @@ fn follow_volume(
     preferences: Res<crate::preferences::StoredPreferences>,
     mut global: ResMut<GlobalVolume>,
 ) {
-    let wanted = base.0 * crate::preferences::AudioPreferences::share(preferences.get().audio.master);
+    let wanted =
+        base.0 * crate::preferences::AudioPreferences::share(preferences.get().audio.master);
     if (global.volume.to_linear() - wanted).abs() > 1e-4 {
         *global = GlobalVolume::new(Volume::Linear(wanted));
     }

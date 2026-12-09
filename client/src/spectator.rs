@@ -166,7 +166,8 @@ fn place_camera(
     };
     let seconds = time.delta_secs();
     let watched = view.followed.map(|(_, car)| car);
-    let at = |car: &Car| world::position(car.position, view.followed_height + car.altitude.max(0.0));
+    let at =
+        |car: &Car| world::position(car.position, view.followed_height + car.altitude.max(0.0));
     match camera.mode {
         CameraMode::Chase => {}
         CameraMode::Orbit => {
@@ -204,7 +205,10 @@ fn place_camera(
                 )
             });
             let key = |code: KeyCode| f32::from(u8::from(keyboard.pressed(code)));
-            let mut walk = Vec2::new(key(KeyCode::KeyD) - key(KeyCode::KeyA), key(KeyCode::KeyW) - key(KeyCode::KeyS));
+            let mut walk = Vec2::new(
+                key(KeyCode::KeyD) - key(KeyCode::KeyA),
+                key(KeyCode::KeyW) - key(KeyCode::KeyS),
+            );
             let mut look = Vec2::new(
                 key(KeyCode::ArrowRight) - key(KeyCode::ArrowLeft),
                 key(KeyCode::ArrowUp) - key(KeyCode::ArrowDown),
@@ -223,10 +227,15 @@ fn place_camera(
                 pitch -= motion.delta.y * MOUSE_TURN;
             }
             pitch = pitch.clamp(-1.45, 1.45);
-            let forward = Vec3::new(yaw.cos() * pitch.cos(), pitch.sin(), yaw.sin() * pitch.cos());
+            let forward = Vec3::new(
+                yaw.cos() * pitch.cos(),
+                pitch.sin(),
+                yaw.sin() * pitch.cos(),
+            );
             let flat = Vec3::new(yaw.cos(), 0.0, yaw.sin());
             let right = flat.cross(Vec3::Y);
-            position += (forward * walk.y + right * walk.x + Vec3::Y * climb) * FREE_SPEED * seconds;
+            position +=
+                (forward * walk.y + right * walk.x + Vec3::Y * climb) * FREE_SPEED * seconds;
             transform.translation = position;
             transform.look_to(forward, Vec3::Y);
             camera.free = Some((position, yaw, pitch));

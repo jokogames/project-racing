@@ -69,7 +69,10 @@ fn rank_words(guest: bool, ladder: &Ladder) -> (String, Color) {
             let place = profile
                 .place
                 .map_or(String::new(), |place| format!("  #{place}"));
-            (format!("{}  {}{place}", tier.name(), profile.rating), tier_color(tier))
+            (
+                format!("{}  {}{place}", tier.name(), profile.rating),
+                tier_color(tier),
+            )
         }
         Some(profile) => (
             format!("UNRANKED  {}/{PLACEMENT_GAMES}", profile.games),
@@ -318,7 +321,10 @@ mod tests {
             wins: 4,
             place: Some(3),
         });
-        assert_eq!(rank_words(false, &ladder), ("GOLD  1180  #3".into(), tier_color(Tier::Gold)));
+        assert_eq!(
+            rank_words(false, &ladder),
+            ("GOLD  1180  #3".into(), tier_color(Tier::Gold))
+        );
         // A guest is unranked whatever the ladder says.
         assert_eq!(rank_words(true, &ladder).0, "UNRANKED");
     }

@@ -274,8 +274,7 @@ fn corridor_lanes(dice: &mut Dice, corridor: usize, extent: &Extent, highest: f3
     // The sides spread all the way round, so the city is ringed with traffic.
     let out = Vec2::from_angle((corridor as f32 + dice.range(-0.3, 0.3)) * TAU / CORRIDORS as f32);
     let along = out.perp();
-    let middle =
-        extent.middle + out * (extent.reach + dice.range(LANE_OUTSIDE.0, LANE_OUTSIDE.1));
+    let middle = extent.middle + out * (extent.reach + dice.range(LANE_OUTSIDE.0, LANE_OUTSIDE.1));
     let altitude = highest + dice.range(LANE_ALTITUDE.0, LANE_ALTITUDE.1);
     let speed = dice.range(TRAFFIC_SPEED.0, TRAFFIC_SPEED.1);
     let length = extent.reach + LANE_REACH;
@@ -382,7 +381,11 @@ fn beam() -> Geometry {
         let point = |share: f32, side: usize| {
             let angle = TAU * side as f32 / BEAM_SIDES as f32;
             let radius = foot + (end - foot) * share;
-            Vec3::new(angle.cos() * radius, share * BEAM_LENGTH, angle.sin() * radius)
+            Vec3::new(
+                angle.cos() * radius,
+                share * BEAM_LENGTH,
+                angle.sin() * radius,
+            )
         };
         let light = |share: f32| BEAM_COLOR.with_alpha(alpha * (1.0 - share).powf(1.6));
         for rings in BEAM_RINGS.windows(2) {
@@ -453,7 +456,12 @@ fn cube(geometry: &mut Geometry, foot: Vec3, size: f32, color: Color) {
                 _ => corner(a, b, sign),
             };
             geometry.quad_facing_away(
-                [face(-1.0, -1.0), face(1.0, -1.0), face(1.0, 1.0), face(-1.0, 1.0)],
+                [
+                    face(-1.0, -1.0),
+                    face(1.0, -1.0),
+                    face(1.0, 1.0),
+                    face(-1.0, 1.0),
+                ],
                 middle,
                 color,
             );
@@ -609,7 +617,10 @@ mod tests {
         }
         // Some lane on every side of the city.
         for heading in [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y] {
-            assert!(sides.iter().any(|side| side.dot(heading) > 0.5), "{heading}");
+            assert!(
+                sides.iter().any(|side| side.dot(heading) > 0.5),
+                "{heading}"
+            );
         }
     }
 
@@ -656,7 +667,10 @@ mod tests {
         for (position, color) in lit.positions().zip(lit.colors()) {
             let distance = Vec2::new(position.x, -position.z).distance(extent.middle);
             if distance > radius - 1.0 {
-                assert!(color[..3].iter().all(|channel| *channel < 1e-4), "{color:?}");
+                assert!(
+                    color[..3].iter().all(|channel| *channel < 1e-4),
+                    "{color:?}"
+                );
             }
         }
         // The first corner of all is the middle of the disc, right over the tower.

@@ -1,6 +1,6 @@
 //! Everything drawn over the race: the lobby's phase, the start lights and how well the player
 //! started, the lap and time, the standings, the speed, the drift, turbo and thrust gauges
-//! (drawn by `gauges`), the results, the other players' names above their cars, and the dialog to
+//! (drawn by `gauges`), the other players' names above their cars, and the dialog to
 //! leave the lobby.
 //!
 //! Each frame builds a [`HudModel`], what the HUD should say, from the lobby state and the race as
@@ -14,7 +14,6 @@ use bevy::diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin};
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::prelude::*;
 use bevy::ui_widgets::Activate;
-use project_racing_protocol::ranked::Tier;
 use project_racing_protocol::{CarId, LobbyPhase, PlayerStatus};
 use project_racing_sim::TICK_RATE;
 use project_racing_sim::car::ASTRAY_SECONDS;
@@ -28,21 +27,16 @@ use super::touch::Touchscreen;
 use super::widgets::{ButtonKind, button, panel, small_hint, small_hint_row};
 use crate::bindings::{Action, Input};
 use crate::camera::MainCamera;
-use crate::car_model::CarModel;
 use crate::latency::{Latency, LatencyOverlay};
-use crate::lobby::PlayerProgress;
 use crate::lobby::{CurrentLobby, Membership, Tracks, leave_lobby};
 use crate::net::Network;
 use crate::preferences::StoredPreferences;
 use crate::race::{RaceUpdate, RaceView};
 use crate::screen::{AfterLobby, Screen};
-use crate::sound::horn::HORNS;
 use crate::track::CurrentTrack;
-use crate::trail::TRAILS;
 use crate::world;
-use project_racing_protocol::rewards::{self, Reward};
 
-/// Rows of the standings and of the results: the most players a lobby holds.
+/// Rows of the standings: the most players a lobby holds.
 const ROWS: usize = project_racing_protocol::MAX_LOBBY_PLAYERS as usize;
 /// How long the start lights stay after the start, in seconds.
 const GO_SECONDS: f64 = 1.0;
@@ -89,8 +83,8 @@ fn nameplate_size(kind: Kind) -> f32 {
 /// The color a player's name is written in: the player's own stands out, and a guest's is
 /// dimmer than an account's, which is how a guest is told apart in a race.
 /// Who a player in the list is, for the color of their name.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Kind {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Kind {
     Account,
     Guest,
     /// A car the server drives (since v0.1.71), its name in a pale violet of its own.
@@ -98,7 +92,7 @@ enum Kind {
 }
 
 impl Kind {
-    fn of(player: &project_racing_protocol::LobbyPlayer) -> Self {
+    pub(super) fn of(player: &project_racing_protocol::LobbyPlayer) -> Self {
         if player.bot {
             Self::Bot
         } else if player.guest {
@@ -112,7 +106,7 @@ impl Kind {
 /// The pale violet of the bots' names.
 const BOT_NAME: Color = Color::srgb(0.62, 0.58, 0.95);
 
-fn name_color(own: bool, kind: Kind) -> Color {
+pub(super) fn name_color(own: bool, kind: Kind) -> Color {
     if own {
         theme::OWN
     } else {
@@ -162,7 +156,9 @@ fn update_give_up_ring(
     };
     for ring in &rings {
         // Only when it moved: touching a material sends it to the GPU again.
-        if materials.get(&ring.0).is_some_and(|material| material.share() != share)
+        if materials
+            .get(&ring.0)
+            .is_some_and(|material| material.share() != share)
             && let Some(mut material) = materials.get_mut(&ring.0)
         {
             material.set_share(share);
@@ -199,14 +195,6 @@ enum Slot {
     StandingPosition(usize),
     StandingName(usize),
     StandingInfo(usize),
-    ResultPosition(usize),
-    ResultName(usize),
-    ResultTime(usize),
-    /// What a ranked race did to the player's rating.
-    ResultRating(usize),
-    ResultsFooter,
-    /// What the race paid in experience, and what it unlocked.
-    ResultsReward,
     FrameRate,
     /// The latency figures, one per line, beside their names.
     Latency,
@@ -244,8 +232,6 @@ enum Block {
     Speed,
     Standings,
     StandingRow(usize),
-    Results,
-    ResultRow(usize),
     /// The beta panel (since v1.0.0-rc17, the user's word: "N'affiche pas le menu de beta pendant
     /// qu'on joue, que quand on fait menu"): only while the menu is open, or to someone watching,
     /// whose keys (other car, camera) it holds.
@@ -387,7 +373,11 @@ fn spawn_hud(
                 },
             ))
             .with_children(|corner| {
-                corner.spawn(text(Slot::Lap, fonts.display(pick(38.0, 26.0)), theme::TEXT));
+                corner.spawn(text(
+                    Slot::Lap,
+                    fonts.display(pick(38.0, 26.0)),
+                    theme::TEXT,
+                ));
                 corner.spawn(text(
                     Slot::Clock,
                     fonts.display(pick(24.0, 18.0)),
@@ -693,11 +683,7 @@ fn spawn_hud(
                             },
                         ))
                         .with_children(|row| {
-                            row.spawn(text(
-                                Slot::Speed,
-                                fonts.display(speed_size),
-                                theme::TEXT,
-                            ));
+                            row.spawn(text(Slot::Speed, fonts.display(speed_size), theme::TEXT));
                             row.spawn((
                                 Text::new("KM/H"),
                                 fonts.caption(pick(13.0, 10.0)),
@@ -721,84 +707,87 @@ fn spawn_hud(
             } else {
                 (corner.right, corner.bottom) = (px(18), px(14));
             }
-            root.spawn((corner, Pickable::IGNORE)).with_children(|corner| {
-                corner.spawn((super::beta::frame(), Block::BetaPanel)).with_children(|panel| {
-                    panel.spawn(super::beta::tag(&fonts));
-                    panel.spawn((
-                        Block::DrivingHints,
-                        small_hint_row(),
-                        children![
-                            // What the player bound, which the settings screen changes.
-                            small_hint(
+            root.spawn((corner, Pickable::IGNORE))
+                .with_children(|corner| {
+                    corner
+                        .spawn((super::beta::frame(), Block::BetaPanel))
+                        .with_children(|panel| {
+                            panel.spawn(super::beta::tag(&fonts));
+                            panel.spawn((
+                                Block::DrivingHints,
+                                small_hint_row(),
+                                children![
+                                    // What the player bound, which the settings screen changes.
+                                    small_hint(
+                                        &fonts,
+                                        controls.key_label(Action::Accelerate),
+                                        controls.accelerate.label(Input::Gamepad),
+                                        "Accelerate"
+                                    ),
+                                    small_hint(
+                                        &fonts,
+                                        format!(
+                                            "{} {}",
+                                            controls.key_label(Action::SteerLeft),
+                                            controls.key_label(Action::SteerRight)
+                                        ),
+                                        "L-stick",
+                                        "Steer"
+                                    ),
+                                    small_hint(
+                                        &fonts,
+                                        controls.key_label(Action::Drift),
+                                        controls.drift.label(Input::Gamepad),
+                                        "Star Drift"
+                                    ),
+                                    small_hint(
+                                        &fonts,
+                                        controls.key_label(Action::Turbo),
+                                        controls.turbo.label(Input::Gamepad),
+                                        "Star Turbo"
+                                    ),
+                                    small_hint(
+                                        &fonts,
+                                        controls.key_label(Action::Jump),
+                                        controls.jump.label(Input::Gamepad),
+                                        "Star Jump"
+                                    ),
+                                    small_hint(
+                                        &fonts,
+                                        controls.key_label(Action::Thrust),
+                                        controls.thrust.label(Input::Gamepad),
+                                        "Star Fly"
+                                    ),
+                                    small_hint(&fonts, "Esc", "Start", "Menu"),
+                                ],
+                            ));
+                            panel.spawn((
+                                Block::WatchingHints,
+                                small_hint_row(),
+                                children![small_hint(&fonts, "Esc", "Start", "Menu")],
+                            ));
+                            panel.spawn((
+                                Block::SpectatingHints,
+                                small_hint_row(),
+                                children![
+                                    small_hint(&fonts, "← →", "D-pad", "Other car"),
+                                    small_hint(&fonts, "V", "Y", "Camera"),
+                                    small_hint(&fonts, "Esc", "Start", "Menu"),
+                                ],
+                            ));
+                            super::beta::footer(
+                                panel,
                                 &fonts,
-                                controls.key_label(Action::Accelerate),
-                                controls.accelerate.label(Input::Gamepad),
-                                "Accelerate"
-                            ),
-                            small_hint(
-                                &fonts,
-                                format!(
-                                    "{} {}",
-                                    controls.key_label(Action::SteerLeft),
-                                    controls.key_label(Action::SteerRight)
+                                (
+                                    Slot::FrameRate,
+                                    Text::default(),
+                                    fonts.caption(10.5),
+                                    theme::CAPTION_SPACING,
+                                    TextColor(theme::TEXT_DIM),
                                 ),
-                                "L-stick",
-                                "Steer"
-                            ),
-                            small_hint(
-                                &fonts,
-                                controls.key_label(Action::Drift),
-                                controls.drift.label(Input::Gamepad),
-                                "Star Drift"
-                            ),
-                            small_hint(
-                                &fonts,
-                                controls.key_label(Action::Turbo),
-                                controls.turbo.label(Input::Gamepad),
-                                "Star Turbo"
-                            ),
-                            small_hint(
-                                &fonts,
-                                controls.key_label(Action::Jump),
-                                controls.jump.label(Input::Gamepad),
-                                "Star Jump"
-                            ),
-                            small_hint(
-                                &fonts,
-                                controls.key_label(Action::Thrust),
-                                controls.thrust.label(Input::Gamepad),
-                                "Star Fly"
-                            ),
-                            small_hint(&fonts, "Esc", "Start", "Menu"),
-                        ],
-                    ));
-                    panel.spawn((
-                        Block::WatchingHints,
-                        small_hint_row(),
-                        children![small_hint(&fonts, "Esc", "Start", "Menu")],
-                    ));
-                    panel.spawn((
-                        Block::SpectatingHints,
-                        small_hint_row(),
-                        children![
-                            small_hint(&fonts, "← →", "D-pad", "Other car"),
-                            small_hint(&fonts, "V", "Y", "Camera"),
-                            small_hint(&fonts, "Esc", "Start", "Menu"),
-                        ],
-                    ));
-                    super::beta::footer(
-                        panel,
-                        &fonts,
-                        (
-                            Slot::FrameRate,
-                            Text::default(),
-                            fonts.caption(10.5),
-                            theme::CAPTION_SPACING,
-                            TextColor(theme::TEXT_DIM),
-                        ),
-                    );
+                            );
+                        });
                 });
-            });
 
             // Top right, out of the standings' way: the one way off a touchscreen, which has no
             // Escape key and no Start button.
@@ -852,120 +841,6 @@ fn spawn_hud(
                     TextColor(theme::TEXT),
                 ));
             });
-
-            // Top center, above the car that keeps driving: the results between races.
-            root.spawn((
-                Block::Results,
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: px(0),
-                    right: px(0),
-                    top: px(pick(84.0, 44.0)),
-                    justify_content: JustifyContent::Center,
-                    ..default()
-                },
-            ))
-            .with_children(|center| {
-                center
-                    .spawn((
-                        Node {
-                            width: px(pick(470.0, 400.0)),
-                            flex_direction: FlexDirection::Column,
-                            padding: UiRect::axes(px(pick(26.0, 20.0)), px(pick(20.0, 14.0))),
-                            row_gap: px(4),
-                            border: px(1).all(),
-                            border_radius: BorderRadius::all(px(theme::RADIUS)),
-                            ..default()
-                        },
-                        panel(),
-                    ))
-                    .with_children(|card| {
-                        card.spawn((
-                            Text::new("RESULTS"),
-                            fonts.display(pick(44.0, 32.0)),
-                            TextColor(theme::TEXT),
-                            TextShadow {
-                                offset: Vec2::new(3.0, 3.0),
-                                color: theme::GREEN.with_alpha(0.6),
-                            },
-                            Node {
-                                margin: UiRect::bottom(px(8)),
-                                ..default()
-                            },
-                        ));
-                        for row in 0..ROWS {
-                            card.spawn((
-                                Block::ResultRow(row),
-                                Node {
-                                    align_items: AlignItems::Center,
-                                    column_gap: px(12),
-                                    padding: UiRect::axes(px(6), px(3)),
-                                    ..default()
-                                },
-                            ))
-                            .with_children(|line| {
-                                line.spawn((
-                                    Slot::ResultPosition(row),
-                                    Text::default(),
-                                    fonts.display(24.0),
-                                    TextColor(theme::TEXT),
-                                    Node {
-                                        width: px(52),
-                                        ..default()
-                                    },
-                                ));
-                                line.spawn(Node {
-                                    flex_grow: 1.0,
-                                    flex_basis: px(0),
-                                    min_width: px(0),
-                                    overflow: Overflow::clip(),
-                                    ..default()
-                                })
-                                .with_child((
-                                    Slot::ResultName(row),
-                                    Text::default(),
-                                    fonts.text(18.0, 600),
-                                    TextColor(theme::TEXT),
-                                    TextLayout::no_wrap(),
-                                ));
-                                line.spawn((
-                                    Slot::ResultTime(row),
-                                    Text::default(),
-                                    fonts.text(17.0, 600),
-                                    TextColor(theme::TEXT_DIM),
-                                ));
-                                line.spawn((
-                                    Slot::ResultRating(row),
-                                    Text::default(),
-                                    fonts.text(17.0, 700),
-                                    TextColor(theme::TEXT_DIM),
-                                ));
-                            });
-                        }
-                        card.spawn((
-                            Slot::ResultsFooter,
-                            Text::default(),
-                            fonts.caption(13.0),
-                            theme::CAPTION_SPACING,
-                            TextColor(theme::TEXT_DIM),
-                            Node {
-                                margin: UiRect::top(px(10)),
-                                ..default()
-                            },
-                        ));
-                        card.spawn((
-                            Slot::ResultsReward,
-                            Text::default(),
-                            fonts.caption(13.0),
-                            theme::CAPTION_SPACING,
-                            TextColor(theme::AMBER),
-                            Node {
-                                margin: UiRect::top(px(6)),
-                                ..default()
-                            },
-                        ));
-                    });
-            });
         });
 }
 
@@ -991,10 +866,9 @@ fn update_hud(
     >,
     mut rings: Query<(&mut UiTransform, &mut BorderColor), (With<StartRing>, Without<StartLight>)>,
     mut blocks: Query<(&Block, &mut Node)>,
-    (time, mut flash, progress, held, spectator, mut gauges): (
+    (time, mut flash, held, spectator, mut gauges): (
         Res<Time>,
         Local<GateFlash>,
-        Res<PlayerProgress>,
         Res<crate::controls::HeldActions>,
         Res<crate::spectator::SpectatorCamera>,
         ResMut<Gauges>,
@@ -1009,8 +883,15 @@ fn update_hud(
     if leave_dialog.open {
         model.shown.insert(Block::BetaPanel);
     }
+    // The results have a page of their own (`podium.rs`), over which the race shows nothing.
+    let results = matches!(
+        membership.state.as_ref().map(|state| &state.phase),
+        Some(LobbyPhase::Results { .. })
+    );
+    if results {
+        model.gauges.shown = false;
+    }
     *gauges = std::mem::take(&mut model.gauges);
-    reward_line(&mut model, membership, &progress);
     // Watching: which camera, under whom.
     if membership.own_status() == Some(PlayerStatus::Spectating) {
         model.text(
@@ -1021,13 +902,9 @@ fn update_hud(
     }
     // The standings, shown or hidden with their button.
     if !held.standings {
-        model.shown.retain(|block| {
-            !matches!(block, Block::Standings | Block::StandingRow(_))
-                || matches!(
-                    membership.state.as_ref().map(|state| &state.phase),
-                    Some(LobbyPhase::Results { .. })
-                )
-        });
+        model
+            .shown
+            .retain(|block| !matches!(block, Block::Standings | Block::StandingRow(_)));
     }
     // Giving up, held: its ring, filled by `update_give_up_ring`. The resets show nothing.
     if matches!(held.filling(), Some((crate::bindings::Action::GiveUp, _))) {
@@ -1166,6 +1043,9 @@ fn update_hud(
         }
         border.set_if_neq(BorderColor::all(theme::GREEN.with_alpha(1.0 - burst)));
     }
+    if results {
+        model.shown.retain(|block| *block == Block::BetaPanel);
+    }
     for (block, mut node) in &mut blocks {
         let display = if model.shown.contains(block) {
             Display::Flex
@@ -1238,7 +1118,11 @@ fn build_model(
                     } else {
                         Drift::Charging
                     };
-                    (drift, car.drift_charge / full, tuning.drift_min_charge / full)
+                    (
+                        drift,
+                        car.drift_charge / full,
+                        tuning.drift_min_charge / full,
+                    )
                 }
                 _ if car.boost > 0.0 => (Drift::Boost(car.boost), snapshot.boost_gauge, 0.0),
                 _ => (Drift::Idle, 0.0, 0.0),
@@ -1315,7 +1199,11 @@ fn build_model(
                         if laps == 1 { "LAP" } else { "LAPS" },
                         track_length / 1000.0
                     );
-                    model.text(Slot::IntroDetails, details, theme::TEXT.with_alpha(0.85 * alpha));
+                    model.text(
+                        Slot::IntroDetails,
+                        details,
+                        theme::TEXT.with_alpha(0.85 * alpha),
+                    );
                 }
             }
 
@@ -1357,7 +1245,11 @@ fn build_model(
                         .map_or(0, |car| race::lap(car.progress, track_length))
                         .clamp(1, u32::from(settings.laps));
                     model.shown.insert(Block::LapClock);
-                    model.text(Slot::Lap, format!("LAP {lap}/{}", settings.laps), theme::TEXT);
+                    model.text(
+                        Slot::Lap,
+                        format!("LAP {lap}/{}", settings.laps),
+                        theme::TEXT,
+                    );
                     model.text(
                         Slot::Clock,
                         race_time((race_seconds * 1000.0) as u32),
@@ -1367,82 +1259,10 @@ fn build_model(
             }
             race_standings(&mut model, membership, view);
         }
-        LobbyPhase::Results {
-            results,
-            end_tick,
-            ratings,
-            ..
-        } => {
-            model.shown.insert(Block::Results);
-            for (row, result) in results.iter().take(ROWS).enumerate() {
-                model.shown.insert(Block::ResultRow(row));
-                let own = result.car == membership.car;
-                let position_color = if row == 0 { theme::AMBER } else { theme::TEXT };
-                let guest = membership
-                    .player(result.car)
-                    .map_or(Kind::Account, Kind::of);
-                let name_color = name_color(own, guest);
-                model.text(
-                    Slot::ResultPosition(row),
-                    ordinal(row + 1).to_uppercase(),
-                    position_color,
-                );
-                model.text(Slot::ResultName(row), result.nickname.clone(), name_color);
-                match result.time_ms {
-                    Some(time_ms) => {
-                        model.text(Slot::ResultTime(row), race_time(time_ms), theme::TEXT)
-                    }
-                    None => model.text(Slot::ResultTime(row), "DID NOT FINISH", theme::TEXT_FAINT),
-                }
-                if let Some(change) = ratings.iter().find(|change| change.car == result.car) {
-                    let gained = change.after - change.before;
-                    let color = if gained >= 0 {
-                        theme::GREEN
-                    } else {
-                        theme::RED
-                    };
-                    model.text(Slot::ResultRating(row), format!("{gained:+}"), color);
-                }
-            }
-            let seconds = seconds_until(*end_tick).ceil().max(0.0);
-            let footer = match ratings.iter().find(|change| change.car == membership.car) {
-                Some(change) => format!(
-                    "{} {}  ·  BACK TO THE MENU IN {seconds}",
-                    Tier::of(change.after).name(),
-                    change.after
-                ),
-                None if state.ranked => format!("BACK TO THE MENU IN {seconds}"),
-                None => format!("NEXT RACE IN {seconds}"),
-            };
-            model.text(Slot::ResultsFooter, footer, theme::TEXT_DIM);
-        }
+        // The results have a page of their own (`podium.rs`).
+        LobbyPhase::Results { .. } => {}
     }
     model
-}
-
-/// Under the results, small: what the race paid, the level it leaves the player at, and anything
-/// it unlocked, named, for the garage.
-fn reward_line(model: &mut HudModel, membership: &Membership, progress: &PlayerProgress) {
-    let Some(LobbyPhase::Results { xp, .. }) = membership.state.as_ref().map(|state| &state.phase)
-    else {
-        return;
-    };
-    let Some(gain) = xp.iter().find(|gain| gain.car == membership.car) else {
-        return;
-    };
-    let level = rewards::level(progress.xp.unwrap_or(0));
-    let mut line = format!("+{} XP  ·  LEVEL {level}", gain.gained);
-    for reward in &progress.unlocked {
-        let (kind, name) = match *reward {
-            Reward::Car(index) => ("CAR", CarModel::of(index).name()),
-            Reward::Trail(index) => ("TRAIL", TRAILS[usize::from(index)].0),
-            Reward::Horn(index) => ("HORN", HORNS[usize::from(index)]),
-            Reward::Turbo(index) => ("TURBO", crate::turbo_fx::TURBOS[usize::from(index)].name),
-            Reward::MarkColor(index) => ("MARKS", crate::skid_marks::mark_color(index).0),
-        };
-        line.push_str(&format!("  ·  NEW {kind}: {name}"));
-    }
-    model.text(Slot::ResultsReward, line, theme::AMBER);
 }
 
 /// The players of the lobby, outside races.
@@ -1576,7 +1396,7 @@ fn start_grade_label(grade: StartGrade) -> (&'static str, Color) {
 /// `m:ss.mmm`.
 /// A race time to the hundredth of a second, cut rather than rounded so a time never shows
 /// ahead of itself (thousandths until v0.1.17, the user asking for no more than hundredths).
-fn race_time(time_ms: u32) -> String {
+pub(super) fn race_time(time_ms: u32) -> String {
     let minutes = time_ms / 60_000;
     let seconds = time_ms / 1000 % 60;
     let hundredths = time_ms % 1000 / 10;
@@ -1584,7 +1404,7 @@ fn race_time(time_ms: u32) -> String {
 }
 
 /// "1st", "2nd", "3rd", "4th"... for a position counted from 1.
-fn ordinal(position: usize) -> String {
+pub(super) fn ordinal(position: usize) -> String {
     let suffix = match (position % 10, position % 100) {
         (_, 11..=13) => "th",
         (1, _) => "st",
@@ -1627,7 +1447,10 @@ fn update_nameplates(
         if Some(snapshot.id) == followed {
             continue;
         }
-        let height = track.0.surface_near(snapshot.car.position, snapshot.car.road).height;
+        let height = track
+            .0
+            .surface_near(snapshot.car.position, snapshot.car.road)
+            .height;
         let above = world::position(snapshot.car.position, height + 2.3);
         if camera_transform.translation().distance(above) > NAMEPLATE_DISTANCE {
             continue;
@@ -1805,7 +1628,11 @@ fn show_leave_dialog(
                             margin: UiRect::top(px(12)),
                             ..default()
                         })
-                        .add_children(&[settings_button, stay_button, leave_button]);
+                        .add_children(&[
+                            settings_button,
+                            stay_button,
+                            leave_button,
+                        ]);
                     });
                 });
             focus.set(stay_button, FocusCause::Navigated);

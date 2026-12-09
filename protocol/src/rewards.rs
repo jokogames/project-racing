@@ -138,7 +138,10 @@ pub fn race_xp(place: Option<usize>, racers: usize) -> u32 {
 }
 
 const _: () = assert!(
-    CAR_MODELS == 2 * FREE && CAR_TRAILS == 2 * FREE && CAR_HORNS == 2 * FREE && CAR_TURBOS == 2 * FREE
+    CAR_MODELS == 2 * FREE
+        && CAR_TRAILS == 2 * FREE
+        && CAR_HORNS == 2 * FREE
+        && CAR_TURBOS == 2 * FREE
 );
 const _: () = assert!(FREE_MARK_COLORS < CAR_MARK_COLORS);
 

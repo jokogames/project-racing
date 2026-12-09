@@ -211,17 +211,9 @@ impl Default for Bindings {
         Self {
             // The right bumper, above the trigger: Bevy calls the bumpers triggers and the
             // triggers "2".
-            accelerate: Binding::new(
-                KeyCode::KeyW,
-                KeyCode::ArrowUp,
-                GamepadButton::RightTrigger,
-            ),
+            accelerate: Binding::new(KeyCode::KeyW, KeyCode::ArrowUp, GamepadButton::RightTrigger),
             steer_left: Binding::new(KeyCode::KeyA, KeyCode::ArrowLeft, GamepadButton::DPadLeft),
-            steer_right: Binding::new(
-                KeyCode::KeyD,
-                KeyCode::ArrowRight,
-                GamepadButton::DPadRight,
-            ),
+            steer_right: Binding::new(KeyCode::KeyD, KeyCode::ArrowRight, GamepadButton::DPadRight),
             drift: Binding::new(
                 KeyCode::ShiftLeft,
                 KeyCode::ShiftRight,
@@ -298,9 +290,11 @@ impl Bindings {
                 binding.gamepad.0 = None;
             }
         }
-        let taken = Action::ALL
-            .iter()
-            .any(|action| self.of(*action).keys().any(|key| key == KeyCode::ShiftRight));
+        let taken = Action::ALL.iter().any(|action| {
+            self.of(*action)
+                .keys()
+                .any(|key| key == KeyCode::ShiftRight)
+        });
         if self.drift.alternate.0.is_none() && !taken {
             self.drift.alternate.0 = Some(KeyCode::ShiftRight);
         }
@@ -392,7 +386,9 @@ pub trait Bindable: Copy + PartialEq + 'static {
     const TABLE: &'static [(Self, &'static str, &'static str)];
 
     fn entry(self) -> Option<&'static (Self, &'static str, &'static str)> {
-        Self::TABLE.iter().find(|(candidate, _, _)| *candidate == self)
+        Self::TABLE
+            .iter()
+            .find(|(candidate, _, _)| *candidate == self)
     }
 
     /// Whether the settings screen takes it. What the menus and the race keep for themselves is
@@ -639,7 +635,10 @@ mod tests {
     #[test]
     fn the_jump_and_the_thrust_share_their_button() {
         let mut bindings = Bindings::default();
-        assert_eq!(bindings.jump.keys().collect::<Vec<_>>(), bindings.thrust.keys().collect::<Vec<_>>());
+        assert_eq!(
+            bindings.jump.keys().collect::<Vec<_>>(),
+            bindings.thrust.keys().collect::<Vec<_>>()
+        );
         assert_eq!(bindings.thrust.gamepad.0, Some(GamepadButton::South));
         bindings.bind_key(Action::Jump, false, KeyCode::KeyF);
         assert_eq!(bindings.thrust.key.0, Some(KeyCode::Space));

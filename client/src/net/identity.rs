@@ -45,7 +45,8 @@ mod platform {
             }
             #[cfg(not(target_os = "android"))]
             {
-                ProjectDirs::from("", "", "Star Racer").map(|dirs| Self(dirs.data_dir().to_path_buf()))
+                ProjectDirs::from("", "", "Star Racer")
+                    .map(|dirs| Self(dirs.data_dir().to_path_buf()))
             }
         }
 
@@ -187,7 +188,10 @@ mod tests {
         );
         store.replace().expect("the key is replaced");
         assert_ne!(
-            store.load_or_create().expect("the new key is read").to_bytes(),
+            store
+                .load_or_create()
+                .expect("the new key is read")
+                .to_bytes(),
             key.to_bytes()
         );
 

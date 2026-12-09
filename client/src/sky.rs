@@ -64,7 +64,11 @@ impl Plugin for SkyPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Update, rebuild_sky).add_systems(
             PostUpdate,
-            (follow_camera, spin_shapes).before(TransformSystems::Propagate),
+            (
+                follow_camera.after(crate::camera::CameraPlaced),
+                spin_shapes,
+            )
+                .before(TransformSystems::Propagate),
         );
     }
 }
@@ -646,10 +650,7 @@ fn anywhere(dice: &mut Dice) -> Vec3 {
 /// Two directions across the line of sight toward `direction`: right and up, as the camera sees a
 /// shape there.
 fn facing(direction: Vec3) -> (Vec3, Vec3) {
-    let right = direction
-        .cross(Vec3::Y)
-        .try_normalize()
-        .unwrap_or(Vec3::X);
+    let right = direction.cross(Vec3::Y).try_normalize().unwrap_or(Vec3::X);
     (right, right.cross(direction))
 }
 
@@ -743,9 +744,8 @@ mod tests {
         planets(&mut solid, &mut glow);
         for canvas in [&solid, &glow] {
             for triangle in canvas.indices.chunks(3) {
-                let [a, b, c] = [0, 1, 2].map(|corner| {
-                    Vec3::from(canvas.positions[triangle[corner] as usize])
-                });
+                let [a, b, c] =
+                    [0, 1, 2].map(|corner| Vec3::from(canvas.positions[triangle[corner] as usize]));
                 // Out beyond the circuit, short of where the camera stops seeing.
                 for corner in [a, b, c] {
                     assert!((500.0..1000.0).contains(&corner.length()), "{corner}");
@@ -764,7 +764,10 @@ mod tests {
         let edge = shade(surface, Vec2::new(0.95, 0.0), light).to_linear().red;
         let middle = shade(surface, Vec2::ZERO, light).to_linear().red;
         let far = shade(surface, Vec2::new(-0.95, 0.0), light).to_linear().red;
-        assert!(edge > middle && middle <= far + 1e-3, "{edge} {middle} {far}");
+        assert!(
+            edge > middle && middle <= far + 1e-3,
+            "{edge} {middle} {far}"
+        );
         assert!(far > 0.0, "the night side stays visible");
     }
 }

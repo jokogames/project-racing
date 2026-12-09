@@ -517,11 +517,7 @@ impl Pad {
 #[derive(Component)]
 struct SteerKnob;
 
-fn spawn_controls(
-    mut commands: Commands,
-    fonts: Res<Fonts>,
-    preferences: Res<StoredPreferences>,
-) {
+fn spawn_controls(mut commands: Commands, fonts: Res<Fonts>, preferences: Res<StoredPreferences>) {
     let options = preferences.get().touch;
     let scale = options.size.scale();
     // Everything below is written at the medium size.
@@ -595,7 +591,13 @@ fn spawn_controls(
                 knob,
                 BackgroundColor(theme::TEXT.with_alpha(0.85)),
                 BorderColor::all(theme::NEON),
-                BoxShadow::new(theme::NEON.with_alpha(0.6), px(0.0), px(0.0), px(0.0), px(10.0)),
+                BoxShadow::new(
+                    theme::NEON.with_alpha(0.6),
+                    px(0.0),
+                    px(0.0),
+                    px(0.0),
+                    px(10.0),
+                ),
                 Pickable::IGNORE,
             ));
 
@@ -613,19 +615,19 @@ fn spawn_controls(
                 cross.right = px(MARGIN);
             }
             root.spawn((Pickable::IGNORE, cross))
-            .with_children(|cross| {
-                for branch in Branch::ALL {
-                    cross.spawn(pad(
-                        Pad::Branch(branch),
-                        branch.node(scale, options.swapped),
-                        branch.label(),
-                        13.0,
-                    ));
-                }
-                let mut hub = round(2.0 * HUB_RADIUS, 2.0);
-                (hub.left, hub.top) = (px(REACH - HUB_RADIUS), px(REACH - HUB_RADIUS));
-                cross.spawn(pad(Pad::Hub, hub, "GO", 16.0));
-            });
+                .with_children(|cross| {
+                    for branch in Branch::ALL {
+                        cross.spawn(pad(
+                            Pad::Branch(branch),
+                            branch.node(scale, options.swapped),
+                            branch.label(),
+                            13.0,
+                        ));
+                    }
+                    let mut hub = round(2.0 * HUB_RADIUS, 2.0);
+                    (hub.left, hub.top) = (px(REACH - HUB_RADIUS), px(REACH - HUB_RADIUS));
+                    cross.spawn(pad(Pad::Hub, hub, "GO", 16.0));
+                });
         });
 }
 
@@ -1044,7 +1046,10 @@ mod tests {
             let at = |medium: Vec2| {
                 Vec2::new(medium.x * scale, SCREEN.y - (SCREEN.y - medium.y) * scale)
             };
-            assert!(close(read_with(options, [at(button(true))]).steer(), middle()));
+            assert!(close(
+                read_with(options, [at(button(true))]).steer(),
+                middle()
+            ));
             assert_eq!(read_with(options, [at(gap())]).steer(), 0.0);
         }
         // The cross grows from its corner.
@@ -1068,7 +1073,10 @@ mod tests {
         assert!(gentle > 0.3 && gentle < middle(), "{gentle}");
         assert!(sharp > middle() && sharp < STEER_MAX, "{sharp}");
         let rim = button(true) + Vec2::X * STEER_RADIUS;
-        assert_eq!(read_with(with(Sensitivity::Gentle), [rim]).steer(), STEER_MAX);
+        assert_eq!(
+            read_with(with(Sensitivity::Gentle), [rim]).steer(),
+            STEER_MAX
+        );
     }
 
     /// How hard a thumb on the middle of a button steers, at the normal sensitivity.
@@ -1138,7 +1146,10 @@ mod tests {
         let inner = read([gap + Vec2::X * STEER_SPAN / 3.0]).steer();
         assert!(inner > 0.05 && inner < 0.2, "{inner}");
         assert_eq!(read([gap - Vec2::X * STEER_FULL]).steer(), -STEER_MAX);
-        assert_eq!(read([button(true) + Vec2::X * STEER_RADIUS]).steer(), STEER_MAX);
+        assert_eq!(
+            read([button(true) + Vec2::X * STEER_RADIUS]).steer(),
+            STEER_MAX
+        );
         // Past the buttons on either side, and above them: still steering, as hard as it goes.
         assert_eq!(read([Vec2::new(4.0, SCREEN.y - 10.0)]).steer(), -STEER_MAX);
         assert_eq!(read([Vec2::new(SCREEN.x * 0.45, gap.y)]).steer(), STEER_MAX);
@@ -1159,7 +1170,10 @@ mod tests {
     #[test]
     fn the_last_thumb_down_steers() {
         assert!(close(read([button(false), button(true)]).steer(), middle()));
-        assert!(close(read([button(true), button(false)]).steer(), -middle()));
+        assert!(close(
+            read([button(true), button(false)]).steer(),
+            -middle()
+        ));
     }
 
     /// A graze buzzes nothing; a hit buzzes longer the more speed it took, within what a phone

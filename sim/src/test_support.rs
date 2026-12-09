@@ -52,9 +52,9 @@ fn oval_of_width(
         narrows: Vec::new(),
         scenery: Vec::new(),
         pads: Vec::new(),
-            gaps: Vec::new(),
-            checkpoints: Vec::new(),
-            breaches: Vec::new(),
+        gaps: Vec::new(),
+        checkpoints: Vec::new(),
+        breaches: Vec::new(),
     }
 }
 
@@ -153,12 +153,26 @@ pub fn crossing(raised: f32) -> TrackDescription {
     let closing = crate::track::editing::closing(&description, 60.0).expect("it closes");
     description.segments.extend(closing);
     description.elevation = vec![
-        Elevation { at: 0.0, height: 0.0 },
-        Elevation { at: 220.0, height: 0.0 },
-        Elevation { at: 560.0, height: raised },
-        Elevation { at: 800.0, height: raised },
-        Elevation { at: 1150.0, height: 0.0 },
+        Elevation {
+            at: 0.0,
+            height: 0.0,
+        },
+        Elevation {
+            at: 220.0,
+            height: 0.0,
+        },
+        Elevation {
+            at: 560.0,
+            height: raised,
+        },
+        Elevation {
+            at: 800.0,
+            height: raised,
+        },
+        Elevation {
+            at: 1150.0,
+            height: 0.0,
+        },
     ];
     description
 }
-

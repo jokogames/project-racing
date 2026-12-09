@@ -54,7 +54,16 @@ impl Plugin for LatencyPlugin {
         app.init_resource::<Latency>()
             .init_resource::<LatencyOverlay>()
             .add_systems(OnEnter(Screen::Lobby), forget_the_last_lobby)
-            .add_systems(Update, (ping.run_if(online), receive, toggle_overlay, report_long_frames, report_stalls))
+            .add_systems(
+                Update,
+                (
+                    ping.run_if(online),
+                    receive,
+                    toggle_overlay,
+                    report_long_frames,
+                    report_stalls,
+                ),
+            )
             .add_systems(
                 Update,
                 (displayed, log_figures)
@@ -479,7 +488,12 @@ fn report_long_frames(
             .0
             .as_ref()
             .and_then(|membership| membership.state.as_ref())
-            .map(|state| format!("{:?}", state.phase).chars().take(40).collect::<String>());
+            .map(|state| {
+                format!("{:?}", state.phase)
+                    .chars()
+                    .take(40)
+                    .collect::<String>()
+            });
         warn!(
             frame_ms = (frame * 1000.0).round(),
             screen = ?screen.get(),

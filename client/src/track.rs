@@ -283,7 +283,11 @@ fn track_meshes(track: &Track, props: &[Prop], detail: Detail) -> TrackMeshes {
     // Without the scenery's neon, its buildings are still built, from the same dice, in the same
     // places: only their lights go nowhere.
     let mut dark = Geometry::default();
-    let scenery_neon = if detail.scenery_neon { &mut neon } else { &mut dark };
+    let scenery_neon = if detail.scenery_neon {
+        &mut neon
+    } else {
+        &mut dark
+    };
     let landmarks = scenery::build(&mut scenery, scenery_neon, track, props);
     TrackMeshes {
         triangles: lit.triangles() + scenery.triangles() + neon.triangles() + glow.triangles(),

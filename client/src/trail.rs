@@ -299,9 +299,10 @@ pub fn trail_geometry(
     let fade = |point: &TrailPoint| (1.0 - (now - point.time) / LIFE).clamp(0.0, 1.0);
     let shade = |share: f32| Color::LinearRgba(color * share);
     // A quad, its corners laid on the ground beside `point`, the one they belong to.
-    let put = |geometry: &mut Geometry, point: &TrailPoint, corners: [Vec3; 4], colors: [Color; 4]| {
-        geometry.quad_shaded(corners.map(|corner| ground(point, corner)), Vec3::Y, colors);
-    };
+    let put =
+        |geometry: &mut Geometry, point: &TrailPoint, corners: [Vec3; 4], colors: [Color; 4]| {
+            geometry.quad_shaded(corners.map(|corner| ground(point, corner)), Vec3::Y, colors);
+        };
     // Across the trail at each point, level, to the right of the way it runs.
     let across = |index: usize| {
         let before = points[index.saturating_sub(1)].at;
@@ -346,7 +347,9 @@ pub fn trail_geometry(
                         let middle = offset * narrow(fade);
                         point.at + across * (middle + side * width / 2.0 * narrow(fade))
                     };
-                    put(&mut geometry, a,
+                    put(
+                        &mut geometry,
+                        a,
                         [
                             edge(a, across_a, fade_a, -1.0),
                             edge(a, across_a, fade_a, 1.0),
@@ -377,7 +380,9 @@ pub fn trail_geometry(
                 let middle = point.at + across * side * PIXEL_OFFSET;
                 let corner = |x: f32, z: f32| middle + along * (x * half) + across * (z * half);
                 let color = shade(PIXEL_BRIGHT * fade);
-                put(&mut geometry, point,
+                put(
+                    &mut geometry,
+                    point,
                     [
                         corner(-1.0, -1.0),
                         corner(-1.0, 1.0),
@@ -419,13 +424,16 @@ pub fn trail_geometry(
                 }
                 let (across_a, across_b) = (across(index - 1), across(index));
                 for line in lines {
-                    let ((offset_a, light_a), (offset_b, light_b)) = (line(a.number), line(b.number));
+                    let ((offset_a, light_a), (offset_b, light_b)) =
+                        (line(a.number), line(b.number));
                     let (fade_a, fade_b) = (fade(a), fade(b));
                     let (shade_a, shade_b) = (
                         shade(LINE_BRIGHT * light_a * fade_a * fade_a),
                         shade(LINE_BRIGHT * light_b * fade_b * fade_b),
                     );
-                    put(&mut geometry, a,
+                    put(
+                        &mut geometry,
+                        a,
                         [
                             a.at + across_a * (offset_a - width / 2.0),
                             a.at + across_a * (offset_a + width / 2.0),
@@ -450,7 +458,9 @@ pub fn trail_geometry(
                 for side in [-1.0f32, 1.0] {
                     let back = point.at + across * (side * ARROW_HALF) - along * ARROW_DEPTH;
                     let stroke = along * ARROW_STROKE;
-                    put(&mut geometry, point,
+                    put(
+                        &mut geometry,
+                        point,
                         [back, point.at, point.at + stroke, back + stroke],
                         [color; 4],
                     );
@@ -551,9 +561,15 @@ mod tests {
         for (_, effect) in TRAILS {
             let geometry = trail_geometry(effect, NEONS[3].1, &points, 0.6, &banked);
             for corner in geometry.positions() {
-                assert!((corner.y - corner.z * 0.1).abs() < 1e-5, "{effect:?} {corner}");
+                assert!(
+                    (corner.y - corner.z * 0.1).abs() < 1e-5,
+                    "{effect:?} {corner}"
+                );
             }
-            assert!(geometry.positions().any(|corner| corner.y.abs() > 0.01), "{effect:?}");
+            assert!(
+                geometry.positions().any(|corner| corner.y.abs() > 0.01),
+                "{effect:?}"
+            );
         }
     }
 

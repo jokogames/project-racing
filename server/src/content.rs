@@ -16,11 +16,11 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result, bail};
-use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
 use project_racing_protocol::{MAX_TRACK_ITEMS, MAX_TRACK_LENGTH, PublishError};
 use project_racing_sim::car::CarTuning;
 use project_racing_sim::track::{Track, TrackDescription};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use tracing::{info, warn};
 

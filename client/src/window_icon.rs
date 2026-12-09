@@ -4,9 +4,9 @@
 //! the page's favicon instead.
 
 use bevy::asset::RenderAssetUsages;
+use bevy::ecs::system::NonSendMarker;
 use bevy::image::{CompressedImageFormats, ImageSampler, ImageType};
 use bevy::prelude::*;
-use bevy::ecs::system::NonSendMarker;
 use bevy::winit::WINIT_WINDOWS;
 
 /// The page's home screen icon, rendered from `logo/project-racing.svg`: large enough for any size a

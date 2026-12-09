@@ -16,7 +16,14 @@ use super::bang::Recorded;
 use super::tone::{Filter, SAMPLE_RATE};
 
 /// The horns' names, in the order the wire numbers them.
-pub const HORNS: [&str; 6] = ["TWO-TONE", "AIR HORN", "BEEP BEEP", "LASER", "FANFARE", "SAUCER"];
+pub const HORNS: [&str; 6] = [
+    "TWO-TONE",
+    "AIR HORN",
+    "BEEP BEEP",
+    "LASER",
+    "FANFARE",
+    "SAUCER",
+];
 
 /// How loud a horn is at its peak, beside the tones' 0.35: a horn is meant to be heard.
 const PEAK: f32 = 0.45;
@@ -38,15 +45,19 @@ impl Wave {
         let partials = ((6_000.0 / pitch.max(20.0)) as usize).clamp(1, 24);
         match self {
             Self::Sine => (TAU * phase).sin(),
-            Self::Saw => (1..=partials)
-                .map(|k| (TAU * phase * k as f32).sin() / k as f32)
-                .sum::<f32>()
-                * 0.6,
-            Self::Square => (1..=partials)
-                .step_by(2)
-                .map(|k| (TAU * phase * k as f32).sin() / k as f32)
-                .sum::<f32>()
-                * 0.8,
+            Self::Saw => {
+                (1..=partials)
+                    .map(|k| (TAU * phase * k as f32).sin() / k as f32)
+                    .sum::<f32>()
+                    * 0.6
+            }
+            Self::Square => {
+                (1..=partials)
+                    .step_by(2)
+                    .map(|k| (TAU * phase * k as f32).sin() / k as f32)
+                    .sum::<f32>()
+                    * 0.8
+            }
         }
     }
 }
@@ -86,9 +97,27 @@ fn score(horn: u8) -> (Vec<Note>, f32) {
         // A low chord, sagging into pitch as the air comes.
         1 => (
             vec![
-                note(0.0, 0.8, |t| 185.0 * (1.0 - 0.05 * (1.0 - t).powi(8)), Saw, 0.5),
-                note(0.0, 0.8, |t| 233.1 * (1.0 - 0.05 * (1.0 - t).powi(8)), Saw, 0.45),
-                note(0.0, 0.8, |t| 277.2 * (1.0 - 0.05 * (1.0 - t).powi(8)), Saw, 0.4),
+                note(
+                    0.0,
+                    0.8,
+                    |t| 185.0 * (1.0 - 0.05 * (1.0 - t).powi(8)),
+                    Saw,
+                    0.5,
+                ),
+                note(
+                    0.0,
+                    0.8,
+                    |t| 233.1 * (1.0 - 0.05 * (1.0 - t).powi(8)),
+                    Saw,
+                    0.45,
+                ),
+                note(
+                    0.0,
+                    0.8,
+                    |t| 277.2 * (1.0 - 0.05 * (1.0 - t).powi(8)),
+                    Saw,
+                    0.4,
+                ),
             ],
             3_200.0,
         ),
@@ -164,7 +193,9 @@ pub fn horn(horn: u8) -> Recorded {
             low
         })
         .collect();
-    let loudest = filtered.iter().fold(0.0f32, |most, sample| most.max(sample.abs()));
+    let loudest = filtered
+        .iter()
+        .fold(0.0f32, |most, sample| most.max(sample.abs()));
     let scale = if loudest > 0.0 { 1.4 / loudest } else { 0.0 };
     let samples: Arc<[f32]> = filtered
         .iter()
@@ -184,7 +215,9 @@ mod tests {
         assert_eq!(HORNS.len(), usize::from(CAR_HORNS));
         let horns: Vec<Arc<[f32]>> = (0..CAR_HORNS).map(|index| horn(index).0).collect();
         for (index, samples) in horns.iter().enumerate() {
-            let peak = samples.iter().fold(0.0f32, |most, sample| most.max(sample.abs()));
+            let peak = samples
+                .iter()
+                .fold(0.0f32, |most, sample| most.max(sample.abs()));
             assert!(peak > 0.2 && peak <= PEAK + 1e-4, "{index}: {peak}");
             assert!(samples[0].abs() < 1e-3, "{index} clicks in");
             assert!(samples.last().unwrap().abs() < 1e-2, "{index} clicks out");

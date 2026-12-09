@@ -183,9 +183,8 @@ impl Iterator for DroneSamples {
         // rising and falling in slow gusts so it never settles into one steady hiss; it opens up
         // and roars only on a boost.
         self.gust = (self.gust + 0.23 * step).fract();
-        let gust = 1.0
-            + 0.25 * (TAU * self.gust).sin()
-            + 0.15 * (TAU * 2.7 * self.gust + 1.0).sin();
+        let gust =
+            1.0 + 0.25 * (TAU * self.gust).sin() + 0.15 * (TAU * 2.7 * self.gust + 1.0).sin();
         let (rush, _) = self.wind.run(
             self.air.next(),
             110.0 + 420.0 * speed * speed + 700.0 * boost,

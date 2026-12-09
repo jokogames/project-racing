@@ -207,7 +207,11 @@ mod tests {
         let drafts = [
             vec![Segment::Straight { length: 200.0 }],
             vec![Segment::Straight { length: 150.0 }, turn(90.0, 60.0)],
-            vec![Segment::Straight { length: 150.0 }, turn(-120.0, 60.0), turn(70.0, 80.0)],
+            vec![
+                Segment::Straight { length: 150.0 },
+                turn(-120.0, 60.0),
+                turn(70.0, 80.0),
+            ],
             vec![
                 Segment::Straight { length: 300.0 },
                 turn(180.0, 50.0),

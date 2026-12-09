@@ -1222,7 +1222,15 @@ fn join_row(
     time: Res<Time<Real>>,
 ) {
     if let Ok(row) = rows.get(activate.entity) {
-        request_join(row.id, false, &list, &network, &mut joining, &mut notice, &time);
+        request_join(
+            row.id,
+            false,
+            &list,
+            &network,
+            &mut joining,
+            &mut notice,
+            &time,
+        );
     }
 }
 

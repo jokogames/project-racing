@@ -153,7 +153,11 @@ impl Sway {
         self.pitch.step(&PITCH, felt.x, seconds);
         let load = load.max(1.0);
         self.roll.step(&ROLL, -felt.z / load, seconds);
-        self.heave.step(&HEAVE, -(felt.y - GRAVITY) - (load - 1.0) * HOLD_PRESS, seconds);
+        self.heave.step(
+            &HEAVE,
+            -(felt.y - GRAVITY) - (load - 1.0) * HOLD_PRESS,
+            seconds,
+        );
 
         let along_path = Quat::from_rotation_z(self.pitch.shown(&PITCH))
             * Quat::from_rotation_x(self.roll.shown(&ROLL));

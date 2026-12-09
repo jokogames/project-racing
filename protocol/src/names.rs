@@ -35,9 +35,8 @@ pub fn generate(previous: Option<&str>) -> String {
 
 /// Whether `name` is one [`generate`] can give.
 pub fn is_generated(name: &str) -> bool {
-    name.split_once(' ').is_some_and(|(adjective, noun)| {
-        ADJECTIVES.contains(&adjective) && NOUNS.contains(&noun)
-    })
+    name.split_once(' ')
+        .is_some_and(|(adjective, noun)| ADJECTIVES.contains(&adjective) && NOUNS.contains(&noun))
 }
 
 fn pick(words: &[&'static str]) -> &'static str {
@@ -63,7 +62,14 @@ mod tests {
 
     #[test]
     fn a_chosen_name_is_not_a_generated_one() {
-        for name in ["Ada", "Neon", "Neon Falcon ", "neon falcon", "Neon  Falcon", "Falcon Neon"] {
+        for name in [
+            "Ada",
+            "Neon",
+            "Neon Falcon ",
+            "neon falcon",
+            "Neon  Falcon",
+            "Falcon Neon",
+        ] {
             assert!(!is_generated(name), "{name}");
         }
     }

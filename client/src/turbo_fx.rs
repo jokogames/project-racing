@@ -40,20 +40,38 @@ pub struct TurboSkin {
 
 /// Every skin, the free ones first, in the order of the look's `turbo`.
 pub const TURBOS: [TurboSkin; CAR_TURBOS as usize] = [
-    TurboSkin { name: "BLAZE", layers: &[(Kind::Plume, [3.2, 1.3, 0.25])] },
-    TurboSkin { name: "ION", layers: &[(Kind::Streaks, [0.3, 2.2, 3.4])] },
-    TurboSkin { name: "HALO", layers: &[(Kind::Rings, [3.0, 0.5, 1.8])] },
+    TurboSkin {
+        name: "BLAZE",
+        layers: &[(Kind::Plume, [3.2, 1.3, 0.25])],
+    },
+    TurboSkin {
+        name: "ION",
+        layers: &[(Kind::Streaks, [0.3, 2.2, 3.4])],
+    },
+    TurboSkin {
+        name: "HALO",
+        layers: &[(Kind::Rings, [3.0, 0.5, 1.8])],
+    },
     TurboSkin {
         name: "PULSAR",
-        layers: &[(Kind::Rings, [1.6, 0.8, 3.4]), (Kind::Plume, [2.4, 1.8, 3.6])],
+        layers: &[
+            (Kind::Rings, [1.6, 0.8, 3.4]),
+            (Kind::Plume, [2.4, 1.8, 3.6]),
+        ],
     },
     TurboSkin {
         name: "HYPER",
-        layers: &[(Kind::Streaks, [1.2, 3.4, 0.6]), (Kind::Plume, [1.6, 3.0, 0.8])],
+        layers: &[
+            (Kind::Streaks, [1.2, 3.4, 0.6]),
+            (Kind::Plume, [1.6, 3.0, 0.8]),
+        ],
     },
     TurboSkin {
         name: "WARP",
-        layers: &[(Kind::Helix, [3.4, 2.4, 0.6]), (Kind::Rings, [3.0, 2.0, 0.5])],
+        layers: &[
+            (Kind::Helix, [3.4, 2.4, 0.6]),
+            (Kind::Rings, [3.0, 2.0, 0.5]),
+        ],
     },
 ];
 
@@ -153,7 +171,11 @@ fn geometry(kind: Kind, color: [f32; 3]) -> Geometry {
             let tip = -Vec3::X;
             for face in 0..4 {
                 let (a, b) = (corners[face], corners[(face + 1) % 4]);
-                geometry.quad_facing_away_shaded([a, b, tip, tip], -Vec3::X * 0.3, [bright, bright, dark, dark]);
+                geometry.quad_facing_away_shaded(
+                    [a, b, tip, tip],
+                    -Vec3::X * 0.3,
+                    [bright, bright, dark, dark],
+                );
             }
         }
         Kind::Streaks => {
@@ -175,7 +197,9 @@ fn geometry(kind: Kind, color: [f32; 3]) -> Geometry {
                     i as f32 / segments as f32 * std::f32::consts::TAU,
                     (i + 1) as f32 / segments as f32 * std::f32::consts::TAU,
                 );
-                let point = |angle: f32, radius: f32| Vec3::new(0.0, angle.sin() * radius, angle.cos() * radius);
+                let point = |angle: f32, radius: f32| {
+                    Vec3::new(0.0, angle.sin() * radius, angle.cos() * radius)
+                };
                 geometry.quad(
                     [point(a, 0.8), point(a, 1.0), point(b, 1.0), point(b, 0.8)],
                     Vec3::X,
@@ -244,10 +268,15 @@ fn place(piece: &TurboPiece, t: f32, strength: f32) -> Transform {
         Kind::Plume => {
             let flicker = 1.0 + 0.12 * (t * 41.0).sin() + 0.06 * (t * 67.0 + 1.3).sin();
             let length = 6.5 * strength * flicker;
-            Transform::from_xyz(rear, 0.35, 0.0).with_scale(Vec3::new(length, 0.55 * strength, 0.75 * strength))
+            Transform::from_xyz(rear, 0.35, 0.0).with_scale(Vec3::new(
+                length,
+                0.55 * strength,
+                0.75 * strength,
+            ))
         }
         Kind::Streaks => {
-            let (y, z) = [(0.25, 1.15), (0.25, -1.15), (0.95, 0.55), (0.95, -0.55)][piece.index % 4];
+            let (y, z) =
+                [(0.25, 1.15), (0.25, -1.15), (0.95, 0.55), (0.95, -0.55)][piece.index % 4];
             let length = 8.0 * strength * (1.0 + 0.18 * (t * 23.0 + i * 1.7).sin());
             Transform::from_xyz(rear + 2.6, y, z).with_scale(Vec3::new(length, 0.07, 0.07))
         }
@@ -260,11 +289,19 @@ fn place(piece: &TurboPiece, t: f32, strength: f32) -> Transform {
         Kind::Helix => {
             // Two strands, each spark leaving the tail in turn and spiraling back.
             let phase = (t * 1.3 + i / 12.0).fract();
-            let strand = if piece.index % 2 == 0 { 0.0 } else { std::f32::consts::PI };
+            let strand = if piece.index % 2 == 0 {
+                0.0
+            } else {
+                std::f32::consts::PI
+            };
             let angle = t * 8.0 + phase * 11.0 + strand;
             let size = 0.24 * strength * (1.0 - phase);
-            Transform::from_xyz(rear - 0.3 - phase * 7.5, 0.45 + 0.7 * angle.sin(), 0.7 * angle.cos())
-                .with_scale(Vec3::splat(size))
+            Transform::from_xyz(
+                rear - 0.3 - phase * 7.5,
+                0.45 + 0.7 * angle.sin(),
+                0.7 * angle.cos(),
+            )
+            .with_scale(Vec3::splat(size))
         }
     }
 }
@@ -325,10 +362,18 @@ mod tests {
     fn the_pieces_trail_the_car() {
         for kind in [Kind::Plume, Kind::Streaks, Kind::Rings, Kind::Helix] {
             for index in 0..pieces(kind) {
-                let piece = TurboPiece { car: None, kind, index, rear: -2.0 };
+                let piece = TurboPiece {
+                    car: None,
+                    kind,
+                    index,
+                    rear: -2.0,
+                };
                 for t in [0.0, 0.37, 1.9, 4.2] {
                     let placed = place(&piece, t, 1.0);
-                    assert!(placed.translation.x <= 1.0, "{kind:?} {index} at {t}: {placed:?}");
+                    assert!(
+                        placed.translation.x <= 1.0,
+                        "{kind:?} {index} at {t}: {placed:?}"
+                    );
                     assert!(placed.scale.is_finite());
                 }
             }

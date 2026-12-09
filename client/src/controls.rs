@@ -118,14 +118,19 @@ fn send_input(
             _ if before_start(&current, &view) => CarInput::default(),
             // With the manner the server gives the same car once it has finished (see lobby.rs).
             (Some(car), Some(track)) => {
-                let seed = current.0.as_ref().map_or(0, |membership| u32::from(membership.car.0));
+                let seed = current
+                    .0
+                    .as_ref()
+                    .map_or(0, |membership| u32::from(membership.car.0));
                 let personality = autopilot::Personality::of(seed);
                 let held = script
                     .jump
                     .is_some_and(|hold| time.elapsed_secs() % crate::settings::JUMP_EVERY < hold);
                 // `--jump` presses on top of the jumps the autopilot makes over gaps.
                 let input = autopilot::drive_in_style_as(style, &personality, &car, &track.0);
-                let input = input.with_jump(input.jump || held).with_thrust(input.thrust || held);
+                let input = input
+                    .with_jump(input.jump || held)
+                    .with_thrust(input.thrust || held);
                 // `--dash`: a press halfway between the jumps, the stick to its side for it.
                 let every = crate::settings::JUMP_EVERY;
                 match script.dash {
@@ -302,7 +307,8 @@ fn honk(
                 .is_some_and(|button| gamepad.just_pressed(button))
         });
     let now = time.elapsed_secs();
-    let spaced = now - *last >= project_racing_protocol::HONK_EVERY_TICKS as f32 / project_racing_sim::TICK_RATE as f32;
+    let spaced = now - *last
+        >= project_racing_protocol::HONK_EVERY_TICKS as f32 / project_racing_sim::TICK_RATE as f32;
     if pressed && spaced {
         *last = now;
         own.0 = true;

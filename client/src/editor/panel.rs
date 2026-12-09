@@ -45,10 +45,8 @@ pub(super) struct Root;
 pub(super) struct PieceList;
 
 pub(super) fn observe(app: &mut App) {
-    app.add_observer(act).add_systems(
-        Update,
-        scroll_list.run_if(in_state(Screen::Editor)),
-    );
+    app.add_observer(act)
+        .add_systems(Update, scroll_list.run_if(in_state(Screen::Editor)));
 }
 
 /// On entering: the panel's root, filled by [`refresh`].
@@ -135,8 +133,11 @@ pub(super) fn refresh(
                     } else {
                         ButtonKind::Quiet
                     };
-                    list.spawn((Action::Select(index), button_of_size(&fonts, kind, label, 13.0)))
-                        .insert(row_node());
+                    list.spawn((
+                        Action::Select(index),
+                        button_of_size(&fonts, kind, label, 13.0),
+                    ))
+                    .insert(row_node());
                 }
             });
         panel
@@ -150,7 +151,14 @@ pub(super) fn refresh(
                     (New::Left, "+ LEFT"),
                     (New::Right, "+ RIGHT"),
                 ] {
-                    small(row, &fonts, Action::Add(new), label, ButtonKind::Secondary, None);
+                    small(
+                        row,
+                        &fonts,
+                        Action::Add(new),
+                        label,
+                        ButtonKind::Secondary,
+                        None,
+                    );
                 }
             });
 
@@ -164,9 +172,13 @@ pub(super) fn refresh(
             };
             caption(panel, &fonts, &format!("PIECE {} · {name}", index + 1));
             for &field in Field::of(piece.kind) {
-                stepper_row(panel, &fonts, field.name(), &value_text(piece.get(field), field), |delta| {
-                    Action::Step(field, delta)
-                });
+                stepper_row(
+                    panel,
+                    &fonts,
+                    field.name(),
+                    &value_text(piece.get(field), field),
+                    |delta| Action::Step(field, delta),
+                );
             }
         }
 
@@ -177,9 +189,30 @@ pub(super) fn refresh(
             })
             .with_children(|row| {
                 let none = editor.selected.is_none();
-                small(row, &fonts, Action::Delete, "DELETE", ButtonKind::Quiet, Some(none));
-                small(row, &fonts, Action::Undo, "UNDO", ButtonKind::Quiet, Some(!editor.can_undo()));
-                small(row, &fonts, Action::Redo, "REDO", ButtonKind::Quiet, Some(!editor.can_redo()));
+                small(
+                    row,
+                    &fonts,
+                    Action::Delete,
+                    "DELETE",
+                    ButtonKind::Quiet,
+                    Some(none),
+                );
+                small(
+                    row,
+                    &fonts,
+                    Action::Undo,
+                    "UNDO",
+                    ButtonKind::Quiet,
+                    Some(!editor.can_undo()),
+                );
+                small(
+                    row,
+                    &fonts,
+                    Action::Redo,
+                    "REDO",
+                    ButtonKind::Quiet,
+                    Some(!editor.can_redo()),
+                );
             });
 
         caption(panel, &fonts, "THE WAY BACK");
@@ -207,7 +240,11 @@ pub(super) fn refresh(
         panel.spawn((Text::new(status), fonts.text(12.5, 500), TextColor(color)));
         if let Some((message, bad)) = &editor.message {
             let color = if *bad { theme::RED } else { theme::TEXT_DIM };
-            panel.spawn((Text::new(message.clone()), fonts.text(12.5, 500), TextColor(color)));
+            panel.spawn((
+                Text::new(message.clone()),
+                fonts.text(12.5, 500),
+                TextColor(color),
+            ));
         }
 
         // Pushed to the bottom.
@@ -236,7 +273,9 @@ pub(super) fn refresh(
                 small(row, &fonts, Action::Back, "BACK", ButtonKind::Quiet, None);
             });
         panel.spawn((
-            Text::new("Click a piece on the map · wheel zooms · right button drags · Ctrl+Z undoes"),
+            Text::new(
+                "Click a piece on the map · wheel zooms · right button drags · Ctrl+Z undoes",
+            ),
             fonts.text(11.0, 400),
             TextColor(theme::TEXT_FAINT),
         ));
@@ -405,7 +444,8 @@ fn act(
             }
         }
         Action::ClosingRadius(steps) => {
-            editor.draft.closing_radius = (editor.draft.closing_radius + 5.0 * steps).clamp(30.0, 500.0);
+            editor.draft.closing_radius =
+                (editor.draft.closing_radius + 5.0 * steps).clamp(30.0, 500.0);
             editor.changed();
         }
         Action::Undo => editor.undo(),

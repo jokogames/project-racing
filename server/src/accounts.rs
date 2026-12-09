@@ -19,9 +19,9 @@ use anyhow::{Context, Result};
 use argon2::Argon2;
 use argon2::password_hash::phc::PasswordHash;
 use argon2::password_hash::{PasswordHasher, PasswordVerifier};
-use serde::{Deserialize, Serialize};
 use project_racing_protocol::auth::{self, PublicKey};
 use project_racing_protocol::{RejectReason, is_valid_nickname, is_valid_password};
+use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 use tracing::{error, info, warn};
 
@@ -288,14 +288,20 @@ mod tests {
             .sign_in("ADA", "analytical engine", &device(2))
             .await
             .unwrap();
-        assert_eq!(again, created, "the same account, under the name it was created with");
+        assert_eq!(
+            again, created,
+            "the same account, under the name it was created with"
+        );
         assert_eq!(accounts.device(&device(2)), Some(created));
     }
 
     #[tokio::test]
     async fn a_name_is_taken_whatever_its_case() {
         let accounts = Accounts::in_memory();
-        accounts.create("Ada", "analytical engine", &device(1)).await.unwrap();
+        accounts
+            .create("Ada", "analytical engine", &device(1))
+            .await
+            .unwrap();
         assert_eq!(
             accounts.create("ADA", "another password", &device(2)).await,
             Err(RejectReason::NameTaken)
@@ -306,7 +312,9 @@ mod tests {
     async fn bad_names_and_passwords_are_refused() {
         let accounts = Accounts::in_memory();
         assert_eq!(
-            accounts.create(" Ada", "analytical engine", &device(1)).await,
+            accounts
+                .create(" Ada", "analytical engine", &device(1))
+                .await,
             Err(RejectReason::InvalidNickname)
         );
         assert_eq!(
@@ -314,7 +322,9 @@ mod tests {
             Err(RejectReason::InvalidPassword)
         );
         assert_eq!(
-            accounts.sign_in("Nobody", "analytical engine", &device(1)).await,
+            accounts
+                .sign_in("Nobody", "analytical engine", &device(1))
+                .await,
             Err(RejectReason::WrongPassword)
         );
     }
@@ -322,8 +332,14 @@ mod tests {
     #[tokio::test]
     async fn a_device_is_signed_in_to_one_account_and_can_sign_out() {
         let accounts = Accounts::in_memory();
-        let ada = accounts.create("Ada", "analytical engine", &device(1)).await.unwrap();
-        let grace = accounts.create("Grace", "compiler first", &device(1)).await.unwrap();
+        let ada = accounts
+            .create("Ada", "analytical engine", &device(1))
+            .await
+            .unwrap();
+        let grace = accounts
+            .create("Grace", "compiler first", &device(1))
+            .await
+            .unwrap();
         assert_ne!(ada.id, grace.id);
         assert_eq!(accounts.device(&device(1)), Some(grace));
 

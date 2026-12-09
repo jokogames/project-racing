@@ -35,6 +35,9 @@ pub struct Settings {
     /// Screenshot path, and how long to wait once the screen is ready. Native only.
     #[cfg(not(target_arch = "wasm32"))]
     pub capture: Option<(std::path::PathBuf, std::time::Duration)>,
+    /// With `capture`, wait for a race's results in the lobby, and count the delay from them.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub capture_results: bool,
     /// `--record`: the directory frames go to, how many a second, and for how many seconds.
     pub record: Option<(std::path::PathBuf, f32, f32)>,
     /// The window size asked for, in logical pixels. Always `None` on the web, where the page
@@ -117,7 +120,12 @@ pub enum ScriptedLogin {
 }
 
 impl ScriptedLogin {
-    fn of(guest: bool, account: Option<String>, password: Option<String>, create: bool) -> Option<Self> {
+    fn of(
+        guest: bool,
+        account: Option<String>,
+        password: Option<String>,
+        create: bool,
+    ) -> Option<Self> {
         match account {
             Some(name) => Some(Self::Account {
                 name,
@@ -256,7 +264,9 @@ fn valid_authority(authority: &str) -> bool {
 
 fn has_port(authority: &str) -> bool {
     // After the bracket of an IPv6 address, if there is one.
-    let after = authority.rsplit_once(']').map_or(authority, |(_, after)| after);
+    let after = authority
+        .rsplit_once(']')
+        .map_or(authority, |(_, after)| after);
     after.contains(':')
 }
 
@@ -417,6 +427,11 @@ pub fn read() -> Settings {
         #[arg(long, default_value_t = 0.0, requires = "capture")]
         capture_delay: f32,
 
+        /// With --capture in a lobby, wait for a race's results, and count --capture-delay from
+        /// them: to look at the results' page.
+        #[arg(long, requires = "capture")]
+        capture_results: bool,
+
         /// Record what the game draws to this directory, a PNG a frame named by its time, then
         /// exit: for films (docs/film.md).
         #[arg(long)]
@@ -500,13 +515,16 @@ pub fn read() -> Settings {
         volume: args.volume.clamp(0.0, 1.0),
         script: Script {
             login: ScriptedLogin::of(args.guest, args.account, args.password, args.create),
-            lobby: args.lobby.or_else(|| args.track.clone()).map(|name| ScriptedLobby {
-                name,
-                track: args.track,
-                laps: args.laps,
-                min_players: args.min_players,
-                bots: args.bots,
-            }),
+            lobby: args
+                .lobby
+                .or_else(|| args.track.clone())
+                .map(|name| ScriptedLobby {
+                    name,
+                    track: args.track,
+                    laps: args.laps,
+                    min_players: args.min_players,
+                    bots: args.bots,
+                }),
             create_dialog: args.create_dialog,
             quick_play: args.quick_play,
             ranked: args.ranked,
@@ -534,6 +552,7 @@ pub fn read() -> Settings {
         lang: args.lang,
         latency: args.latency,
         capture: args.capture.map(|path| (path, capture_delay)),
+        capture_results: args.capture_results,
         record: args
             .record
             .map(|dir| (dir, args.record_fps, args.record_seconds)),
@@ -546,7 +565,9 @@ pub fn read() -> Settings {
 #[cfg(not(target_arch = "wasm32"))]
 fn server(value: &str) -> Result<String, String> {
     server_url(value).ok_or_else(|| {
-        format!("expected a host such as race.example.org or localhost, or a ws:// address, not {value}")
+        format!(
+            "expected a host such as race.example.org or localhost, or a ws:// address, not {value}"
+        )
     })
 }
 
@@ -584,13 +605,15 @@ pub fn read() -> Settings {
         volume: number(get("volume"), DEFAULT_VOLUME).clamp(0.0, 1.0),
         script: Script {
             login: ScriptedLogin::of(has("guest"), get("account"), get("password"), has("create")),
-            lobby: get("lobby").or_else(|| get("track")).map(|name| ScriptedLobby {
-                name,
-                track: get("track"),
-                laps: number(get("laps"), DEFAULT_LAPS),
-                min_players: number(get("min_players"), DEFAULT_MIN_PLAYERS),
-                bots: number(get("bots"), 0),
-            }),
+            lobby: get("lobby")
+                .or_else(|| get("track"))
+                .map(|name| ScriptedLobby {
+                    name,
+                    track: get("track"),
+                    laps: number(get("laps"), DEFAULT_LAPS),
+                    min_players: number(get("min_players"), DEFAULT_MIN_PLAYERS),
+                    bots: number(get("bots"), 0),
+                }),
             create_dialog: has("create_dialog"),
             quick_play: has("quick_play"),
             ranked: has("ranked"),
@@ -736,7 +759,15 @@ mod tests {
 
     #[test]
     fn what_cannot_be_a_host_is_refused() {
-        for typed in ["", "   ", "not an address", "ws://", "/ws", "...", "a b.example"] {
+        for typed in [
+            "",
+            "   ",
+            "not an address",
+            "ws://",
+            "/ws",
+            "...",
+            "a b.example",
+        ] {
             assert_eq!(server_url(typed), None, "{typed:?}");
         }
     }

@@ -13,5 +13,7 @@ fn main() {
         .set("ProductName", "Project Racing")
         .set("FileDescription", "Project Racing")
         .set("CompanyName", "Joko Games");
-    resource.compile().expect("compiles the program's icon (needs the Windows SDK's rc.exe)");
+    resource
+        .compile()
+        .expect("compiles the program's icon (needs the Windows SDK's rc.exe)");
 }

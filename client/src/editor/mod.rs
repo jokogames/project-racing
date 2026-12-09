@@ -190,7 +190,11 @@ impl Editor {
 
 /// On entering: the editor as it was left this run (coming back from a try), else the draft kept
 /// from the last run, else a first circuit.
-fn open(mut commands: Commands, existing: Option<ResMut<Editor>>, preferences: Res<StoredPreferences>) {
+fn open(
+    mut commands: Commands,
+    existing: Option<ResMut<Editor>>,
+    preferences: Res<StoredPreferences>,
+) {
     if let Some(mut editor) = existing {
         editor.panel_dirty = true;
         editor.scene_dirty = true;

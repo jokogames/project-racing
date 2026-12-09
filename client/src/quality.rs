@@ -20,11 +20,11 @@
 //! resolution, the glow, multisampling, the city's moving lights, and since v1.0.0-rc7 how many
 //! polygons the shapes are built with ([`Detail`]), fair at every level.
 
-use bevy::render::view::Msaa;
 use bevy::light::DirectionalLightShadowMap;
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
 use bevy::render::renderer::RenderAdapterInfo;
+use bevy::render::view::Msaa;
 use bevy::window::PrimaryWindow;
 use serde::{Deserialize, Serialize};
 
@@ -281,9 +281,16 @@ pub fn detect(machine: &Machine) -> Level {
         .any(|part| name.contains(part));
     // ULTRA, the finest shapes, for the cards of the last few years; an older discrete card, the
     // GTX 1050 Ti the game was made on among them, holds VERY HIGH.
-    let recent = ["rtx", "radeon rx 6", "radeon rx 7", "radeon rx 9", "arc a", "arc b"]
-        .iter()
-        .any(|part| name.contains(part));
+    let recent = [
+        "rtx",
+        "radeon rx 6",
+        "radeon rx 7",
+        "radeon rx 9",
+        "arc a",
+        "arc b",
+    ]
+    .iter()
+    .any(|part| name.contains(part));
     let mut level = match machine.gpu_kind {
         GpuKind::Software => Level::VeryLow,
         _ if recent => Level::Ultra,
@@ -354,7 +361,10 @@ impl Plugin for QualityPlugin {
             since_step: 0.0,
             pending: None,
         })
-        .add_systems(Update, (measure_machine, follow_setting, adapt, apply).chain());
+        .add_systems(
+            Update,
+            (measure_machine, follow_setting, adapt, apply).chain(),
+        );
     }
 }
 
@@ -453,12 +463,19 @@ fn adapt(
     let racing = *screen.get() == Screen::Lobby
         && current.0.as_ref().is_some_and(|membership| {
             membership.state.as_ref().is_some_and(|state| {
-                matches!(state.phase, project_racing_protocol::LobbyPhase::Racing { .. })
+                matches!(
+                    state.phase,
+                    project_racing_protocol::LobbyPhase::Racing { .. }
+                )
             })
         });
     // A step decided during a race, now that it is over.
     if !racing && let Some(lower) = quality.pending.take() {
-        info!(from = quality.level.name(), to = lower.name(), "the race is over: drawing less");
+        info!(
+            from = quality.level.name(),
+            to = lower.name(),
+            "the race is over: drawing less"
+        );
         quality.level = lower;
     }
     if preferences.get().graphics != Setting::Auto || *screen.get() != Screen::Lobby {
@@ -483,11 +500,19 @@ fn adapt(
     {
         if racing {
             if quality.pending != Some(lower) {
-                info!(from = quality.level.name(), to = lower.name(), "frame rate too low: drawing less after the race");
+                info!(
+                    from = quality.level.name(),
+                    to = lower.name(),
+                    "frame rate too low: drawing less after the race"
+                );
             }
             quality.pending = Some(lower);
         } else {
-            info!(from = quality.level.name(), to = lower.name(), "frame rate too low: drawing less");
+            info!(
+                from = quality.level.name(),
+                to = lower.name(),
+                "frame rate too low: drawing less"
+            );
             quality.level = lower;
         }
         quality.slow = 0.0;
@@ -538,7 +563,8 @@ fn apply(
     }
     // Only a page draws fewer pixels than its screen has: a native window keeps its own.
     if quality.machine.web {
-        let wanted = (look.pixels * quality.machine.density.max(1.0)).clamp(0.5, quality.machine.density.max(1.0));
+        let wanted = (look.pixels * quality.machine.density.max(1.0))
+            .clamp(0.5, quality.machine.density.max(1.0));
         for mut window in &mut windows {
             if window.resolution.scale_factor_override() != Some(wanted) {
                 window.resolution.set_scale_factor_override(Some(wanted));
@@ -569,7 +595,12 @@ mod tests {
         let desk = machine("NVIDIA GeForce GTX 1050 Ti", GpuKind::Discrete, 6, false);
         assert_eq!(detect(&desk), Level::VeryHigh);
         // In a browser the kind is often hidden, the name not.
-        let browser = machine("ANGLE (NVIDIA, NVIDIA GeForce GTX 1050 Ti Direct3D11)", GpuKind::Unknown, 6, false);
+        let browser = machine(
+            "ANGLE (NVIDIA, NVIDIA GeForce GTX 1050 Ti Direct3D11)",
+            GpuKind::Unknown,
+            6,
+            false,
+        );
         assert_eq!(detect(&browser), Level::VeryHigh);
         let recent = machine("NVIDIA GeForce RTX 3060", GpuKind::Discrete, 12, false);
         assert_eq!(detect(&recent), Level::Ultra);

@@ -4,10 +4,10 @@ mod camera;
 #[cfg(not(target_arch = "wasm32"))]
 mod capture;
 mod car_model;
-mod display;
 mod city;
 mod controls;
 mod dice;
+mod display;
 mod editor;
 mod geometry;
 mod i18n;
@@ -16,30 +16,30 @@ mod lobby;
 mod net;
 mod nickname;
 mod prediction;
-mod quality;
 mod preferences;
+mod quality;
 mod race;
+mod reconnect;
 #[cfg(not(target_arch = "wasm32"))]
 mod record;
-mod reconnect;
 mod scenery;
 mod screen;
 mod settings;
-mod sky;
 mod skid_marks;
+mod sky;
 mod sound;
 mod spectator;
 mod track;
 mod trail;
 mod turbo_fx;
 mod ui;
-mod weight;
-mod warm_up;
-mod world;
 #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 mod update;
+mod warm_up;
+mod weight;
 #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 mod window_icon;
+mod world;
 
 use bevy::prelude::*;
 
@@ -170,7 +170,11 @@ pub fn main() {
 
     #[cfg(not(target_arch = "wasm32"))]
     if let Some((path, delay)) = settings.capture {
-        app.add_plugins(capture::CapturePlugin { path, delay });
+        app.add_plugins(capture::CapturePlugin {
+            path,
+            delay,
+            results: settings.capture_results,
+        });
     }
     #[cfg(not(target_arch = "wasm32"))]
     if let Some((dir, fps, seconds)) = settings.record {

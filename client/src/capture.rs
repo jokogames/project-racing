@@ -14,6 +14,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::PipelineCache;
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
 use bevy::render::{Render, RenderApp, RenderSystems};
+use project_racing_protocol::LobbyPhase;
 
 use crate::lobby::{CurrentLobby, LobbyList};
 use crate::net::Connection;
@@ -34,6 +35,8 @@ pub struct CapturePlugin {
     pub path: PathBuf,
     /// Time to wait once the screen is shown, so the cars have moved.
     pub delay: Duration,
+    /// In a lobby, wait for a race's results rather than the race (`--capture-results`).
+    pub results: bool,
 }
 
 #[derive(Resource)]
@@ -41,6 +44,7 @@ struct CaptureSettings {
     path: PathBuf,
     delay: Duration,
     target: Target,
+    results: bool,
 }
 
 /// The screen the scripted run ends on.
@@ -82,6 +86,7 @@ impl Plugin for CapturePlugin {
             path: self.path.clone(),
             delay: self.delay,
             target,
+            results: self.results,
         })
         .insert_resource(ready.clone())
         .add_systems(Update, capture_when_rendered);
@@ -139,7 +144,12 @@ fn capture_when_rendered(
                 && current
                     .0
                     .as_ref()
-                    .is_some_and(|membership| membership.state.is_some())
+                    .is_some_and(|membership| match &membership.state {
+                        Some(state) => {
+                            !settings.results || matches!(state.phase, LobbyPhase::Results { .. })
+                        }
+                        None => false,
+                    })
                 && view.followed.is_some()
         }
     };

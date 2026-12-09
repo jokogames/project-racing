@@ -503,7 +503,8 @@ fn loft(
     let sections = &sections[..];
     let rounded = |section: &Section| rounded_ring(section, detail.car_round);
     let point = |section: &Section, at: Vec2| Vec3::new(section.x, at.y, at.x);
-    let middle = |section: &Section| Vec3::new(section.x, (section.bottom + section.top) / 2.0, 0.0);
+    let middle =
+        |section: &Section| Vec3::new(section.x, (section.bottom + section.top) / 2.0, 0.0);
     let color_of = |face: usize, faces: usize| colors[face * 8 / faces];
     for pair in sections.windows(2) {
         let (near, far) = (&pair[0], &pair[1]);
@@ -642,17 +643,18 @@ fn stripe(geometry: &mut Geometry, sections: &[Section], runs: &[(f32, f32)]) {
 /// The points round a wheel's disc, `z` across the car, as world points of the car.
 fn wheel_ring(axle: &Axle, z: f32, radius: f32, sides: usize) -> Vec<Vec3> {
     let center_y = WHEEL_CLEARANCE + axle.radius;
-    (0..sides).map(|index| {
-        // A flat side at the bottom, so the lowest point is the clearance all along it.
-        let angle = (index as f32 + 0.5) / sides as f32 * TAU;
-        let corner = radius / (std::f32::consts::PI / sides as f32).cos();
-        Vec3::new(
-            axle.x + corner * angle.sin(),
-            center_y - corner * angle.cos(),
-            z,
-        )
-    })
-    .collect()
+    (0..sides)
+        .map(|index| {
+            // A flat side at the bottom, so the lowest point is the clearance all along it.
+            let angle = (index as f32 + 0.5) / sides as f32 * TAU;
+            let corner = radius / (std::f32::consts::PI / sides as f32).cos();
+            Vec3::new(
+                axle.x + corner * angle.sin(),
+                center_y - corner * angle.cos(),
+                z,
+            )
+        })
+        .collect()
 }
 
 /// A hover-wheel either side of the car: a graphite disc, its outer face a lighter hub.
@@ -660,7 +662,11 @@ fn wheels(geometry: &mut Geometry, axle: &Axle, sides: usize) {
     for side in [-1.0f32, 1.0] {
         let outer = wheel_ring(axle, side * axle.out, axle.radius, sides);
         let inner = wheel_ring(axle, side * (axle.out - axle.width), axle.radius, sides);
-        let center = Vec3::new(axle.x, WHEEL_CLEARANCE + axle.radius, side * (axle.out - axle.width / 2.0));
+        let center = Vec3::new(
+            axle.x,
+            WHEEL_CLEARANCE + axle.radius,
+            side * (axle.out - axle.width / 2.0),
+        );
         for index in 0..sides {
             let next = (index + 1) % sides;
             geometry.quad_facing_away(
@@ -706,8 +712,16 @@ fn wing(geometry: &mut Geometry, frame: &Frame, wing: &Wing, livery: &Livery, bo
         for side in [-1.0f32, 1.0] {
             geometry.block(
                 frame,
-                Vec3::new(wing.back - 0.03, wing.height - 0.24, side * wing.span - 0.03),
-                Vec3::new(wing.front + 0.03, wing.height + 0.04, side * wing.span + 0.03),
+                Vec3::new(
+                    wing.back - 0.03,
+                    wing.height - 0.24,
+                    side * wing.span - 0.03,
+                ),
+                Vec3::new(
+                    wing.front + 0.03,
+                    wing.height + 0.04,
+                    side * wing.span + 0.03,
+                ),
                 GRAPHITE,
             );
         }
@@ -728,7 +742,14 @@ pub fn hull_geometry(livery: &Livery, detail: Detail) -> Geometry {
         livery.body,
         detail,
     );
-    loft(g, design.cabin, face_colors(GLASS_SHEEN, GLASS, GLASS), GLASS, GLASS, detail);
+    loft(
+        g,
+        design.cabin,
+        face_colors(GLASS_SHEEN, GLASS, GLASS),
+        GLASS,
+        GLASS,
+        detail,
+    );
     for axle in &design.axles {
         wheels(g, axle, detail.wheel_sides);
         if livery.model == CarModel::Nova {
@@ -1043,17 +1064,30 @@ mod tests {
         for model in CarModel::ALL {
             let livery = livery(model);
             let count = |detail: Detail| {
-                hull_geometry(&livery, detail).triangles() + lights_geometry(&livery, detail).triangles()
+                hull_geometry(&livery, detail).triangles()
+                    + lights_geometry(&livery, detail).triangles()
             };
-            let (coarse, standard, fine) =
-                (count(Detail::VERY_LOW), count(Detail::STANDARD), count(Detail::ULTRA));
-            assert!(coarse < standard && standard < fine, "{model:?} {coarse} {standard} {fine}");
+            let (coarse, standard, fine) = (
+                count(Detail::VERY_LOW),
+                count(Detail::STANDARD),
+                count(Detail::ULTRA),
+            );
+            assert!(
+                coarse < standard && standard < fine,
+                "{model:?} {coarse} {standard} {fine}"
+            );
             assert!(fine < 6000, "{model:?} {fine}");
             // The same size whatever the level: a coarse car is no smaller a target to see.
             let (low_min, low_max) = bounds(&hull_geometry(&livery, Detail::VERY_LOW));
             let (high_min, high_max) = bounds(&hull_geometry(&livery, Detail::ULTRA));
-            assert!((low_min - high_min).length() < 0.1, "{model:?} {low_min} {high_min}");
-            assert!((low_max - high_max).length() < 0.1, "{model:?} {low_max} {high_max}");
+            assert!(
+                (low_min - high_min).length() < 0.1,
+                "{model:?} {low_min} {high_min}"
+            );
+            assert!(
+                (low_max - high_max).length() < 0.1,
+                "{model:?} {low_max} {high_max}"
+            );
         }
     }
 

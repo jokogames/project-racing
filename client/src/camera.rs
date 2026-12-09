@@ -162,6 +162,11 @@ impl Plugin for CameraPlugin {
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct FollowCar;
 
+/// Where the camera is last moved in a frame, in `PostUpdate`: the results' page takes it to a
+/// stage of its own (see `ui/podium.rs`). What follows the camera, the sky first, comes after.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct CameraPlaced;
+
 /// The camera the game is seen through: over the menus' backdrop, then behind the car.
 #[derive(Component)]
 pub struct MainCamera;
@@ -513,8 +518,8 @@ impl Ground<'_> {
                 height = height.min(deck - ROOF_CLEARANCE);
             }
         }
-        let covered = projection.lateral.abs()
-            <= track.half_width_at(projection.distance) + WALL_THICKNESS;
+        let covered =
+            projection.lateral.abs() <= track.half_width_at(projection.distance) + WALL_THICKNESS;
         if covered
             && let Some(clearance) = self
                 .roofs

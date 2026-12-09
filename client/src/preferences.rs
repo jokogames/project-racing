@@ -12,10 +12,10 @@
 //! what a lobby allows, falls back to the default rather than reaching the server.
 
 use bevy::prelude::*;
-use serde::{Deserialize, Serialize};
 use project_racing_protocol::{
     CarLook, LobbySettings, MAX_LAPS, MAX_LOBBY_PLAYERS, is_valid_lobby_name, is_valid_nickname,
 };
+use serde::{Deserialize, Serialize};
 
 use crate::bindings::Bindings;
 use crate::net::identity::IdentityStore;

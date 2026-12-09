@@ -444,7 +444,9 @@ fn follow_script(
                 } else {
                     8
                 },
-                bots: lobby.bots.min(project_racing_protocol::MAX_LOBBY_PLAYERS - 1),
+                bots: lobby
+                    .bots
+                    .min(project_racing_protocol::MAX_LOBBY_PLAYERS - 1),
             })
         }
     };

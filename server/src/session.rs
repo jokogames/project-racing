@@ -10,8 +10,8 @@ use project_racing_protocol::auth::{self, PublicKey};
 use project_racing_protocol::ranked::QueueStatus;
 use project_racing_protocol::{
     self as protocol, CarLook, ClientMessage, Identity, JoinError, Login, PROTOCOL_VERSION,
-    PublishError, RejectReason,
-    ServerMessage, is_valid_nickname, is_valid_password, names, rewards,
+    PublishError, RejectReason, ServerMessage, is_valid_nickname, is_valid_password, names,
+    rewards,
 };
 use tokio::sync::oneshot;
 use tokio::time::timeout;
@@ -76,8 +76,15 @@ pub async fn run(mut socket: WebSocket, directory: Directory, feedback: Feedback
     // From here on, a dropped connection (crash, lost network) is an ordinary way to leave, not a
     // server failure: it is logged as the reason.
     let mut desk = feedback.desk(player.nickname.clone());
-    let reason =
-        connected(&mut socket, &directory, &mut player, &online, &mut replaced, &mut desk).await;
+    let reason = connected(
+        &mut socket,
+        &directory,
+        &mut player,
+        &online,
+        &mut replaced,
+        &mut desk,
+    )
+    .await;
     info!(player = %player.id, nickname = %player.nickname, %reason, "player disconnected");
     Ok(())
 }

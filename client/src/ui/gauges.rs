@@ -233,7 +233,12 @@ fn label_place(arc: Arc, radius: f32, thickness: f32, label_size: f32) -> Vec2 {
 pub fn speed_place(phone: bool, line: f32) -> ((f32, f32), f32) {
     let (radius, thickness, _, _) = sizes(phone);
     // Over the stack's ends, which rise higher than its middle (since v0.1.20).
-    let lowest_end = STACK_ARC.0.min(180.0 - STACK_ARC.0).min(STACK_ARC.1).to_radians().sin();
+    let lowest_end = STACK_ARC
+        .0
+        .min(180.0 - STACK_ARC.0)
+        .min(STACK_ARC.1)
+        .to_radians()
+        .sin();
     (CENTER, radius * lowest_end - thickness - 6.0 - line)
 }
 
@@ -273,7 +278,11 @@ pub fn spawn_gauges(
     .with_children(|ring| {
         for arc in [Arc::Drift, Arc::Turbo, Arc::Thrust] {
             let (start, sweep) = span(arc);
-            let pieces = if arc == Arc::Turbo { TURBO_CHARGES } else { 1.0 };
+            let pieces = if arc == Arc::Turbo {
+                TURBO_CHARGES
+            } else {
+                1.0
+            };
             let material = materials.add(ArcMaterial {
                 arc: ArcUniform {
                     shape: Vec4::new(start, sweep, radius_of(arc, radius, thickness), thickness),
@@ -346,7 +355,12 @@ fn drift_look(drift: Drift, pulse: f32) -> (Color, bool, String, Color) {
             let color = Color::from(Srgba::from(theme::GREEN).mix(&Srgba::WHITE, 0.6 * pulse));
             (color, true, format!("MAX  +{boost:.1}s"), theme::TEXT)
         }
-        Drift::Boost(left) => (theme::AMBER, true, format!("BOOST  {left:.1}s"), theme::AMBER),
+        Drift::Boost(left) => (
+            theme::AMBER,
+            true,
+            format!("BOOST  {left:.1}s"),
+            theme::AMBER,
+        ),
     }
 }
 
@@ -510,13 +524,20 @@ mod tests {
         assert!(span(Arc::Turbo).1 < 0.0, "the arcs fill from the left");
         let (start, sweep) = span(Arc::Turbo);
         let middle = (start + sweep / 2.0).to_degrees();
-        assert!((middle - 90.0).abs() < 1.0, "the stack is not under the car: {middle}");
+        assert!(
+            (middle - 90.0).abs() < 1.0,
+            "the stack is not under the car: {middle}"
+        );
         for phone in [false, true] {
             let (radius, thickness, _, _) = sizes(phone);
-            let rings = [Arc::Turbo, Arc::Thrust, Arc::Drift].map(|arc| radius_of(arc, radius, thickness));
+            let rings =
+                [Arc::Turbo, Arc::Thrust, Arc::Drift].map(|arc| radius_of(arc, radius, thickness));
             for pair in rings.windows(2) {
                 let gap = pair[1] - pair[0] - thickness;
-                assert!(gap > 0.0 && gap <= 1.5 * thickness, "the rings touch or drift apart: {gap}");
+                assert!(
+                    gap > 0.0 && gap <= 1.5 * thickness,
+                    "the rings touch or drift apart: {gap}"
+                );
             }
             let (_, _, _, label_size) = sizes(phone);
             let ys = [Arc::Turbo, Arc::Thrust, Arc::Drift]

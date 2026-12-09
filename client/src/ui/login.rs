@@ -509,7 +509,12 @@ fn spawn_login(
                 menu.spawn((
                     ActionButton,
                     QuickPlayButton,
-                    button_of_size(&fonts, ButtonKind::Primary, tr("QUICK PLAY"), pick(30.0, 22.0)),
+                    button_of_size(
+                        &fonts,
+                        ButtonKind::Primary,
+                        tr("QUICK PLAY"),
+                        pick(30.0, 22.0),
+                    ),
                 ))
                 .insert(big(pick(66.0, 46.0)))
                 .observe(quick_play)
@@ -547,19 +552,23 @@ fn spawn_login(
                 let line = || Node {
                     width: touchscreen.pick(percent(100), px(96)),
                     padding: UiRect::axes(px(pick(16.0, 6.0)), px(pick(8.0, 6.0))),
-                    justify_content: touchscreen.pick(JustifyContent::FlexStart, JustifyContent::Center),
+                    justify_content: touchscreen
+                        .pick(JustifyContent::FlexStart, JustifyContent::Center),
                     align_items: AlignItems::Center,
                     border: px(1.5).all(),
                     border_radius: BorderRadius::all(px(theme::RADIUS_SMALL)),
                     ..default()
                 };
                 let size = pick(18.0, 12.0);
-                let item = |label: &'static str| button_of_size(&fonts, ButtonKind::Quiet, label, size);
+                let item =
+                    |label: &'static str| button_of_size(&fonts, ButtonKind::Quiet, label, size);
                 list.spawn((ActionButton, item("LOBBIES")))
                     .insert(line())
                     .observe(browse);
                 // Needs nobody to come in as and no server: always there, as the settings are.
-                list.spawn(item("GARAGE")).insert(line()).observe(open_garage);
+                list.spawn(item("GARAGE"))
+                    .insert(line())
+                    .observe(open_garage);
                 // The level editor (since v1.0.0-rc11; docs/editor.md). Not on a phone: it is
                 // laid out for a mouse.
                 if !touchscreen.0 {
@@ -570,7 +579,9 @@ fn spawn_login(
                 list.spawn((ActionButton, LeaderboardButton, item("LEADERBOARD")))
                     .insert(line())
                     .observe(ask_for_leaderboard);
-                list.spawn(item("SETTINGS")).insert(line()).observe(open_settings);
+                list.spawn(item("SETTINGS"))
+                    .insert(line())
+                    .observe(open_settings);
                 // A page cannot close the tab it is in, so only the native game has a way out.
                 if cfg!(not(target_arch = "wasm32")) {
                     list.spawn(item("QUIT")).insert(line()).observe(quit);
@@ -857,7 +868,10 @@ fn play_another_round(
             script.rounds_left -= 1;
         }
         *since = None;
-        info!(left = script.rounds_left, "quick play again, as --rounds asks");
+        info!(
+            left = script.rounds_left,
+            "quick play again, as --rounds asks"
+        );
         commands.trigger(Activate { entity: button });
     }
 }
@@ -1168,7 +1182,8 @@ fn tab_shortcut(
     if settings.open || leaderboard.open {
         return;
     }
-    let left = input.gamepad(GamepadButton::LeftTrigger) || input.gamepad(GamepadButton::LeftTrigger2);
+    let left =
+        input.gamepad(GamepadButton::LeftTrigger) || input.gamepad(GamepadButton::LeftTrigger2);
     let right =
         input.gamepad(GamepadButton::RightTrigger) || input.gamepad(GamepadButton::RightTrigger2);
     let step = match (left, right) {
@@ -1396,7 +1411,10 @@ fn update_login(
         }
     }
     let (line, line_color) = if as_guest {
-        ("RANKED NEEDS AN ACCOUNT: SOON ON THE SITE".to_owned(), theme::TEXT_FAINT)
+        (
+            "RANKED NEEDS AN ACCOUNT: SOON ON THE SITE".to_owned(),
+            theme::TEXT_FAINT,
+        )
     } else {
         rank_line(&ladder)
     };
@@ -1468,7 +1486,10 @@ fn update_login(
         action_buttons.iter().filter(|button| !button.3)
     {
         // Leaving the queue is always possible.
-        let enabled = (ready && !connecting && !signing_in && !(ranked && as_guest)
+        let enabled = (ready
+            && !connecting
+            && !signing_in
+            && !(ranked && as_guest)
             && !(leaderboard && empty_ladder))
             || (ranked && ladder.queue.is_some());
         if enabled && disabled {

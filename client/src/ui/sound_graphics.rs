@@ -128,7 +128,12 @@ pub(super) fn show(
 }
 
 /// Spawns the dialog and returns what takes the focus first.
-fn spawn(commands: &mut Commands, fonts: &Fonts, touchscreen: Touchscreen, screen: Screen) -> Entity {
+fn spawn(
+    commands: &mut Commands,
+    fonts: &Fonts,
+    touchscreen: Touchscreen,
+    screen: Screen,
+) -> Entity {
     let pick = |desk: f32, phone: f32| touchscreen.pick(desk, phone);
     let mut first = None;
     let card = commands
@@ -207,7 +212,11 @@ fn spawn(commands: &mut Commands, fonts: &Fonts, touchscreen: Touchscreen, scree
                 },
                 BackgroundColor(if soon { theme::TEXT_FAINT } else { theme::NEON }),
                 BoxShadow::new(
-                    if soon { Color::NONE } else { theme::NEON.with_alpha(0.8) },
+                    if soon {
+                        Color::NONE
+                    } else {
+                        theme::NEON.with_alpha(0.8)
+                    },
                     px(0),
                     px(0),
                     px(0),
@@ -316,7 +325,11 @@ fn spawn(commands: &mut Commands, fonts: &Fonts, touchscreen: Touchscreen, scree
                 ..default()
             },
             children![
-                (Text::new("Display"), fonts.text(16.5, 600), TextColor(theme::TEXT)),
+                (
+                    Text::new("Display"),
+                    fonts.text(16.5, 600),
+                    TextColor(theme::TEXT)
+                ),
                 (
                     Text::new(if cfg!(target_arch = "wasm32") {
                         "The page, or the browser's full screen."
@@ -372,7 +385,8 @@ fn step(activate: On<Activate>, steps: Query<&Step>, mut preferences: ResMut<Sto
     };
     preferences.update(|preferences| {
         let value = step.volume.get(&preferences.audio) as i8 + step.by;
-        step.volume.set(&mut preferences.audio, value.clamp(0, 10) as u8);
+        step.volume
+            .set(&mut preferences.audio, value.clamp(0, 10) as u8);
     });
 }
 

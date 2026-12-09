@@ -420,7 +420,8 @@ impl Prop {
                 ..
             } => {
                 size(along)?;
-                if !(clearance.is_finite() && (MIN_TUNNEL_CLEARANCE..=MAX_SIZE).contains(&clearance))
+                if !(clearance.is_finite()
+                    && (MIN_TUNNEL_CLEARANCE..=MAX_SIZE).contains(&clearance))
                 {
                     return Err("a tunnel roof must stand at least 7 meters over the road");
                 }

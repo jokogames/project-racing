@@ -112,17 +112,33 @@ pub(super) fn rebuild(
     let along = |from: f32, to: f32| -> Vec<Vec2> {
         let steps = ((to - from) / 3.0).ceil().max(1.0) as usize;
         (0..=steps)
-            .map(|step| track.point_at(from + (to - from) * step as f32 / steps as f32).position)
+            .map(|step| {
+                track
+                    .point_at(from + (to - from) * step as f32 / steps as f32)
+                    .position
+            })
             .collect()
     };
     let height = |position: Vec2| track.surface(position).height + OVER;
     if let Some(index) = editor.selected
         && index + 1 < starts.len()
     {
-        band(&mut over, &along(starts[index], starts[index + 1]), &height, 4.0, SELECTED);
+        band(
+            &mut over,
+            &along(starts[index], starts[index + 1]),
+            &height,
+            4.0,
+            SELECTED,
+        );
     }
     if laid < track.length() - 1.0 {
-        band(&mut over, &along(laid, track.length()), &height, 2.0, CLOSING);
+        band(
+            &mut over,
+            &along(laid, track.length()),
+            &height,
+            2.0,
+            CLOSING,
+        );
     }
     commands.spawn((
         EditorScene,
@@ -175,7 +191,9 @@ pub(super) fn steer_camera(
     time: Res<Time>,
     mut cameras: Query<(Entity, &mut Transform, &mut Projection), With<MainCamera>>,
 ) {
-    let window = windows.single().map_or(Vec2::new(1280.0, 720.0), Window::size);
+    let window = windows
+        .single()
+        .map_or(Vec2::new(1280.0, 720.0), Window::size);
     let Some(mut view) = view else {
         commands.insert_resource(View {
             center: Vec2::ZERO,
@@ -220,8 +238,14 @@ pub(super) fn steer_camera(
         f32::from(u8::from(keys.any_pressed(plus))) - f32::from(u8::from(keys.any_pressed(minus)))
     };
     let pan = Vec2::new(
-        axis([KeyCode::KeyD, KeyCode::ArrowRight], [KeyCode::KeyA, KeyCode::ArrowLeft]),
-        axis([KeyCode::KeyW, KeyCode::ArrowUp], [KeyCode::KeyS, KeyCode::ArrowDown]),
+        axis(
+            [KeyCode::KeyD, KeyCode::ArrowRight],
+            [KeyCode::KeyA, KeyCode::ArrowLeft],
+        ),
+        axis(
+            [KeyCode::KeyW, KeyCode::ArrowUp],
+            [KeyCode::KeyS, KeyCode::ArrowDown],
+        ),
     );
     let height = view.height;
     view.center += pan * height * time.delta_secs();

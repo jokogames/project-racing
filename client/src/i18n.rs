@@ -54,8 +54,8 @@ pub fn lang() -> Lang {
 /// The French texts, keyed by their English, read once from the file built into the game.
 fn french() -> &'static HashMap<&'static str, &'static str> {
     FRENCH.get_or_init(|| {
-        let table: HashMap<String, String> =
-            ron::from_str(include_str!("../assets/i18n/fr.ron")).unwrap_or_else(|error| {
+        let table: HashMap<String, String> = ron::from_str(include_str!("../assets/i18n/fr.ron"))
+            .unwrap_or_else(|error| {
                 bevy::log::error!("the French texts cannot be read: {error}");
                 HashMap::new()
             });
@@ -114,7 +114,10 @@ mod tests {
     fn english_is_the_key_and_the_fallback() {
         assert_eq!(tr_in(Lang::En, "QUICK PLAY"), "QUICK PLAY");
         assert_eq!(tr_in(Lang::Fr, "QUICK PLAY"), "PARTIE RAPIDE");
-        assert_eq!(tr_in(Lang::Fr, "a text nobody translated"), "a text nobody translated");
+        assert_eq!(
+            tr_in(Lang::Fr, "a text nobody translated"),
+            "a text nobody translated"
+        );
     }
 
     #[test]
@@ -138,7 +141,10 @@ mod tests {
         };
         for (english, french) in french() {
             assert_eq!(places(english), places(french), "{english:?} / {french:?}");
-            assert!(!french.trim().is_empty(), "{english:?} has an empty translation");
+            assert!(
+                !french.trim().is_empty(),
+                "{english:?} has an empty translation"
+            );
         }
     }
 }

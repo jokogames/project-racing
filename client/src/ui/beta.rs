@@ -42,7 +42,10 @@ impl Plugin for BetaPlugin {
             .add_systems(PostStartup, (spawn_menu_panel, open_on_launch))
             // Before anything reads the keyboard this frame: while the editor is open, the keys
             // are its own.
-            .add_systems(PreUpdate, take_the_keyboard.after(bevy::input::InputSystems))
+            .add_systems(
+                PreUpdate,
+                take_the_keyboard.after(bevy::input::InputSystems),
+            )
             .add_systems(
                 Update,
                 (
@@ -108,14 +111,19 @@ pub fn footer(parent: &mut ChildSpawnerCommands, fonts: &Fonts, info: impl Bundl
         })
         .with_children(|row| {
             row.spawn(info);
-            row.spawn(button_of_size(fonts, ButtonKind::Quiet, "FEEDBACK / BUG", 11.5))
-                .insert(Node {
-                    padding: UiRect::axes(px(9), px(3)),
-                    border: px(1).all(),
-                    border_radius: BorderRadius::all(px(4)),
-                    ..default()
-                })
-                .observe(open_feedback);
+            row.spawn(button_of_size(
+                fonts,
+                ButtonKind::Quiet,
+                "FEEDBACK / BUG",
+                11.5,
+            ))
+            .insert(Node {
+                padding: UiRect::axes(px(9), px(3)),
+                border: px(1).all(),
+                border_radius: BorderRadius::all(px(4)),
+                ..default()
+            })
+            .observe(open_feedback);
         });
 }
 
@@ -158,12 +166,12 @@ fn spawn_menu_panel(mut commands: Commands, fonts: Res<Fonts>) {
             screen
                 .spawn(frame())
                 .insert(Node {
-                        flex_direction: FlexDirection::Column,
-                        padding: UiRect::new(px(10), px(8), px(11), px(6)),
-                        border: px(1.5).all(),
-                        border_radius: BorderRadius::all(px(theme::RADIUS_SMALL)),
-                        ..default()
-                    })
+                    flex_direction: FlexDirection::Column,
+                    padding: UiRect::new(px(10), px(8), px(11), px(6)),
+                    border: px(1.5).all(),
+                    border_radius: BorderRadius::all(px(theme::RADIUS_SMALL)),
+                    ..default()
+                })
                 .with_children(|panel| {
                     panel.spawn(tag(&fonts));
                     footer(
@@ -469,8 +477,7 @@ fn hear_server(
             }
         } else {
             dialog.status = Some((
-                "Not sent: too long, or too soon after the last one. Try again in a moment."
-                    .into(),
+                "Not sent: too long, or too soon after the last one. Try again in a moment.".into(),
                 theme::RED,
             ));
         }
@@ -557,10 +564,16 @@ mod tests {
 
     #[test]
     fn the_panel_keeps_out_of_what_a_screen_holds() {
-        assert_eq!(menu_panel_place(Screen::Login, false), Some(JustifyContent::FlexStart));
+        assert_eq!(
+            menu_panel_place(Screen::Login, false),
+            Some(JustifyContent::FlexStart)
+        );
         assert_eq!(menu_panel_place(Screen::Garage, false), None);
         assert_eq!(menu_panel_place(Screen::Garage, true), None);
-        assert_eq!(menu_panel_place(Screen::Lobbies, false), Some(JustifyContent::FlexStart));
+        assert_eq!(
+            menu_panel_place(Screen::Lobbies, false),
+            Some(JustifyContent::FlexStart)
+        );
         assert_eq!(menu_panel_place(Screen::Lobbies, true), None);
         assert_eq!(menu_panel_place(Screen::Lobby, false), None);
     }

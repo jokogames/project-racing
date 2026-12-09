@@ -505,7 +505,10 @@ mod tests {
     fn driving_backward_across_the_line_loses_progress() {
         let track = Track::build(&oval(100.0, 40.0, 20.0)).unwrap();
         let mut progress = Progress::new(&track, track.point_at(3.0).position);
-        progress.update(&track, &Car::new(track.point_at(track.length() - 3.0).position, 0.0));
+        progress.update(
+            &track,
+            &Car::new(track.point_at(track.length() - 3.0).position, 0.0),
+        );
         assert!((progress.total() + 3.0).abs() < 0.1, "{progress:?}");
         assert_eq!(lap(progress.total(), track.length()), 0);
     }

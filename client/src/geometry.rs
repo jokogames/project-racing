@@ -102,7 +102,12 @@ impl Geometry {
     }
 
     /// [`Geometry::quad_facing_away`], its color running from one corner to the next.
-    pub fn quad_facing_away_shaded(&mut self, corners: [Vec3; 4], inside: Vec3, colors: [Color; 4]) {
+    pub fn quad_facing_away_shaded(
+        &mut self,
+        corners: [Vec3; 4],
+        inside: Vec3,
+        colors: [Color; 4],
+    ) {
         let across = (corners[2] - corners[0]).cross(corners[3] - corners[1]);
         let outward = corners[0] - inside;
         let normal = if across.dot(outward) < 0.0 {
@@ -148,8 +153,13 @@ impl Geometry {
     pub fn shaded_block(&mut self, frame: &Frame, from: Vec3, to: Vec3, bottom: Color, top: Color) {
         let (min, max) = (from.min(to), from.max(to));
         let ring = |y: f32| {
-            [[min.x, min.z], [max.x, min.z], [max.x, max.z], [min.x, max.z]]
-                .map(|[x, z]| frame.point(Vec3::new(x, y, z)))
+            [
+                [min.x, min.z],
+                [max.x, min.z],
+                [max.x, max.z],
+                [min.x, max.z],
+            ]
+            .map(|[x, z]| frame.point(Vec3::new(x, y, z)))
         };
         self.solid(ring(min.y), ring(max.y), bottom, top);
     }
