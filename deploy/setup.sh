@@ -10,16 +10,19 @@
 # if it fails, since it is the one step that can take the other sites of the machine down. It
 # touches nothing else: not TLS, not the other sites, not the system's packages.
 #
-# The old address keeps working: /star-racer/ws reaches the server too, since the first Android
-# APK plays there (a WebSocket does not follow a redirect), and /star-racer's pages lead to
-# /project-racing/.
+# Since 2026-12-10 the game is at /racing/ (the user, service and files keep the name
+# project-racing). The old addresses keep working: /project-racing/ws and /star-racer/ws reach the
+# server too, since builds already out play there (a WebSocket does not follow a redirect), and
+# their pages lead to /racing/. Their web directories stay, empty, so the site's Rails app (which
+# takes every path without a folder there) leaves the redirects to Apache.
 set -eu
 
 NAME=project-racing
+SLUG=racing
 OLD=star-racer
 PORT=8081
 HOME_DIR=/home/$NAME
-WEB_DIR=/var/www/html/$NAME
+WEB_DIR=/var/www/html/$SLUG
 UNIT=/etc/systemd/system/$NAME.service
 CONF=/etc/apache2/$NAME.conf
 STAMP=$(date +%Y%m%d-%H%M%S)
@@ -33,7 +36,8 @@ die() {
     exit 1
 }
 
-if id "$NAME" >/dev/null 2>&1 && [ -d "$HOME_DIR" ] && [ -f "$UNIT" ] && [ -f "$CONF" ]; then
+if id "$NAME" >/dev/null 2>&1 && [ -d "$HOME_DIR" ] && [ -f "$UNIT" ] && [ -f "$CONF" ] \
+    && grep -qF "Alias /$SLUG " "$CONF" && [ -d "$WEB_DIR" ]; then
     say "the machine is already set up for $NAME"
     exit 0
 fi
@@ -41,7 +45,7 @@ fi
 say "the $NAME user, its home and the web directory"
 id "$NAME" >/dev/null 2>&1 \
     || useradd --system --create-home --home-dir "$HOME_DIR" --shell /usr/sbin/nologin "$NAME"
-mkdir -p "$HOME_DIR" "$WEB_DIR"
+mkdir -p "$HOME_DIR" "$WEB_DIR" "/var/www/html/$NAME" "/var/www/html/$OLD"
 chown "$NAME:$NAME" "$HOME_DIR"
 
 say "the service, on 127.0.0.1:$PORT"
@@ -72,11 +76,11 @@ VHOST=$(apache2ctl -S 2>/dev/null | sed -n 's/^\*:443 .*(\(.*\):[0-9]*)$/\1/p' |
 VHOST=$(readlink -f "$VHOST")
 
 cat > "$CONF" <<EOF
-# $NAME: the page at /$NAME/ and its server's WebSocket at /$NAME/ws (deploy/setup.sh).
+# $NAME: the page at /$SLUG/ and its server's WebSocket at /$SLUG/ws (deploy/setup.sh).
 # Included from the :443 virtual host before the other sites' own proxies.
-ProxyPass /$NAME/ws http://127.0.0.1:$PORT/ws upgrade=websocket
-ProxyPass /$NAME !
-Alias /$NAME $WEB_DIR
+ProxyPass /$SLUG/ws http://127.0.0.1:$PORT/ws upgrade=websocket
+ProxyPass /$SLUG !
+Alias /$SLUG $WEB_DIR
 <Directory "$WEB_DIR">
 	Options -Indexes
 	AllowOverride None
@@ -84,11 +88,14 @@ Alias /$NAME $WEB_DIR
 	AddType application/wasm .wasm
 </Directory>
 
-# The old address, from before the renaming of 2026-12-02: its WebSocket still reaches the server,
-# since the first Android APK plays there, and its pages lead to the new one.
+# The old addresses (/$NAME/ until 2026-12-10, /$OLD/ until 2026-12-02): their WebSockets still
+# reach the server, since builds already out play there, and their pages lead to the new one.
+ProxyPass /$NAME/ws http://127.0.0.1:$PORT/ws upgrade=websocket
+ProxyPass /$NAME !
+RedirectMatch permanent "^/$NAME(?!/ws)(/.*)?\$" "/$SLUG\$1"
 ProxyPass /$OLD/ws http://127.0.0.1:$PORT/ws upgrade=websocket
 ProxyPass /$OLD !
-RedirectMatch permanent "^/$OLD(?!/ws)(/.*)?\$" "/$NAME/"
+RedirectMatch permanent "^/$OLD(?!/ws)(/.*)?\$" "/$SLUG/"
 EOF
 
 if ! grep -qF "Include $CONF" "$VHOST"; then
@@ -110,4 +117,4 @@ if ! apache2ctl configtest; then
 fi
 systemctl reload apache2
 
-say "set up: $NAME on 127.0.0.1:$PORT, served at /$NAME/ (and /$OLD/ws for the first APK)"
+say "set up: $NAME on 127.0.0.1:$PORT, served at /$SLUG/ (and /$NAME/ws, /$OLD/ws for builds already out)"

@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Project Racing — online arcade racing at full speed</title>
-  <meta name="description" content="Project Racing: an online arcade racing game at full speed, with no brakes. Drift to charge a boost, jump and fly over the void, race fifteen others through a neon city at night. In beta, out January 1, 2027. Play in your browser or download it for Windows and Linux.">
+  <meta name="description" content="Project Racing: an online arcade racing game at full speed, with no brakes. Drift to charge a boost, jump and fly over the void, race fifteen others through a neon city at night. In beta, out January 1, 2027. Play in your browser or download it for Windows, Linux and macOS.">
   <meta property="og:title" content="Project Racing">
   <meta property="og:description" content="Online arcade racing at full speed. No brakes. Out January 1, 2027.">
   <meta property="og:image" content="img/hero.jpg">
   <meta name="theme-color" content="#000000">
+  <script src="/shared/joko.js"></script>
   <link rel="icon" href="favicon.ico?v=2" sizes="any">
   <link rel="icon" href="favicon.png?v=2" type="image/png">
   <style>
@@ -361,6 +362,9 @@
       html { scroll-behavior: auto; }
       .button:hover, .feature:hover { transform: none; }
     }
+    .lang { margin-left: 4px; }
+    #download .downloads { max-width: 900px; }
+    #download .joko-downloads a { color: inherit; }
   </style>
 </head>
 <body>
@@ -368,12 +372,13 @@
     <a class="brand" href="./"><img src="img/logo.png" alt="">PROJECT RACING</a>
     <nav>
       <span class="nav-links">
-        <a href="#features">The game</a>
-        <a href="#controls">Controls</a>
-        <a href="#circuits">Circuits</a>
-        <a href="download.html">Download</a>
+        <a href="#features"><span lang="en">The game</span><span lang="fr">Le jeu</span></a>
+        <a href="#controls"><span lang="en">Controls</span><span lang="fr">Commandes</span></a>
+        <a href="#circuits"><span lang="en">Circuits</span><span lang="fr">Circuits</span></a>
+        <a href="#download"><span lang="en">Download</span><span lang="fr">Télécharger</span></a>
       </span>
-      <a class="button primary small" href="play/">Play</a>
+      <button type="button" class="lang" data-joko-lang>FR</button>
+      <a class="button primary small" href="play/"><span lang="en">Play</span><span lang="fr">Jouer</span></a>
     </nav>
   </header>
 
@@ -381,86 +386,86 @@
     <div class="hero">
       <img class="shot" src="img/hero.jpg" alt="A car racing at full speed down a neon-lined road through a city at night, a ringed planet above">
       <div class="hero-inner">
-        <div class="kicker"><span class="beta">BETA</span><span>BY JOKO GAMES</span></div>
+        <div class="kicker"><span class="beta">BETA</span><span><span lang="en">BY JOKO GAMES</span><span lang="fr">PAR JOKO GAMES</span></span></div>
         <h1>PROJECT RACING</h1>
-        <p class="tagline">Online arcade racing at full speed. <strong>No brakes.</strong> Drift to charge a boost, jump and fly over the void, race fifteen others through a neon city at night.</p>
+        <p class="tagline"><span lang="en">Online arcade racing at full speed. <strong>No brakes.</strong> Drift to charge a boost, jump and fly over the void, race fifteen others through a neon city at night.</span><span lang="fr">Course arcade en ligne à pleine vitesse. <strong>Sans frein.</strong> Drifte pour charger un boost, saute et vole au-dessus du vide, affronte quinze autres pilotes dans une ville néon, la nuit.</span></p>
         <div class="menu">
-          <a class="button primary" href="play/">Play now <span class="sub">IN THE BROWSER</span></a>
-          <a class="button secondary" href="download.html">Download <span class="sub">WINDOWS · LINUX</span></a>
+          <a class="button primary" href="play/"><span lang="en">Play now <span class="sub">IN THE BROWSER</span></span><span lang="fr">Jouer <span class="sub">DANS LE NAVIGATEUR</span></span></a>
+          <a class="button secondary" href="#download"><span lang="en">Download</span><span lang="fr">Télécharger</span> <span class="sub">WINDOWS · LINUX · MACOS</span></a>
         </div>
         <div class="chips">
-          <span class="chip">Free</span>
-          <span class="chip">Keyboard</span>
-          <span class="chip">Gamepad</span>
+          <span class="chip"><span lang="en">Free</span><span lang="fr">Gratuit</span></span>
+          <span class="chip"><span lang="en">Keyboard</span><span lang="fr">Clavier</span></span>
+          <span class="chip"><span lang="en">Gamepad</span><span lang="fr">Manette</span></span>
         </div>
         <div class="release">
-          <span class="date">Out January 1, 2027</span>
-          <div class="countdown" id="countdown" aria-label="Time left before the release">
-            <div><b id="days">–</b><span>days</span></div>
-            <div><b id="hours">–</b><span>hours</span></div>
+          <span class="date"><span lang="en">Out January 1, 2027</span><span lang="fr">Sortie le 1er janvier 2027</span></span>
+          <div class="countdown" id="countdown" aria-label="Time left before the release / Temps avant la sortie">
+            <div><b id="days">–</b><span><span lang="en">days</span><span lang="fr">jours</span></span></div>
+            <div><b id="hours">–</b><span><span lang="en">hours</span><span lang="fr">heures</span></span></div>
             <div><b id="minutes">–</b><span>min</span></div>
             <div><b id="seconds">–</b><span>sec</span></div>
           </div>
         </div>
       </div>
-      <a class="scroll" href="#features">Scroll</a>
+      <a class="scroll" href="#features"><span lang="en">Scroll</span><span lang="fr">Défiler</span></a>
     </div>
 
     <section id="features">
       <div class="section-head">
-        <h2>The game</h2>
-        <p class="lead">Every race is at full speed, and it is all about keeping it: hold the line, drift through the turns, take off where the road ends.</p>
+        <h2><span lang="en">The game</span><span lang="fr">Le jeu</span></h2>
+        <p class="lead"><span lang="en">Every race is at full speed, and it is all about keeping it: hold the line, drift through the turns, take off where the road ends.</span><span lang="fr">Chaque course se joue à pleine vitesse, et tout l'art est de la garder : tenir la trajectoire, drifter dans les virages, décoller là où la route s'arrête.</span></p>
       </div>
       <div class="features">
         <article class="feature">
           <img src="img/drift.jpg" alt="A car drifting through a turn, its trail glowing behind it">
           <div class="body">
             <h3><em>Star</em> Drift</h3>
-            <p>Throw the car sideways into a turn. The longer you hold the slide, the bigger the boost when you straighten out.</p>
+            <p><span lang="en">Throw the car sideways into a turn. The longer you hold the slide, the bigger the boost when you straighten out.</span><span lang="fr">Jette la voiture en travers dans le virage. Plus tu tiens la glisse, plus le boost est gros quand tu te redresses.</span></p>
           </div>
         </article>
         <article class="feature">
           <img src="img/flight.jpg" alt="A car flying on its thruster over the void between two parts of the road">
           <div class="body">
             <h3><em>Star</em> Jump &amp; Fly</h3>
-            <p>Hop, then light the thruster and fly over the gaps in the road, or straight across for a shortcut.</p>
+            <p><span lang="en">Hop, then light the thruster and fly over the gaps in the road, or straight across for a shortcut.</span><span lang="fr">Un saut, puis allume le propulseur et survole les trous de la route, ou coupe tout droit pour un raccourci.</span></p>
           </div>
         </article>
         <article class="feature">
           <img src="img/grid.jpg" alt="Sixteen cars on the starting grid under the start lights">
           <div class="body">
-            <h3>Sixteen on the grid</h3>
-            <p>Quick play puts you in a race in seconds, bots filling the field. Ranked will match you against players of your level.</p>
+            <h3><span lang="en">Sixteen on the grid</span><span lang="fr">Seize sur la grille</span></h3>
+            <p><span lang="en">Quick play puts you in a race in seconds, bots filling the field. Ranked will match you against players of your level.</span><span lang="fr">La partie rapide te lance dans une course en quelques secondes, des bots complètent la grille. Le classé t'opposera à des joueurs de ton niveau.</span></p>
           </div>
         </article>
       </div>
       <div class="more">
         <article>
           <h3><em>Star</em> Turbo</h3>
-          <p>Drifting fills the turbo meter. Three charges, each a burst past 300 km/h, to fire where it pays.</p>
+          <p><span lang="en">Drifting fills the turbo meter. Three charges, each a burst past 300 km/h, to fire where it pays.</span><span lang="fr">Drifter remplit la jauge de turbo. Trois charges, chacune une poussée au-delà de 300 km/h, à déclencher au bon moment.</span></p>
         </article>
         <article>
-          <h3>The garage</h3>
-          <p>Six cars, sixteen paints, neons, trails, turbos and horns. Race to level up and win the rest.</p>
+          <h3><span lang="en">The garage</span><span lang="fr">Le garage</span></h3>
+          <p><span lang="en">Six cars, sixteen paints, neons, trails, turbos and horns. Race to level up and win the rest.</span><span lang="fr">Six voitures, seize peintures, néons, traînées, turbos et klaxons. Cours pour monter de niveau et gagner le reste.</span></p>
         </article>
         <article>
-          <h3>The level editor</h3>
-          <p>Lay out your own circuit piece by piece in the game, bridges included, and race it at once.</p>
+          <h3><span lang="en">The level editor</span><span lang="fr">L'éditeur de niveaux</span></h3>
+          <p><span lang="en">Lay out your own circuit piece by piece in the game, bridges included, and race it at once.</span><span lang="fr">Construis ton propre circuit pièce par pièce dans le jeu, ponts compris, et cours dessus aussitôt.</span></p>
         </article>
       </div>
     </section>
 
     <section id="controls">
       <div class="section-head">
-        <h2>How to drive</h2>
-        <p class="lead">Every key and button can be changed in the game's settings. On a phone, the left thumb steers and the right one holds a cross.</p>
+        <h2><span lang="en">How to drive</span><span lang="fr">Comment piloter</span></h2>
+        <p class="lead"><span lang="en">Every key and button can be changed in the game's settings.</span><span lang="fr">Chaque touche et chaque bouton se change dans les réglages du jeu.</span></p>
       </div>
       <div class="controls">
-        <div class="control"><div class="what">Accelerate</div><div class="keys"><kbd>W</kbd><kbd class="pad">RB</kbd></div></div>
-        <div class="control"><div class="what">Steer</div><div class="keys"><kbd>A</kbd><kbd>D</kbd><kbd class="pad">Left stick</kbd></div></div>
+        <div class="control"><div class="what"><span lang="en">Accelerate</span><span lang="fr">Accélérer</span></div><div class="keys"><kbd>W</kbd><kbd class="pad">RB</kbd></div></div>
+        <div class="control"><div class="what"><span lang="en">Steer</span><span lang="fr">Tourner</span></div><div class="keys"><kbd>A</kbd><kbd>D</kbd><kbd class="pad"><span lang="en">Left stick</span><span lang="fr">Stick gauche</span></kbd></div></div>
         <div class="control"><div class="what">Star Drift</div><div class="keys"><kbd>Shift</kbd><kbd class="pad">RT</kbd></div></div>
         <div class="control"><div class="what">Star Turbo</div><div class="keys"><kbd>E</kbd><kbd class="pad">Y</kbd></div></div>
-        <div class="control"><div class="what">Star Jump &amp; Fly</div><div class="keys"><kbd>Space</kbd><kbd class="pad">A</kbd></div></div>
+        <div class="control"><div class="what">Star Jump &amp; Fly</div><div class="keys"><kbd><span lang="en">Space</span><span lang="fr">Espace</span></kbd><kbd class="pad">A</kbd></div></div>
         <div class="control"><div class="what">Menu</div><div class="keys"><kbd>Esc</kbd><kbd class="pad">Start</kbd></div></div>
       </div>
     </section>
@@ -468,40 +473,50 @@
     <section id="circuits">
       <div class="section-head">
         <h2>Circuits</h2>
-        <p class="lead">One oval for now, over a city at night, to learn the drift on. Richer circuits are on their way.</p>
+        <p class="lead"><span lang="en">One oval for now, over a city at night, to learn the drift on. Richer circuits are on their way.</span><span lang="fr">Un ovale pour l'instant, au-dessus d'une ville de nuit, pour apprendre le drift. Des circuits plus riches arrivent.</span></p>
       </div>
       <article class="circuit">
         <img src="img/hippodrome.jpg" alt="A car drifting down the Hippodrome's straight under searchlights and a pale moon">
         <div class="body">
           <h3>Hippodrome</h3>
-          <div class="facts">0.9 KM · 2 BANKED TURNS · 5 LAPS IN QUICK PLAY</div>
-          <p>Two long straights between two tight banked turns: room to reach top speed, and two corners to drift through on every lap.</p>
+          <div class="facts"><span lang="en">0.9 KM · 2 BANKED TURNS · 5 LAPS IN QUICK PLAY</span><span lang="fr">0,9 KM · 2 VIRAGES RELEVÉS · 5 TOURS EN PARTIE RAPIDE</span></div>
+          <p><span lang="en">Two long straights between two tight banked turns: room to reach top speed, and two corners to drift through on every lap.</span><span lang="fr">Deux longues lignes droites entre deux virages serrés et relevés : de quoi atteindre la vitesse de pointe, et deux courbes à drifter à chaque tour.</span></p>
         </div>
       </article>
+    </section>
+
+    <section id="download">
+      <div class="section-head">
+        <h2><span lang="en">Download</span><span lang="fr">Télécharger</span></h2>
+        <p class="lead"><span lang="en">The installer keeps the game up to date. Or take the plain build, or the game server to host your own races.</span><span lang="fr">L'installeur garde le jeu à jour. Ou prends l'exécutable seul, ou le serveur de jeu pour héberger tes propres courses.</span></p>
+      </div>
+      <div class="downloads" data-joko-downloads data-repo="project-racing" data-app="project-racing" data-server="project-racing-server">
+        <a class="button secondary" href="https://github.com/jokogames/project-racing/releases/latest">GitHub</a>
+      </div>
     </section>
 
     <section id="beta">
       <div class="beta-box">
         <span class="beta">BETA</span>
         <div>
-          <h2>Race now, help us finish it</h2>
-          <p>Project Racing is in beta until its release on January 1, 2027. Everything can still change, and what you tell us will change it.</p>
+          <h2><span lang="en">Race now, help us finish it</span><span lang="fr">Cours maintenant, aide-nous à le finir</span></h2>
+          <p><span lang="en">Project Racing is in beta until its release on January 1, 2027. Everything can still change, and what you tell us will change it.</span><span lang="fr">Project Racing est en bêta jusqu'à sa sortie le 1er janvier 2027. Tout peut encore changer, et ce que tu nous dis le changera.</span></p>
           <ul style="margin-top:14px">
-            <li><b>In the game</b>, the BETA panel's FEEDBACK / BUG button sends us a note with your version.</li>
-            <li>Ratings and levels earned during the beta may be reset before the release.</li>
+            <li><span lang="en"><b>In the game</b>, the BETA panel's FEEDBACK / BUG button sends us a note with your version.</span><span lang="fr"><b>Dans le jeu</b>, le bouton AVIS / BUG du panneau BÊTA nous envoie un mot avec ta version.</span></li>
+            <li><span lang="en">Ratings and levels earned during the beta may be reset before the release.</span><span lang="fr">Les classements et niveaux gagnés pendant la bêta pourront être remis à zéro avant la sortie.</span></li>
           </ul>
         </div>
         <div class="menu">
-          <a class="button primary" href="play/">Play now <span class="sub">IN THE BROWSER</span></a>
-          <a class="button secondary" href="download.html">Download <span class="sub">WINDOWS · LINUX</span></a>
+          <a class="button primary" href="play/"><span lang="en">Play now <span class="sub">IN THE BROWSER</span></span><span lang="fr">Jouer <span class="sub">DANS LE NAVIGATEUR</span></span></a>
+          <a class="button secondary" href="#download"><span lang="en">Download</span><span lang="fr">Télécharger</span> <span class="sub">WINDOWS · LINUX · MACOS</span></a>
         </div>
       </div>
     </section>
   </main>
 
   <footer>
-    <span class="studio"><img src="img/joko.png" alt="">A game by Joko Games · Project Racing beta</span>
-    <span>Every line of code written by Claude. Font: Saira (<a href="fonts/OFL.txt">SIL OFL</a>).</span>
+    <span class="studio"><a href="/"><img src="img/joko.png" alt=""></a><span lang="en">A game by Joko Games · Project Racing beta</span><span lang="fr">Un jeu Joko Games · Project Racing bêta</span></span>
+    <span><span lang="en">Every line of code written by Claude. Font: Saira</span><span lang="fr">Chaque ligne de code écrite par Claude. Police : Saira</span> (<a href="fonts/OFL.txt">SIL OFL</a>).</span>
   </footer>
 
   <script>
@@ -511,7 +526,9 @@
       for (const play of document.querySelectorAll('a[href="play/"]')) {
         play.removeAttribute("href");
         play.classList.add("off");
-        play.innerHTML = play.classList.contains("small") ? "On a computer" : 'Play on a computer <span class="sub">NOT ON PHONES</span>';
+        const t = (en, fr) => (window.Joko ? Joko.t(en, fr) : en);
+        play.innerHTML = play.classList.contains("small") ? t("On a computer", "Sur ordinateur")
+          : t('Play on a computer <span class="sub">NOT ON PHONES</span>', 'Jouer sur ordinateur <span class="sub">PAS SUR TÉLÉPHONE</span>');
       }
     }
   </script>
