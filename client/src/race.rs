@@ -23,7 +23,7 @@ use crate::prediction::{Prediction, predict};
 use crate::quality::{Detail, Quality};
 use crate::screen::Screen;
 use crate::track::CurrentTrack;
-use crate::weight::{CarBody, Sway};
+use crate::weight::{CarBody, CarWheels, RIDE_HEIGHT, Sway};
 use crate::world;
 
 /// How far in the past the race is displayed, in seconds: three ticks.
@@ -148,6 +148,8 @@ pub struct CarAssets {
 struct LiveryAssets {
     hull: Handle<Mesh>,
     lights: Handle<Mesh>,
+    wheels: Handle<Mesh>,
+    wheel_lights: Handle<Mesh>,
     under_glow: Handle<Mesh>,
 }
 
@@ -162,6 +164,9 @@ impl CarAssets {
                 LiveryAssets {
                     hull: meshes.add(car_model::hull_geometry(&livery, detail).into_mesh()),
                     lights: meshes.add(car_model::lights_geometry(&livery, detail).into_mesh()),
+                    wheels: meshes.add(car_model::wheels_geometry(&livery, detail).into_mesh()),
+                    wheel_lights: meshes
+                        .add(car_model::wheel_lights_geometry(&livery, detail).into_mesh()),
                     under_glow: meshes.add(car_model::under_glow_geometry(&livery).into_mesh()),
                 }
             })
@@ -227,8 +232,28 @@ pub fn spawn_car(
 ) -> Entity {
     let livery = assets.livery(look, meshes);
     let model = Livery::of(look).model;
+    // The body rides its suspension a little above the wheels (since v1.0.0-rc.44); in a race
+    // weight.rs sways it on its springs from there.
     let body = commands
-        .spawn((Transform::default(), Visibility::default()))
+        .spawn((
+            Transform::from_xyz(0.0, RIDE_HEIGHT, 0.0),
+            Visibility::default(),
+        ))
+        .id();
+    // The wheels stay on the road under it.
+    let wheels = commands
+        .spawn((CarWheels, Transform::default(), Visibility::default()))
+        .with_children(|parts| {
+            parts.spawn((
+                Mesh3d(livery.wheels.clone()),
+                MeshMaterial3d(assets.hull_material.clone()),
+            ));
+            parts.spawn((
+                Mesh3d(livery.wheel_lights.clone()),
+                MeshMaterial3d(assets.lights_material.clone()),
+                NotShadowCaster,
+            ));
+        })
         .id();
     if racing {
         commands.entity(body).insert(CarBody);
@@ -301,7 +326,7 @@ pub fn spawn_car(
         .id();
     commands
         .spawn((root, ShownLook(look.checked())))
-        .add_children(&[body, shadow, glow])
+        .add_children(&[body, wheels, shadow, glow])
         .id()
 }
 

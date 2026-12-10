@@ -27,35 +27,51 @@ const GRAVITY: f32 = 9.81;
 
 /// The body pitching about the car's width: nose up as it gathers speed, down as it loses it. Damped
 /// to 0.7 since v1.0.0-rc14 (0.35 at 1.2 Hz before), so the nose no longer bobs after a boost.
+/// Bouncy again since v1.0.0-rc.44, at the user's word "fais qu'on se sente + sur des suspensions,
+/// que la voiture soit un peu bouncy": a little softer, further, and damped to 0.4, so the nose
+/// overshoots once or twice before it settles. The drift no longer pitches it (see `settle`), so
+/// this does not bring back the rocking of rc.24.
 const PITCH: Spring = Spring {
-    frequency: 1.8,
-    damping: 0.7,
-    gain: 0.12 * PI / 180.0,
-    limit: 6.0 * PI / 180.0,
+    frequency: 1.6,
+    damping: 0.4,
+    gain: 0.18 * PI / 180.0,
+    limit: 7.0 * PI / 180.0,
 };
 /// The body rolling about the car's length, to the outside of a turn. Heavier since v0.1.44, at
 /// the user's word for more weight: slower to lean and to come back (1 Hz, 1.3 before), and
 /// further, 9 degrees where 6 was already reached at half lock at 209 km/h. Firmer since
 /// v1.0.0-rc14, at the user's word "la voiture est savonneuse dans ses trajectoires": at 1 Hz and
 /// 0.4 the body rocked like a boat out of every turn and swung back past level. Now it leans less,
-/// 5 degrees at most, and settles without swinging back.
+/// 5 degrees at most, and settles without swinging back. Bouncy since v1.0.0-rc.44 (see
+/// [`PITCH`]): it leans further, 7 degrees at most, and rocks back once past level as it rights
+/// itself.
 const ROLL: Spring = Spring {
-    frequency: 1.8,
-    damping: 0.8,
-    gain: 0.07 * PI / 180.0,
-    limit: 5.0 * PI / 180.0,
+    frequency: 1.5,
+    damping: 0.42,
+    gain: 0.1 * PI / 180.0,
+    limit: 7.0 * PI / 180.0,
 };
 /// The body sinking toward the road when it is pressed into it, and rising when it is lightened,
 /// in meters. Stiffer than the rest: a banking transition taken off the centerline lifts the car
 /// at four or five times gravity, and a softer body would bob through every one of them.
 /// Damped to 0.75 since v1.0.0-rc.26 (0.55 before), and with room for the road's hold (0.08 m
 /// before), so the car settles onto the road rather than bobbing over it.
+/// Bouncy since v1.0.0-rc.44 (see [`PITCH`]): damped to 0.32, with room to sink 15 cm into the
+/// raised ride height ([`RIDE_HEIGHT`]), so a landing or a hit makes the body bounce two or three
+/// times on its springs.
 const HEAVE: Spring = Spring {
     frequency: 2.0,
-    damping: 0.75,
-    gain: 0.005,
-    limit: 0.11,
+    damping: 0.32,
+    gain: 0.006,
+    limit: 0.15,
 };
+/// How high the body rides over its wheels, in meters, beyond where it was drawn: the car stands
+/// on its suspension (since v1.0.0-rc.44, the user's word "tu peux lever légèrement les voitures
+/// par rapport aux roues"). The wheels stay on the road; only the body sways.
+pub const RIDE_HEIGHT: f32 = 0.15;
+/// How fast a hit sends the body down onto its springs, in m/s per m/s of speed lost at once:
+/// every jolt shakes it up and down as well as about.
+const HIT_BOUNCE: f32 = 0.08;
 /// How hard the road's hold (`Car::load`) presses the body onto its springs, in m/s² per unit of
 /// hold beyond the car's weight: at top speed, the shipped hold of 0.35 sinks the body 5 cm
 /// (since v1.0.0-rc.26, the user's word "Il faut qu'il y ait une force d'adhérence avec la
@@ -104,6 +120,11 @@ pub struct Push {
 #[derive(Component)]
 pub struct CarBody;
 
+/// A car's wheels: they stay on the road under the swaying body, turning over with it only in a
+/// barrel roll or pressed onto a wall.
+#[derive(Component)]
+pub struct CarWheels;
+
 /// A car's springs, and how it moved last frame.
 #[derive(Component, Default)]
 pub struct Sway {
@@ -151,6 +172,9 @@ impl Sway {
         // turn, its top swings left, a negative turn about `+x`. Pressed into the road harder than
         // gravity alone, it sinks.
         self.pitch.step(&PITCH, felt.x, seconds);
+        if let Some(push) = push {
+            self.heave.kick(-push.impact * HIT_BOUNCE);
+        }
         let load = load.max(1.0);
         self.roll.step(&ROLL, -felt.z / load, seconds);
         self.heave.step(
@@ -237,6 +261,11 @@ impl Oscillator {
         }
     }
 
+    /// Sets it moving at `rate` more, as a sharp blow would.
+    pub fn kick(&mut self, rate: f32) {
+        self.rate += rate;
+    }
+
     /// Where it shows: where it stands, eased into its limit.
     pub fn shown(&self, spring: &Spring) -> f32 {
         spring.limit * (self.value / spring.limit).tanh()
@@ -260,6 +289,7 @@ pub(crate) fn sway(
     mut followed: ResMut<FollowedPush>,
     mut cars: Query<(&CarVisual, &Transform, &mut Sway, &Children)>,
     mut bodies: Query<&mut Transform, (With<CarBody>, Without<CarVisual>)>,
+    mut wheels: Query<&mut Transform, (With<CarWheels>, Without<CarBody>, Without<CarVisual>)>,
     current: Res<crate::lobby::CurrentLobby>,
 ) {
     let seconds = time.delta_secs();
@@ -300,7 +330,10 @@ pub(crate) fn sway(
             Some(tuning) if !car.is_airborne() => car.load(tuning),
             _ => 1.0,
         };
-        let mut body = sway.settle(push, travel, place.rotation, load, seconds);
+        let mut body = Transform::from_xyz(0.0, RIDE_HEIGHT, 0.0)
+            * sway.settle(push, travel, place.rotation, load, seconds);
+        // The wheels share only the turns below, not the springs.
+        let mut under = Transform::default();
         // A barrel roll (a Star Dash with the stick at rest): once round along the car's length,
         // about its middle, easing in and out.
         if let Some(tuning) = tuning {
@@ -309,10 +342,11 @@ pub(crate) fn sway(
                 let eased = share * share * (3.0 - 2.0 * share);
                 let axis = Vec3::Y * ROLL_AXIS_HEIGHT;
                 let roll = Quat::from_rotation_x(side * std::f32::consts::TAU * eased);
-                body = body
-                    * Transform::from_translation(axis)
+                let turn = Transform::from_translation(axis)
                     * Transform::from_rotation(roll)
                     * Transform::from_translation(-axis);
+                body = body * turn;
+                under = under * turn;
             }
         }
         // Pressed onto a wall by a Star Dash: rolled a quarter turn over its edge on that side,
@@ -323,14 +357,18 @@ pub(crate) fn sway(
             let eased = pressed * pressed * (3.0 - 2.0 * pressed);
             let edge = Vec3::new(0.0, PRESS_EDGE_HEIGHT, side * PRESS_EDGE_OUT);
             let roll = Quat::from_rotation_x(-side * std::f32::consts::FRAC_PI_2 * eased);
-            body = Transform::from_translation(edge)
+            let turn = Transform::from_translation(edge)
                 * Transform::from_rotation(roll)
-                * Transform::from_translation(-edge)
-                * body;
+                * Transform::from_translation(-edge);
+            body = turn * body;
+            under = turn * under;
         }
         for child in children.iter() {
             if let Ok(mut transform) = bodies.get_mut(child) {
                 *transform = body;
+            }
+            if let Ok(mut transform) = wheels.get_mut(child) {
+                *transform = under;
             }
         }
         if view.followed.is_some_and(|(id, _)| id == visual.0) {
@@ -416,6 +454,32 @@ mod tests {
         let (_, still) = pushed(Vec3::ZERO, 0.0, 2.0);
         assert!(still.translation.length() < 1e-4, "{still:?}");
         assert!(still.rotation.angle_between(Quat::IDENTITY) < 1e-4);
+    }
+
+    /// A hit or a landing sets the body bouncing: down onto its springs, back up past where it
+    /// rests, and settled a second or two later (since v1.0.0-rc.44).
+    #[test]
+    fn a_hit_sets_the_body_bouncing() {
+        let mut sway = Sway::default();
+        let hit = Some(Push {
+            acceleration: Vec3::ZERO,
+            impact: 10.0,
+        });
+        let still = Some(Push {
+            acceleration: Vec3::ZERO,
+            impact: 0.0,
+        });
+        let mut heights = Vec::new();
+        for frame in 0..180 {
+            let push = if frame == 0 { hit } else { still };
+            let body = sway.settle(push, Quat::IDENTITY, Quat::IDENTITY, 1.0, FRAME);
+            heights.push(body.translation.y);
+        }
+        let lowest = heights.iter().copied().fold(f32::MAX, f32::min);
+        let highest = heights[..90].iter().copied().fold(f32::MIN, f32::max);
+        assert!(lowest < -0.03, "{lowest}");
+        assert!(highest > 0.005, "it never bounced back up: {highest}");
+        assert!(heights[179].abs() < 0.005, "{}", heights[179]);
     }
 
     /// The springs never go past their limits, and stay calm at a low frame rate.

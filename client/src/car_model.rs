@@ -728,7 +728,8 @@ fn wing(geometry: &mut Geometry, frame: &Frame, wing: &Wing, livery: &Livery, bo
     }
 }
 
-/// Everything of a car that takes the light: body, cabin, wheels, wings and fins.
+/// Everything of a car's body that takes the light: body, cabin, wings and fins. The wheels are
+/// apart ([`wheels_geometry`]): the body rides on its suspension above them (see weight.rs).
 pub fn hull_geometry(livery: &Livery, detail: Detail) -> Geometry {
     let design = livery.model.design();
     let mut geometry = Geometry::default();
@@ -751,7 +752,6 @@ pub fn hull_geometry(livery: &Livery, detail: Detail) -> Geometry {
         detail,
     );
     for axle in &design.axles {
-        wheels(g, axle, detail.wheel_sides);
         if livery.model == CarModel::Nova {
             // The arm out to each wheel.
             for side in [-1.0f32, 1.0] {
@@ -778,6 +778,41 @@ pub fn hull_geometry(livery: &Livery, detail: Detail) -> Geometry {
         );
     }
     stripe(g, design.body, design.stripe);
+    geometry
+}
+
+/// The four hover-wheels, apart from the body: they stay on the road while the body rides its
+/// suspension above them (since v1.0.0-rc.44, see weight.rs).
+pub fn wheels_geometry(livery: &Livery, detail: Detail) -> Geometry {
+    let mut geometry = Geometry::default();
+    for axle in &livery.model.design().axles {
+        wheels(&mut geometry, axle, detail.wheel_sides);
+    }
+    geometry
+}
+
+/// The ring of neon round each wheel's hub, on its outer face, drawn unlit and brighter than
+/// white; it goes with the wheels, not with the body.
+pub fn wheel_lights_geometry(livery: &Livery, detail: Detail) -> Geometry {
+    let sides = detail.wheel_sides;
+    let accent = Color::LinearRgba(livery.accent);
+    let mut geometry = Geometry::default();
+    for side in [-1.0f32, 1.0] {
+        for axle in &livery.model.design().axles {
+            let z = side * (axle.out + 0.012);
+            let outer = wheel_ring(axle, z, axle.radius * 0.86, sides);
+            let inner = wheel_ring(axle, z, axle.radius * 0.68, sides);
+            let center = Vec3::new(axle.x, WHEEL_CLEARANCE + axle.radius, 0.0);
+            for index in 0..sides {
+                let next = (index + 1) % sides;
+                geometry.quad_facing_away(
+                    [outer[index], outer[next], inner[next], inner[index]],
+                    center,
+                    accent,
+                );
+            }
+        }
+    }
     geometry
 }
 
@@ -811,10 +846,10 @@ fn widest_line(sections: &[Section], side: f32, skip: usize) -> Vec<Vec3> {
         .collect()
 }
 
-/// The parts that shine by themselves: the thrusters' insides, the neon line along each flank, the
-/// ring round each wheel and the light bar, drawn unlit and brighter than white.
-pub fn lights_geometry(livery: &Livery, detail: Detail) -> Geometry {
-    let sides = detail.wheel_sides;
+/// The parts of the body that shine by themselves: the thrusters' insides, the neon line along
+/// each flank and the light bar, drawn unlit and brighter than white. The wheels' rings are apart
+/// ([`wheel_lights_geometry`]).
+pub fn lights_geometry(livery: &Livery, _detail: Detail) -> Geometry {
     let design = livery.model.design();
     let mut geometry = Geometry::default();
     let frame = Frame::new(Vec3::ZERO, Vec3::X, Vec3::Z);
@@ -825,21 +860,6 @@ pub fn lights_geometry(livery: &Livery, detail: Detail) -> Geometry {
     }
     for side in [-1.0f32, 1.0] {
         neon(g, &frame, &widest_line(design.body, side, 1), 0.045, accent);
-        // A ring of neon round each wheel's hub, on its outer face.
-        for axle in &design.axles {
-            let z = side * (axle.out + 0.012);
-            let outer = wheel_ring(axle, z, axle.radius * 0.86, sides);
-            let inner = wheel_ring(axle, z, axle.radius * 0.68, sides);
-            let center = Vec3::new(axle.x, WHEEL_CLEARANCE + axle.radius, 0.0);
-            for index in 0..sides {
-                let next = (index + 1) % sides;
-                g.quad_facing_away(
-                    [outer[index], outer[next], inner[next], inner[index]],
-                    center,
-                    accent,
-                );
-            }
-        }
     }
     if let Some((from, to, height)) = design.light_bar {
         let height = lift(height);
@@ -1013,7 +1033,10 @@ mod tests {
     fn every_car_is_the_size_of_its_collisions_and_hovers() {
         for model in CarModel::ALL {
             let hull = hull_geometry(&livery(model), Detail::STANDARD);
-            let (min, max) = bounds(&hull);
+            let (hull_min, hull_max) = bounds(&hull);
+            let (wheels_min, wheels_max) =
+                bounds(&wheels_geometry(&livery(model), Detail::STANDARD));
+            let (min, max) = (hull_min.min(wheels_min), hull_max.max(wheels_max));
             assert!(max.x > 2.1 && max.x < 2.75, "{model:?} {max}");
             assert!(min.x > -2.3, "{model:?} {min}");
             assert!(max.z < 1.65 && min.z > -1.65, "{model:?} {min} {max}");
@@ -1048,6 +1071,8 @@ mod tests {
             let livery = livery(model);
             let triangles = hull_geometry(&livery, Detail::STANDARD).triangles()
                 + lights_geometry(&livery, Detail::STANDARD).triangles()
+                + wheels_geometry(&livery, Detail::STANDARD).triangles()
+                + wheel_lights_geometry(&livery, Detail::STANDARD).triangles()
                 + under_glow_geometry(&livery).triangles()
                 + shadow_geometry().triangles()
                 + flame_geometry().triangles() * nozzles(model).len();
@@ -1066,6 +1091,8 @@ mod tests {
             let count = |detail: Detail| {
                 hull_geometry(&livery, detail).triangles()
                     + lights_geometry(&livery, detail).triangles()
+                    + wheels_geometry(&livery, detail).triangles()
+                    + wheel_lights_geometry(&livery, detail).triangles()
             };
             let (coarse, standard, fine) = (
                 count(Detail::VERY_LOW),
@@ -1128,6 +1155,10 @@ mod tests {
                 });
                 assert!(
                     brightest(lights_geometry(&livery, Detail::STANDARD)) > 2.0,
+                    "{model:?} {neon}"
+                );
+                assert!(
+                    brightest(wheel_lights_geometry(&livery, Detail::STANDARD)) > 2.0,
                     "{model:?} {neon}"
                 );
             }
