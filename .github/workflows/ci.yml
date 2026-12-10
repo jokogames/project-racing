@@ -410,7 +410,9 @@ jobs:
           rm -rf target/deploy
           mkdir -p target/deploy/web/play
           cp deploy/install.sh deploy/setup.sh target/deploy/
-          install -m 755 "artifacts/linux/$SERVER-linux-x64" "target/deploy/$NAME-server"
+          # The release packs the server with its data (deploy/package-server.sh); the binary is taken out.
+          tar -xzf "artifacts/linux/$SERVER-linux-x64.tar.gz" -C /tmp
+          install -m 755 "/tmp/$SERVER/$SERVER" "target/deploy/$NAME-server"
           cp -r server/data target/deploy/data
           cp -r site/. target/deploy/web/
           cp client/web/* target/deploy/web/play/
