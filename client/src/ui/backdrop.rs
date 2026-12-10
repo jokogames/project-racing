@@ -30,7 +30,9 @@ pub struct BackdropPlugin;
 
 impl Plugin for BackdropPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(OnEnter(Screen::Login), show)
+        // Not behind the first screen since v1.0.0-rc.44: its car stands on a stage of its own,
+        // in the dark (login.rs).
+        app.add_systems(OnEnter(Screen::Login), hide)
             .add_systems(OnEnter(Screen::Lobbies), show)
             .add_systems(OnEnter(Screen::Garage), show)
             .add_systems(OnEnter(Screen::Lobby), hide)
@@ -104,7 +106,7 @@ fn frame_camera(
     }
 }
 
-/// The grid goes when a lobby is entered. The fog stays for the lobby to replace with its haze.
+/// The grid goes when a lobby or the first screen is entered. The fog stays for the lobby to replace with its haze.
 fn hide(mut commands: Commands, backdrops: Query<Entity, With<Backdrop>>) {
     for backdrop in &backdrops {
         commands.entity(backdrop).despawn();

@@ -69,12 +69,6 @@ pub fn version() -> String {
     format!("v{}", env!("CARGO_PKG_VERSION"))
 }
 
-/// What the beta panel says the game is: a beta (an alpha until v0.1.5, the user's word "Nous
-/// sommes donc en beta et plus en alpha"), and which version.
-pub fn version_tag() -> String {
-    format!("PROJECT RACING · BETA {}", version())
-}
-
 /// Keeps the interface the same size relative to the window, from a phone in landscape to a 4K
 /// screen.
 fn scale_to_window(

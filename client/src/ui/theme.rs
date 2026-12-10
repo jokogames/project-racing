@@ -36,6 +36,8 @@ pub const BACKDROP: Color = Color::srgba(0.0, 0.0, 0.0, 0.6);
 
 pub const AMBER: Color = Color::srgb(1.0, 0.72, 0.2);
 pub const MAGENTA: Color = Color::srgb(1.0, 0.28, 0.58);
+/// The first screen's buttons beside QUICK PLAY: solid, but not its blue.
+pub const VIOLET: Color = Color::srgb(0.52, 0.42, 0.95);
 pub const GREEN: Color = Color::srgb(0.3, 0.95, 0.6);
 pub const RED: Color = Color::srgb(1.0, 0.38, 0.38);
 /// The player's own car, and their name wherever it is listed.

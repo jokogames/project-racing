@@ -712,7 +712,6 @@ fn spawn_hud(
                     corner
                         .spawn((super::beta::frame(), Block::BetaPanel))
                         .with_children(|panel| {
-                            panel.spawn(super::beta::tag(&fonts));
                             panel.spawn((
                                 Block::DrivingHints,
                                 small_hint_row(),
@@ -775,17 +774,13 @@ fn spawn_hud(
                                     small_hint(&fonts, "Esc", "Start", "Menu"),
                                 ],
                             ));
-                            super::beta::footer(
-                                panel,
-                                &fonts,
-                                (
-                                    Slot::FrameRate,
-                                    Text::default(),
-                                    fonts.caption(10.5),
-                                    theme::CAPTION_SPACING,
-                                    TextColor(theme::TEXT_DIM),
-                                ),
-                            );
+                            panel.spawn((
+                                Slot::FrameRate,
+                                Text::default(),
+                                fonts.caption(10.5),
+                                theme::CAPTION_SPACING,
+                                TextColor(theme::TEXT_DIM),
+                            ));
                         });
                 });
 

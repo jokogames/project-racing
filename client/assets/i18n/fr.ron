@@ -4,4 +4,9 @@
 {
     "LOADING": "CHARGEMENT",
     "QUICK PLAY": "PARTIE RAPIDE",
+    "LOBBIES": "SALONS",
+    "GARAGE": "GARAGE",
+    "SETTINGS": "RÉGLAGES",
+    "QUIT": "QUITTER",
+    "FULL SCREEN": "PLEIN ÉCRAN",
 }

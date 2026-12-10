@@ -66,6 +66,9 @@ pub enum ButtonKind {
     Quiet,
     /// The way into ranked: as prominent as the main action, and not to be mistaken for it.
     Ranked,
+    /// The first screen's other ways on: as big and solid as the main action, in violet so the
+    /// main action still stands out (since v1.0.0-rc.44).
+    Menu,
 }
 
 /// The text of a button, styled with it.
@@ -74,7 +77,7 @@ pub struct ButtonLabel;
 
 pub fn button(fonts: &Fonts, kind: ButtonKind, label: impl Into<String>) -> impl Bundle {
     let size = match kind {
-        ButtonKind::Primary | ButtonKind::Ranked => 18.0,
+        ButtonKind::Primary | ButtonKind::Ranked | ButtonKind::Menu => 18.0,
         ButtonKind::Secondary | ButtonKind::Quiet => 15.0,
     };
     button_of_size(fonts, kind, label, size)
@@ -176,6 +179,24 @@ fn style_buttons(
                     Color::srgb(1.0, 0.45, 0.7)
                 } else {
                     theme::MAGENTA
+                };
+                let edge = if focused { theme::TEXT } else { fill };
+                let text = if disabled {
+                    theme::TEXT_ON_NEON.with_alpha(0.5)
+                } else {
+                    theme::TEXT_ON_NEON
+                };
+                (fill, edge, text)
+            }
+            ButtonKind::Menu => {
+                let fill = if disabled {
+                    theme::VIOLET.with_alpha(0.22)
+                } else if pressed {
+                    Color::srgb(0.3, 0.2, 0.62)
+                } else if hovered || focused {
+                    Color::srgb(0.68, 0.6, 1.0)
+                } else {
+                    theme::VIOLET
                 };
                 let edge = if focused { theme::TEXT } else { fill };
                 let text = if disabled {

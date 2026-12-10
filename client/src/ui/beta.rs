@@ -6,8 +6,9 @@
 //! frame rate in a race), and FEEDBACK, which opens a text editor whose text goes to the server,
 //! which keeps it and mails it on (docs/feedback.md).
 //!
-//! It is drawn in two places: by the HUD in a lobby, with the controls, and on every other screen
-//! by [`spawn_menu_panel`], the version and FEEDBACK only.
+//! Since v1.0.0-rc.44, at the user's word "Enlève les encarts beta/feedback qu'on avait fait
+//! avant": no panel on the menus, no BETA tag and no FEEDBACK button. What is left is the frame the
+//! HUD keeps the controls in, plain now, and the feedback editor, opened by `--feedback` only.
 
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::prelude::*;
@@ -15,10 +16,9 @@ use bevy::text::{EditableText, TextCursorStyle};
 use bevy::ui_widgets::Activate;
 use project_racing_protocol::{ClientMessage, MAX_FEEDBACK_CHARS};
 
-use super::safe_area::SafeInset;
 use super::theme::{self, Fonts};
 use super::touch::Touchscreen;
-use super::widgets::{ButtonKind, button, button_of_size, panel};
+use super::widgets::{ButtonKind, button, panel};
 use crate::net::{Connection, NetEvent, Network};
 use crate::screen::Screen;
 
@@ -39,7 +39,7 @@ pub struct BetaPlugin;
 impl Plugin for BetaPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<FeedbackDialog>()
-            .add_systems(PostStartup, (spawn_menu_panel, open_on_launch))
+            .add_systems(PostStartup, open_on_launch)
             // Before anything reads the keyboard this frame: while the editor is open, the keys
             // are its own.
             .add_systems(
@@ -49,7 +49,6 @@ impl Plugin for BetaPlugin {
             .add_systems(
                 Update,
                 (
-                    show_menu_panel,
                     show_feedback_dialog,
                     hear_server,
                     count_characters,
@@ -59,8 +58,8 @@ impl Plugin for BetaPlugin {
     }
 }
 
-/// The panel's frame: a dark box outlined in amber. Its children are the panel's rows; put
-/// [`tag`] among them for the BETA on its edge.
+/// The frame the HUD holds the controls in: a dark box with a quiet outline. Its children are its
+/// rows.
 pub fn frame() -> impl Bundle {
     (
         Node {
@@ -73,157 +72,14 @@ pub fn frame() -> impl Bundle {
             border_radius: BorderRadius::all(px(theme::RADIUS_SMALL)),
             ..default()
         },
-        BackgroundColor(Color::srgba(0.05, 0.035, 0.0, 0.72)),
-        BorderColor::all(BETA.with_alpha(0.7)),
+        BackgroundColor(Color::srgba(0.0, 0.01, 0.04, 0.62)),
+        BorderColor::all(theme::PANEL_BORDER),
     )
-}
-
-/// The BETA tag, standing on the frame's top edge.
-pub fn tag(fonts: &Fonts) -> impl Bundle {
-    (
-        Node {
-            position_type: PositionType::Absolute,
-            left: px(10),
-            top: px(-9),
-            padding: UiRect::axes(px(6), px(1)),
-            border_radius: BorderRadius::all(px(3)),
-            ..default()
-        },
-        BackgroundColor(BETA),
-        Pickable::IGNORE,
-        children![(
-            Text::new("BETA"),
-            fonts.caption(10.0),
-            theme::CAPTION_SPACING,
-            TextColor(theme::TEXT_ON_NEON),
-        )],
-    )
-}
-
-/// The panel's last row: `info` (the version, a frame rate) and the FEEDBACK button.
-pub fn footer(parent: &mut ChildSpawnerCommands, fonts: &Fonts, info: impl Bundle) {
-    parent
-        .spawn(Node {
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::SpaceBetween,
-            column_gap: px(14),
-            ..default()
-        })
-        .with_children(|row| {
-            row.spawn(info);
-            row.spawn(button_of_size(
-                fonts,
-                ButtonKind::Quiet,
-                "FEEDBACK / BUG",
-                11.5,
-            ))
-            .insert(Node {
-                padding: UiRect::axes(px(9), px(3)),
-                border: px(1).all(),
-                border_radius: BorderRadius::all(px(4)),
-                ..default()
-            })
-            .observe(open_feedback);
-        });
 }
 
 /// `--feedback`: the editor open from the start, for unattended checks.
 fn open_on_launch(script: Res<crate::settings::Script>, mut dialog: ResMut<FeedbackDialog>) {
     dialog.open = script.feedback;
-}
-
-fn open_feedback(_: On<Activate>, mut dialog: ResMut<FeedbackDialog>) {
-    dialog.open = true;
-    dialog.sending = false;
-    dialog.status = None;
-}
-
-/// The panel on every screen but the lobby, whose HUD draws its own: bottom left, the version and
-/// FEEDBACK.
-#[derive(Component)]
-struct MenuPanel;
-
-fn spawn_menu_panel(mut commands: Commands, fonts: Res<Fonts>) {
-    commands
-        .spawn((
-            MenuPanel,
-            SafeInset,
-            Pickable::IGNORE,
-            GlobalZIndex(50),
-            // The panel sits in a corner of this screen-wide box, which `show_menu_panel` moves to
-            // where the screen shown leaves room.
-            Node {
-                position_type: PositionType::Absolute,
-                width: percent(100),
-                height: percent(100),
-                align_items: AlignItems::FlexEnd,
-                justify_content: JustifyContent::FlexStart,
-                padding: UiRect::new(px(12), px(12), px(0), px(10)),
-                ..default()
-            },
-        ))
-        .with_children(|screen| {
-            screen
-                .spawn(frame())
-                .insert(Node {
-                    flex_direction: FlexDirection::Column,
-                    padding: UiRect::new(px(10), px(8), px(11), px(6)),
-                    border: px(1.5).all(),
-                    border_radius: BorderRadius::all(px(theme::RADIUS_SMALL)),
-                    ..default()
-                })
-                .with_children(|panel| {
-                    panel.spawn(tag(&fonts));
-                    footer(
-                        panel,
-                        &fonts,
-                        (
-                            Text::new(super::version_tag()),
-                            fonts.caption(10.5),
-                            theme::CAPTION_SPACING,
-                            TextColor(theme::TEXT_DIM),
-                        ),
-                    );
-                });
-        });
-}
-
-/// Where the panel goes on a screen, if anywhere: the bottom left corner, unless the screen has
-/// something there (the user's report of 2026-11-23 that it covered the first screen; the garage's
-/// DONE and, on a phone, the players online were under it too).
-fn menu_panel_place(screen: Screen, touchscreen: bool) -> Option<JustifyContent> {
-    match screen {
-        // The lobby's HUD draws its own.
-        Screen::Lobby => None,
-        // The editor's panel fills the left side to the bottom; FEEDBACK is on the first screen.
-        Screen::Editor => None,
-        // The garage's panel of tabs runs along the bottom (since v1.0.0-rc.24), and a phone's
-        // list fills the screen to its bottom edge; FEEDBACK is on the first screen.
-        Screen::Garage => None,
-        Screen::Lobbies if touchscreen => None,
-        _ => Some(JustifyContent::FlexStart),
-    }
-}
-
-fn show_menu_panel(
-    screen: Res<State<Screen>>,
-    script: Res<crate::settings::Script>,
-    touchscreen: Res<Touchscreen>,
-    mut panels: Query<(&mut Visibility, &mut Node), With<MenuPanel>>,
-) {
-    let place = menu_panel_place(*screen.get(), touchscreen.0).filter(|_| !script.clean);
-    for (mut visibility, mut node) in &mut panels {
-        visibility.set_if_neq(if place.is_some() {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        });
-        if let Some(justify) = place
-            && node.justify_content != justify
-        {
-            node.justify_content = justify;
-        }
-    }
 }
 
 #[derive(Component)]
@@ -322,7 +178,6 @@ fn show_feedback_dialog(
                     ))
                     .insert(BorderColor::all(BETA.with_alpha(0.7)))
                     .with_children(|card| {
-                        card.spawn(tag(&fonts));
                         card.spawn((
                             Text::new("FEEDBACK  ·  BUG REPORT"),
                             fonts.display(if touchscreen.0 { 24.0 } else { 30.0 }),
@@ -560,21 +415,5 @@ mod tests {
         let said = context(Screen::Lobby, true);
         assert!(said.starts_with(&super::super::version()), "{said}");
         assert!(said.contains("touch") && said.contains("Lobby"), "{said}");
-    }
-
-    #[test]
-    fn the_panel_keeps_out_of_what_a_screen_holds() {
-        assert_eq!(
-            menu_panel_place(Screen::Login, false),
-            Some(JustifyContent::FlexStart)
-        );
-        assert_eq!(menu_panel_place(Screen::Garage, false), None);
-        assert_eq!(menu_panel_place(Screen::Garage, true), None);
-        assert_eq!(
-            menu_panel_place(Screen::Lobbies, false),
-            Some(JustifyContent::FlexStart)
-        );
-        assert_eq!(menu_panel_place(Screen::Lobbies, true), None);
-        assert_eq!(menu_panel_place(Screen::Lobby, false), None);
     }
 }

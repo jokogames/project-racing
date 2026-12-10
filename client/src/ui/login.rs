@@ -17,6 +17,7 @@
 
 use bevy::ecs::system::SystemParam;
 use bevy::input_focus::{FocusCause, InputFocus};
+use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
 use bevy::text::EditableText;
 use bevy::ui::InteractionDisabled;
@@ -405,9 +406,10 @@ fn spawn_login(
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
-                right: px(pick(64.0, 18.0)),
-                bottom: px(pick(78.0, 14.0)),
-                width: px(pick(360.0, 300.0)),
+                right: px(pick(56.0, 18.0)),
+                // Top right since v1.0.0-rc.44, out of the way of the larger car.
+                top: px(pick(52.0, 14.0)),
+                width: px(pick(320.0, 300.0)),
                 flex_direction: FlexDirection::Column,
                 padding: px(pick(18.0, 10.0)).all(),
                 row_gap: px(pick(8.0, 5.0)),
@@ -452,53 +454,28 @@ fn spawn_login(
                 },
                 TextLayout::no_wrap(),
             ));
-            // Under the title, what this is: a beta (an alpha until v0.1.5), which version (since
-            // v0.1.78, the user's word "Indique clairement la version du jeu et \"alpha\" sur la
-            // page d'accueil"), and the studio (since v1.0.0-rc13, "Je suis maintenant la (presque)
-            // entreprise Joko Games, indique le ou c'est pertinent").
-            menu.spawn(Node {
-                align_items: AlignItems::Center,
-                column_gap: px(10),
-                margin: UiRect::bottom(px(pick(22.0, 4.0))),
-                ..default()
-            })
-            .with_children(|badge| {
-                badge
-                    .spawn((
-                        Node {
-                            padding: UiRect::axes(px(pick(10.0, 8.0)), px(2)),
-                            border: px(1.5).all(),
-                            border_radius: BorderRadius::MAX,
-                            ..default()
-                        },
-                        BorderColor::all(theme::AMBER),
-                        BackgroundColor(theme::AMBER.with_alpha(0.14)),
-                    ))
-                    .with_child((
-                        Text::new("BETA"),
-                        fonts.caption(pick(13.0, 10.0)),
-                        theme::CAPTION_SPACING,
-                        TextColor(theme::AMBER),
-                    ));
-                badge.spawn((
-                    Text::new(super::version()),
-                    fonts.caption(pick(14.0, 11.0)),
-                    theme::CAPTION_SPACING,
-                    TextColor(theme::TEXT_DIM),
-                    theme::TEXT_SHADOW,
-                ));
-                badge.spawn((
-                    Text::new("BY JOKO GAMES"),
-                    fonts.caption(pick(14.0, 11.0)),
-                    theme::CAPTION_SPACING,
-                    TextColor(theme::TEXT_FAINT),
-                    theme::TEXT_SHADOW,
-                ));
-            });
+            // Under the title, quietly, which version and the studio (since v0.1.78 and
+            // v1.0.0-rc13). The BETA badge went in v1.0.0-rc.44, with the beta panel.
+            menu.spawn((
+                Text::new(format!("{}  ·  BY JOKO GAMES", super::version())),
+                fonts.caption(pick(13.0, 10.0)),
+                theme::CAPTION_SPACING,
+                TextColor(theme::TEXT_FAINT),
+                theme::TEXT_SHADOW,
+                Node {
+                    margin: UiRect::bottom(px(pick(34.0, 8.0))),
+                    ..default()
+                },
+            ));
 
+            // Every way on is a big button, as QUICK PLAY is, but in a color of their own so
+            // QUICK PLAY stands out (since v1.0.0-rc.44, the user's word: "agrandir et stylisé ce
+            // qui reste [...] au même style que le bouton quick play, mais avec une couleur à
+            // part").
             let big = |height: f32| Node {
+                width: percent(100),
                 height: px(height),
-                padding: UiRect::horizontal(px(pick(22.0, 14.0))),
+                padding: UiRect::horizontal(px(pick(24.0, 14.0))),
                 justify_content: JustifyContent::FlexStart,
                 align_items: AlignItems::Center,
                 border: px(1.5).all(),
@@ -513,55 +490,53 @@ fn spawn_login(
                         &fonts,
                         ButtonKind::Primary,
                         tr("QUICK PLAY"),
-                        pick(30.0, 22.0),
+                        pick(32.0, 22.0),
                     ),
                 ))
-                .insert(big(pick(66.0, 46.0)))
+                .insert(Node {
+                    margin: UiRect::bottom(px(pick(12.0, 4.0))),
+                    ..big(pick(74.0, 48.0))
+                })
                 .observe(quick_play)
                 .id(),
             );
-            menu.spawn((
-                ActionButton,
-                RankedButton,
-                button_of_size(&fonts, ButtonKind::Ranked, RANKED_LABEL, pick(19.0, 15.0)),
-            ))
-            .insert(big(pick(50.0, 38.0)))
-            .observe(toggle_ranked);
-            menu.spawn((
-                RankLine,
-                Text::default(),
-                fonts.caption(pick(12.0, 10.0)),
-                theme::CAPTION_SPACING,
-                TextColor(theme::TEXT_DIM),
-                Node {
-                    margin: UiRect::bottom(px(pick(14.0, 3.0))),
-                    ..default()
-                },
-            ));
+            // Ranked, the leaderboard and the editor wait for players (the same word: "on verra
+            // quand on aura des joueurs"); their code stays, behind `COMPETITION`.
+            if COMPETITION {
+                menu.spawn((
+                    ActionButton,
+                    RankedButton,
+                    button_of_size(&fonts, ButtonKind::Ranked, RANKED_LABEL, pick(19.0, 15.0)),
+                ))
+                .insert(big(pick(50.0, 38.0)))
+                .observe(toggle_ranked);
+                menu.spawn((
+                    RankLine,
+                    Text::default(),
+                    fonts.caption(pick(12.0, 10.0)),
+                    theme::CAPTION_SPACING,
+                    TextColor(theme::TEXT_DIM),
+                ));
+            }
 
-            // Everything that is not getting straight into a race: one line each on a desk, a
-            // grid on a phone's short screen.
+            // Everything else, the same buttons a size down: in a column on a desk, two by two
+            // on a phone's short screen.
             menu.spawn(Node {
+                width: percent(100),
                 flex_direction: touchscreen.pick(FlexDirection::Column, FlexDirection::Row),
                 flex_wrap: touchscreen.pick(FlexWrap::NoWrap, FlexWrap::Wrap),
-                row_gap: px(pick(2.0, 5.0)),
+                row_gap: px(pick(10.0, 5.0)),
                 column_gap: px(6),
                 ..default()
             })
             .with_children(|list| {
                 let line = || Node {
-                    width: touchscreen.pick(percent(100), px(96)),
-                    padding: UiRect::axes(px(pick(16.0, 6.0)), px(pick(8.0, 6.0))),
-                    justify_content: touchscreen
-                        .pick(JustifyContent::FlexStart, JustifyContent::Center),
-                    align_items: AlignItems::Center,
-                    border: px(1.5).all(),
-                    border_radius: BorderRadius::all(px(theme::RADIUS_SMALL)),
-                    ..default()
+                    width: touchscreen.pick(percent(100), px(140)),
+                    ..big(pick(54.0, 38.0))
                 };
-                let size = pick(18.0, 12.0);
+                let size = pick(21.0, 15.0);
                 let item =
-                    |label: &'static str| button_of_size(&fonts, ButtonKind::Quiet, label, size);
+                    |label: &'static str| button_of_size(&fonts, ButtonKind::Menu, tr(label), size);
                 list.spawn((ActionButton, item("LOBBIES")))
                     .insert(line())
                     .observe(browse);
@@ -571,14 +546,16 @@ fn spawn_login(
                     .observe(open_garage);
                 // The level editor (since v1.0.0-rc11; docs/editor.md). Not on a phone: it is
                 // laid out for a mouse.
-                if !touchscreen.0 {
+                if COMPETITION && !touchscreen.0 {
                     list.spawn((ActionButton, item("EDITOR")))
                         .insert(line())
                         .observe(open_editor);
                 }
-                list.spawn((ActionButton, LeaderboardButton, item("LEADERBOARD")))
-                    .insert(line())
-                    .observe(ask_for_leaderboard);
+                if COMPETITION {
+                    list.spawn((ActionButton, LeaderboardButton, item("LEADERBOARD")))
+                        .insert(line())
+                        .observe(ask_for_leaderboard);
+                }
                 list.spawn(item("SETTINGS"))
                     .insert(line())
                     .observe(open_settings);
@@ -676,8 +653,13 @@ fn spawn_login(
 #[derive(Component)]
 struct MenuCar;
 
-/// Where the car stands in front of the menu camera: right of the menu, above the player's card.
-const MENU_CAR_AT: Vec3 = Vec3::new(3.1, 0.0, -11.5);
+/// Where the car stands in front of the menu camera: right of the menu. Nearer and larger since
+/// v1.0.0-rc.44 (the user's word: "Agrandis la voiture"), on a stage of its own in the dark.
+const MENU_CAR_AT: Vec3 = Vec3::new(2.6, 0.0, -8.8);
+/// How much larger than in a race the car is drawn there.
+const MENU_CAR_SCALE: f32 = 1.3;
+/// The stage under it: a dark disc lined with a faint ring of light, in meters.
+const STAGE_RADIUS: f32 = 3.7;
 /// How fast it turns, in radians per second.
 const MENU_CAR_TURN: f32 = 0.3;
 
@@ -685,6 +667,7 @@ fn spawn_menu_car(
     mut commands: Commands,
     assets: Option<ResMut<CarAssets>>,
     mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
     preferences: Res<StoredPreferences>,
     cars: Query<(), With<MenuCar>>,
 ) {
@@ -704,19 +687,57 @@ fn spawn_menu_car(
         (
             MenuCar,
             DespawnOnExit(Screen::Login),
-            Transform::from_translation(MENU_CAR_AT).with_rotation(Quat::from_rotation_y(-0.7)),
+            Transform::from_translation(MENU_CAR_AT)
+                .with_rotation(Quat::from_rotation_y(-0.7))
+                .with_scale(Vec3::splat(MENU_CAR_SCALE)),
             Visibility::default(),
         ),
     );
+    // The stage: nothing else stands in the dark around it (the grid behind the other menus is not
+    // here), so the screen is quiet and the car is what it shows.
+    commands.spawn((
+        DespawnOnExit(Screen::Login),
+        Mesh3d(meshes.add(Cylinder::new(STAGE_RADIUS, 0.12))),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            base_color: Color::srgb(0.015, 0.015, 0.03),
+            perceptual_roughness: 0.55,
+            reflectance: 0.3,
+            ..default()
+        })),
+        Transform::from_translation(MENU_CAR_AT - Vec3::Y * 0.06),
+    ));
+    commands.spawn((
+        DespawnOnExit(Screen::Login),
+        Mesh3d(meshes.add(Torus::new(STAGE_RADIUS - 0.04, STAGE_RADIUS + 0.04))),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            // Unlit, so its own color is what shows, made brighter than white to glow.
+            base_color: Color::LinearRgba(LinearRgba::from(theme::VIOLET) * 2.5),
+            unlit: true,
+            ..default()
+        })),
+        Transform::from_translation(MENU_CAR_AT + Vec3::Y * 0.02),
+        NotShadowCaster,
+    ));
+    // A light over the car's shoulder, and a violet one behind it to draw its outline.
     commands.spawn((
         DespawnOnExit(Screen::Login),
         PointLight {
-            intensity: 250_000.0,
+            intensity: 300_000.0,
             range: 30.0,
             color: Color::srgb(0.85, 0.9, 1.0),
             ..default()
         },
         Transform::from_translation(MENU_CAR_AT + Vec3::new(-2.0, 5.0, 4.0)),
+    ));
+    commands.spawn((
+        DespawnOnExit(Screen::Login),
+        PointLight {
+            intensity: 120_000.0,
+            range: 20.0,
+            color: Color::srgb(0.55, 0.35, 1.0),
+            ..default()
+        },
+        Transform::from_translation(MENU_CAR_AT + Vec3::new(3.0, 2.0, -4.0)),
     ));
 }
 
@@ -1501,6 +1522,10 @@ fn update_login(
 }
 
 const RANKED_LABEL: &str = "QUEUE FOR RANKED";
+
+/// Whether the first screen offers ranked, the leaderboard and the editor: not until the game has
+/// players (since v1.0.0-rc.44).
+const COMPETITION: bool = false;
 
 /// What the ranked button says to a player who has been in the queue for `seconds`.
 fn searching_label(seconds: f64) -> String {

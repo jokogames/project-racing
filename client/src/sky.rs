@@ -67,6 +67,7 @@ impl Plugin for SkyPlugin {
             (
                 follow_camera.after(crate::camera::CameraPlaced),
                 spin_shapes,
+                quiet_on_menus,
             )
                 .before(TransformSystems::Propagate),
         );
@@ -76,6 +77,13 @@ impl Plugin for SkyPlugin {
 /// The sky's center, which goes wherever the camera goes.
 #[derive(Component)]
 struct Sky;
+
+/// What of the sky the menus leave out: the clouds of light, the galaxy, the stars' flares and
+/// the neon shapes (since v1.0.0-rc.44, the user's word on the first screen: "Simplifie le fond, il
+/// y a trop de choses [...] plus intimiste, mais tout de même spatial"). The stars and the planets
+/// stay. A race and the loading screen, which makes every pipeline, show it all.
+#[derive(Component)]
+struct Busy;
 
 /// A shape of the sky turning on itself: about `axis`, at `speed` radians a second.
 #[derive(Component)]
@@ -163,12 +171,14 @@ fn spawn_sky(
         ))
         .with_children(|sky| {
             sky.spawn((
+                Busy,
                 Mesh3d(meshes.add(glow.into_mesh())),
                 MeshMaterial3d(glow_material),
                 NotShadowCaster,
             ));
             for shape in shapes() {
                 sky.spawn((
+                    Busy,
                     Mesh3d(meshes.add(shape.mesh.into_mesh())),
                     MeshMaterial3d(solid_material.clone()),
                     NotShadowCaster,
@@ -190,6 +200,26 @@ fn follow_camera(
     };
     for mut sky in &mut skies {
         sky.translation = camera.translation;
+    }
+}
+
+/// Hides the busy part of the sky on the menus, and shows it again everywhere else.
+fn quiet_on_menus(
+    screen: Res<State<crate::screen::Screen>>,
+    mut busy: Query<&mut Visibility, With<Busy>>,
+) {
+    use crate::screen::Screen;
+    let quiet = matches!(
+        screen.get(),
+        Screen::Login | Screen::Lobbies | Screen::Garage
+    );
+    let wanted = if quiet {
+        Visibility::Hidden
+    } else {
+        Visibility::Inherited
+    };
+    for mut visibility in &mut busy {
+        visibility.set_if_neq(wanted);
     }
 }
 
