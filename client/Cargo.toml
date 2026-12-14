@@ -1,6 +1,6 @@
 [package]
 name = "project-racing-client"
-version = "1.0.0-rc.52"
+version = "1.0.0-rc.53"
 edition = "2024"
 license = "Unlicense"
 
@@ -39,6 +39,8 @@ bevy = { version = "0.19.1", default-features = false, features = [
     "bevy_render",
     "bevy_core_pipeline",
     "bevy_post_process",
+    # FXAA, one of the anti-aliasing choices of the settings.
+    "bevy_anti_alias",
     "bevy_light",
     "bevy_pbr",
     "webgl2",

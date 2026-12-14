@@ -20,12 +20,14 @@
 //! resolution, the glow, multisampling, the city's moving lights, and since v1.0.0-rc7 how many
 //! polygons the shapes are built with ([`Detail`]), fair at every level.
 
+use bevy::anti_alias::fxaa::Fxaa;
 use bevy::light::DirectionalLightShadowMap;
+use bevy::post_process::motion_blur::MotionBlur;
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
 use bevy::render::renderer::RenderAdapterInfo;
 use bevy::render::view::Msaa;
-use bevy::window::PrimaryWindow;
+use bevy::window::{PresentMode, PrimaryWindow};
 use serde::{Deserialize, Serialize};
 
 use crate::camera::{BLOOM, MainCamera};
@@ -241,6 +243,75 @@ impl Setting {
     }
 }
 
+/// How the edges are smoothed, the player's choice (since v1.0.0-rc.53, the user's word "Pour les
+/// réglages graphiques [...] on commence par vsync, anti aliasing, et motion blur on off"): the
+/// level's own multisampling, none, FXAA (a cheap filter over the image), or four samples a pixel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum Antialiasing {
+    #[default]
+    Auto,
+    Off,
+    Fxaa,
+    Msaa4,
+}
+
+impl Antialiasing {
+    pub const ALL: [Antialiasing; 4] = [
+        Antialiasing::Auto,
+        Antialiasing::Off,
+        Antialiasing::Fxaa,
+        Antialiasing::Msaa4,
+    ];
+
+    pub fn next(self) -> Self {
+        let index = Self::ALL.iter().position(|a| *a == self).unwrap_or(0);
+        Self::ALL[(index + 1) % Self::ALL.len()]
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Antialiasing::Auto => "AUTO",
+            Antialiasing::Off => "OFF",
+            Antialiasing::Fxaa => "FXAA",
+            Antialiasing::Msaa4 => "MSAA 4X",
+        }
+    }
+
+    /// The multisampling and whether FXAA runs, at a level whose own multisampling is `level`.
+    pub fn resolve(self, level: Msaa) -> (Msaa, bool) {
+        match self {
+            Antialiasing::Auto => (level, false),
+            Antialiasing::Off => (Msaa::Off, false),
+            Antialiasing::Fxaa => (Msaa::Off, true),
+            Antialiasing::Msaa4 => (Msaa::Sample4, false),
+        }
+    }
+}
+
+/// The video settings beside the level: vertical sync, the edges' smoothing and motion blur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Video {
+    pub vsync: bool,
+    pub antialiasing: Antialiasing,
+    /// Motion blur while the car surges, on a turbo or out of a big drift (see `camera.rs`).
+    /// Natively only: in a browser, WebGL2 cannot draw the motion it needs.
+    pub motion_blur: bool,
+}
+
+impl Default for Video {
+    fn default() -> Self {
+        Self {
+            vsync: true,
+            antialiasing: Antialiasing::Auto,
+            motion_blur: true,
+        }
+    }
+}
+
+/// Whether motion blur can be drawn here at all.
+pub const MOTION_BLUR_AVAILABLE: bool = cfg!(not(target_arch = "wasm32"));
+
 /// What the machine looks like, as far as the game can tell without asking.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Machine {
@@ -332,7 +403,7 @@ pub struct Quality {
     pub detected: Level,
     pub machine: Machine,
     /// The look last put in place, so it is put in place again only when it changes.
-    applied: Option<(Level, bool)>,
+    applied: Option<(Level, bool, Video)>,
     /// Seconds the frame rate has been slow, and since the last step down.
     slow: f32,
     since_step: f32,
@@ -533,17 +604,34 @@ fn apply(
     mut windows: Query<&mut Window, With<PrimaryWindow>>,
     mut city: Query<&mut Visibility, With<crate::city::CityLight>>,
     new_city: Query<(), Added<crate::city::CityLight>>,
+    preferences: Res<StoredPreferences>,
 ) {
     let in_race = *screen.get() == Screen::Lobby;
-    let key = (quality.level, in_race);
+    let video = preferences.get().video;
+    let key = (quality.level, in_race, video);
     if quality.applied == Some(key) && new_city.is_empty() {
         return;
     }
     quality.applied = Some(key);
     let look = quality.level.look();
+    let (msaa, fxaa) = video.antialiasing.resolve(look.msaa);
     for camera in &cameras {
         let mut camera = commands.entity(camera);
-        camera.insert(look.msaa);
+        camera.insert(msaa);
+        if fxaa {
+            camera.insert(Fxaa::default());
+        } else {
+            camera.remove::<Fxaa>();
+        }
+        if video.motion_blur && MOTION_BLUR_AVAILABLE {
+            // Shut until the car surges: the camera opens it with the rush.
+            camera.insert(MotionBlur {
+                shutter_angle: 0.0,
+                samples: 3,
+            });
+        } else {
+            camera.remove::<MotionBlur>();
+        }
         if look.bloom {
             camera.insert(BLOOM);
         } else {
@@ -552,6 +640,16 @@ fn apply(
     }
     for mut light in &mut lights {
         light.shadow_maps_enabled = look.shadows.is_some();
+    }
+    let present_mode = if video.vsync {
+        PresentMode::AutoVsync
+    } else {
+        PresentMode::AutoNoVsync
+    };
+    for mut window in &mut windows {
+        if window.present_mode != present_mode {
+            window.present_mode = present_mode;
+        }
     }
     commands.insert_resource(DirectionalLightShadowMap {
         size: look.shadows.unwrap_or(1024),

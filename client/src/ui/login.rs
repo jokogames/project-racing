@@ -406,10 +406,13 @@ fn spawn_login(
         .spawn((
             Node {
                 position_type: PositionType::Absolute,
-                right: px(pick(56.0, 18.0)),
-                // Top right since v1.0.0-rc.44, out of the way of the larger car.
-                top: px(pick(52.0, 14.0)),
-                width: px(pick(320.0, 300.0)),
+                // Beside the menu, level with QUICK PLAY, on a desk (since v1.0.0-rc.53, the
+                // user's word "Rends la partie nom de joueur un peu plus visible et proche du
+                // reste"); top right on a phone's short screen, out of the car's way.
+                left: touchscreen.pick(px(470.0), Val::Auto),
+                right: touchscreen.pick(Val::Auto, px(18.0)),
+                top: px(pick(212.0, 14.0)),
+                width: px(pick(340.0, 300.0)),
                 flex_direction: FlexDirection::Column,
                 padding: px(pick(18.0, 10.0)).all(),
                 row_gap: px(pick(8.0, 5.0)),
@@ -418,6 +421,11 @@ fn spawn_login(
                 ..default()
             },
             panel(),
+        ))
+        // Edged in the neon and glowing, as the buttons beside it, rather than a faint panel.
+        .insert((
+            BorderColor::all(theme::BUTTON_BORDER),
+            BoxShadow::new(theme::NEON.with_alpha(0.25), px(0), px(0), px(0), px(18)),
         ))
         .add_children(&[tabs, signed_in, guest, account])
         .with_children(|card| {
@@ -561,7 +569,20 @@ fn spawn_login(
                     .observe(open_settings);
                 // A page cannot close the tab it is in, so only the native game has a way out.
                 if cfg!(not(target_arch = "wasm32")) {
-                    list.spawn(item("QUIT")).insert(line()).observe(quit);
+                    // Apart from the rest, a step down and quieter, so it is never pressed for
+                    // the button above it (since v1.0.0-rc.53, the user's word "Sépare un peu le
+                    // bouton quitter du reste").
+                    list.spawn(button_of_size(
+                        &fonts,
+                        ButtonKind::Secondary,
+                        tr("QUIT"),
+                        pick(17.0, 13.0),
+                    ))
+                    .insert(Node {
+                        margin: UiRect::top(px(pick(26.0, 0.0))),
+                        ..line()
+                    })
+                    .observe(quit);
                 }
                 // In its place on a phone's browser, the way to the whole screen.
                 if full_screen_wanted(*touchscreen) {
@@ -711,7 +732,7 @@ fn spawn_menu_car(
         Mesh3d(meshes.add(Torus::new(STAGE_RADIUS - 0.04, STAGE_RADIUS + 0.04))),
         MeshMaterial3d(materials.add(StandardMaterial {
             // Unlit, so its own color is what shows, made brighter than white to glow.
-            base_color: Color::LinearRgba(LinearRgba::from(theme::VIOLET) * 2.5),
+            base_color: Color::LinearRgba(LinearRgba::from(theme::NEON) * 2.5),
             unlit: true,
             ..default()
         })),

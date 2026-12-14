@@ -1574,7 +1574,7 @@ fn show_leave_dialog(
                 .id();
             // The settings, over the race (since v0.1.21).
             let settings_button = commands
-                .spawn(button(&fonts, ButtonKind::Quiet, "SETTINGS"))
+                .spawn(button(&fonts, ButtonKind::Secondary, "SETTINGS"))
                 .observe(open_settings)
                 .id();
             commands

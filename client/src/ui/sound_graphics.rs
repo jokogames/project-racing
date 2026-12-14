@@ -16,7 +16,7 @@ use super::theme::{self, Fonts};
 use super::touch::Touchscreen;
 use super::widgets::{ButtonKind, ButtonLabel, button, panel};
 use crate::preferences::{AudioPreferences, StoredPreferences};
-use crate::quality::{Quality, Setting};
+use crate::quality::{MOTION_BLUR_AVAILABLE, Quality, Setting, Video};
 use crate::screen::Screen;
 
 /// Whether the dialog is up.
@@ -71,6 +71,34 @@ pub(super) struct GraphicsButton;
 
 #[derive(Component)]
 pub(super) struct GraphicsLine;
+
+/// A button stepping one of the video settings (since v1.0.0-rc.53).
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+pub(super) enum VideoChoice {
+    Vsync,
+    Antialiasing,
+    MotionBlur,
+}
+
+impl VideoChoice {
+    fn label(self, video: &Video) -> &'static str {
+        let on_off = |on: bool| if on { "ON" } else { "OFF" };
+        match self {
+            VideoChoice::Vsync => on_off(video.vsync),
+            VideoChoice::Antialiasing => video.antialiasing.name(),
+            VideoChoice::MotionBlur if !MOTION_BLUR_AVAILABLE => "NOT IN A BROWSER",
+            VideoChoice::MotionBlur => on_off(video.motion_blur),
+        }
+    }
+
+    fn step(self, video: &mut Video) {
+        match self {
+            VideoChoice::Vsync => video.vsync = !video.vsync,
+            VideoChoice::Antialiasing => video.antialiasing = video.antialiasing.next(),
+            VideoChoice::MotionBlur => video.motion_blur = !video.motion_blur,
+        }
+    }
+}
 
 /// The button stepping the display mode (since v0.1.5).
 #[derive(Component)]
@@ -259,6 +287,7 @@ fn spawn(
         .spawn((GraphicsButton, button(fonts, ButtonKind::Secondary, "")))
         .insert(Node {
             width: px(pick(220.0, 170.0)),
+            flex_shrink: 0.0,
             height: px(36),
             justify_content: JustifyContent::Center,
             align_items: AlignItems::Center,
@@ -298,11 +327,73 @@ fn spawn(
         .id();
     commands.entity(card).add_children(&[row, line]);
 
+    // The video settings: vertical sync, the edges' smoothing, motion blur.
+    for (choice, label, help) in [
+        (
+            VideoChoice::Vsync,
+            "Vertical sync",
+            "Frames in step with the screen: no tearing.",
+        ),
+        (
+            VideoChoice::Antialiasing,
+            "Anti-aliasing",
+            "AUTO follows the level. FXAA is the lightest.",
+        ),
+        (
+            VideoChoice::MotionBlur,
+            "Motion blur",
+            "On a turbo and out of a big drift.",
+        ),
+    ] {
+        let mut entity = commands.spawn((choice, button(fonts, ButtonKind::Secondary, "")));
+        entity.insert(Node {
+            width: px(pick(220.0, 170.0)),
+            flex_shrink: 0.0,
+            height: px(36),
+            justify_content: JustifyContent::Center,
+            align_items: AlignItems::Center,
+            border: px(1.5).all(),
+            border_radius: BorderRadius::all(px(theme::RADIUS_SMALL)),
+            ..default()
+        });
+        if choice == VideoChoice::MotionBlur && !MOTION_BLUR_AVAILABLE {
+            entity.insert(InteractionDisabled);
+        } else {
+            entity.observe(step_video);
+        }
+        let button = entity.id();
+        let row = commands
+            .spawn(Node {
+                column_gap: px(10),
+                align_items: AlignItems::Center,
+                ..default()
+            })
+            .with_child((
+                Node {
+                    flex_direction: FlexDirection::Column,
+                    flex_grow: 1.0,
+                    ..default()
+                },
+                children![
+                    (Text::new(label), fonts.text(16.5, 600), TextColor(theme::TEXT)),
+                    (
+                        Text::new(help),
+                        fonts.text(13.0, 400),
+                        TextColor(theme::TEXT_FAINT),
+                    ),
+                ],
+            ))
+            .add_child(button)
+            .id();
+        commands.entity(card).add_child(row);
+    }
+
     // The display: windowed, borderless or full screen (in a browser, windowed or full screen).
     let display = commands
         .spawn((DisplayButton, button(fonts, ButtonKind::Secondary, "")))
         .insert(Node {
             width: px(pick(220.0, 170.0)),
+            flex_shrink: 0.0,
             height: px(36),
             justify_content: JustifyContent::Center,
             align_items: AlignItems::Center,
@@ -394,6 +485,17 @@ fn step_graphics(_: On<Activate>, mut preferences: ResMut<StoredPreferences>) {
     preferences.update(|preferences| preferences.graphics = preferences.graphics.next());
 }
 
+fn step_video(
+    activate: On<Activate>,
+    choices: Query<&VideoChoice>,
+    mut preferences: ResMut<StoredPreferences>,
+) {
+    let Ok(choice) = choices.get(activate.entity) else {
+        return;
+    };
+    preferences.update(|preferences| choice.step(&mut preferences.video));
+}
+
 fn step_display(_: On<Activate>, mut preferences: ResMut<StoredPreferences>) {
     preferences.update(|preferences| preferences.display = preferences.display.next());
 }
@@ -409,6 +511,7 @@ pub(super) fn refresh(
     mut fills: Query<(&Fill, &mut Node)>,
     graphics: Query<&Children, With<GraphicsButton>>,
     display: Query<&Children, With<DisplayButton>>,
+    video: Query<(&VideoChoice, &Children)>,
     mut labels: Query<&mut Text, (With<ButtonLabel>, Without<GraphicsLine>)>,
     mut lines: Query<&mut Text, (With<GraphicsLine>, Without<ButtonLabel>)>,
 ) {
@@ -429,6 +532,16 @@ pub(super) fn refresh(
                 && text.0 != label
             {
                 text.0 = label.clone();
+            }
+        }
+    }
+    for (choice, children) in &video {
+        let label = choice.label(&stored.video);
+        for child in children {
+            if let Ok(mut text) = labels.get_mut(*child)
+                && text.0 != label
+            {
+                text.0 = label.to_owned();
             }
         }
     }

@@ -188,38 +188,51 @@ fn style_buttons(
                 };
                 (fill, edge, text)
             }
+            // The deep blue of the same neon as QUICK PLAY, white text, edged in the neon: one
+            // family of blues rather than a violet beside the blue (since v1.0.0-rc.53, the user's
+            // word "Unifie la charte graphique/artistique").
             ButtonKind::Menu => {
                 let fill = if disabled {
-                    theme::VIOLET.with_alpha(0.22)
+                    theme::DEEP_BLUE.with_alpha(0.3)
                 } else if pressed {
-                    Color::srgb(0.3, 0.2, 0.62)
+                    Color::srgb(0.02, 0.2, 0.42)
                 } else if hovered || focused {
-                    Color::srgb(0.68, 0.6, 1.0)
+                    Color::srgb(0.08, 0.42, 0.78)
                 } else {
-                    theme::VIOLET
+                    theme::DEEP_BLUE
                 };
-                let edge = if focused { theme::TEXT } else { fill };
-                let text = if disabled {
-                    theme::TEXT_ON_NEON.with_alpha(0.5)
+                let edge = if focused {
+                    theme::TEXT
+                } else if disabled {
+                    theme::PANEL_BORDER
                 } else {
-                    theme::TEXT_ON_NEON
+                    theme::NEON
+                };
+                let text = if disabled {
+                    theme::TEXT_FAINT
+                } else {
+                    theme::TEXT
                 };
                 (fill, edge, text)
             }
             ButtonKind::Secondary => {
-                let fill = if pressed {
-                    theme::NEON_FAINT
-                } else if hovered || focused {
-                    theme::SURFACE_HOVER
-                } else {
+                let fill = if disabled {
                     theme::SURFACE
-                };
-                let edge = if focused {
-                    theme::NEON
-                } else if hovered {
+                } else if pressed {
                     theme::NEON_DIM
+                } else if hovered || focused {
+                    theme::BUTTON_HOVER
                 } else {
+                    theme::BUTTON
+                };
+                let edge = if disabled {
                     theme::PANEL_BORDER
+                } else if focused {
+                    theme::TEXT
+                } else if hovered {
+                    theme::NEON
+                } else {
+                    theme::BUTTON_BORDER
                 };
                 let text = if disabled {
                     theme::TEXT_FAINT
@@ -229,15 +242,18 @@ fn style_buttons(
                 (fill, edge, text)
             }
             ButtonKind::Quiet => {
+                // Lighter than a secondary button, but still a button at rest (v1.0.0-rc.53).
                 let fill = if hovered || focused || pressed {
-                    theme::SURFACE_HOVER
+                    theme::BUTTON
                 } else {
-                    Color::NONE
+                    theme::SURFACE_ROW
                 };
                 let edge = if focused {
-                    theme::NEON_DIM
+                    theme::NEON
+                } else if hovered {
+                    theme::BUTTON_BORDER
                 } else {
-                    Color::NONE
+                    theme::PANEL_BORDER
                 };
                 let text = if disabled {
                     theme::TEXT_FAINT

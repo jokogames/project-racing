@@ -71,6 +71,8 @@ pub struct Preferences {
     pub host: Option<String>,
     /// How fine the game is drawn: fitted to the machine, or a level picked (since v1.0.0-rc4).
     pub graphics: crate::quality::Setting,
+    /// Vertical sync, anti-aliasing and motion blur (since v1.0.0-rc.53).
+    pub video: crate::quality::Video,
     /// How the game takes the screen (since v0.1.5): windowed, borderless or full screen.
     pub display: crate::display::DisplayMode,
     /// How loud everything is, the music and the horns, from 0 to 10 (since v1.0.0-rc4).
@@ -117,6 +119,7 @@ impl Default for Preferences {
             look: None,
             host: None,
             graphics: crate::quality::Setting::Auto,
+            video: crate::quality::Video::default(),
             display: crate::display::DisplayMode::Windowed,
             audio: AudioPreferences::default(),
         }

@@ -2,8 +2,8 @@
 //!
 //! Dark panels over the dark scene, one neon blue accent shared with the track, and a few status
 //! colors that always mean the same thing: amber for a countdown, magenta for a race on, green for
-//! results and finishes. The font is Saira, a variable font whose condensed italic heavy weights
-//! give titles their motorsport feel.
+//! results and finishes. The font is Saira, a variable font whose condensed heavy weights give
+//! titles their motorsport feel, upright since v1.0.0-rc.53.
 
 use bevy::prelude::*;
 use bevy::text::LetterSpacing;
@@ -23,6 +23,7 @@ pub const PANEL_BORDER: Color = Color::srgba(0.05, 0.6, 1.0, 0.22);
 /// Rows and fields inside panels. Blending happens in linear space, where a few percent of white
 /// already reads clearly on black.
 pub const SURFACE: Color = Color::srgba(1.0, 1.0, 1.0, 0.012);
+#[allow(dead_code)]
 pub const SURFACE_HOVER: Color = Color::srgba(1.0, 1.0, 1.0, 0.03);
 /// Rows that can be selected, at rest: a touch brighter than [`SURFACE`] and edged in
 /// [`ROW_BORDER`], so a list reads as rows before one has the focus (since v0.1.13, the user's
@@ -32,11 +33,19 @@ pub const SURFACE_ROW_HOVER: Color = Color::srgba(1.0, 1.0, 1.0, 0.07);
 pub const ROW_BORDER: Color = Color::srgba(0.05, 0.6, 1.0, 0.18);
 /// The chips of the players online.
 pub const SURFACE_CHIP: Color = Color::srgba(1.0, 1.0, 1.0, 0.05);
+/// A secondary button at rest, and under the pointer: tinted with the neon and edged in it, so a
+/// button reads as a button on the darkest panel (since v1.0.0-rc.53, the user's word "Les boutons
+/// au global se confondent trop avec nos fonds sombres").
+pub const BUTTON: Color = Color::srgba(0.05, 0.6, 1.0, 0.14);
+pub const BUTTON_HOVER: Color = Color::srgba(0.05, 0.6, 1.0, 0.3);
+pub const BUTTON_BORDER: Color = Color::srgba(0.05, 0.6, 1.0, 0.6);
 pub const BACKDROP: Color = Color::srgba(0.0, 0.0, 0.0, 0.6);
 
 pub const AMBER: Color = Color::srgb(1.0, 0.72, 0.2);
 pub const MAGENTA: Color = Color::srgb(1.0, 0.28, 0.58);
-/// The first screen's buttons beside QUICK PLAY: solid, but not its blue.
+/// The first screen's buttons beside QUICK PLAY: solid, a deeper shade of its blue (since
+/// v1.0.0-rc.53; violet before).
+pub const DEEP_BLUE: Color = Color::srgb(0.04, 0.3, 0.6);
 pub const VIOLET: Color = Color::srgb(0.52, 0.42, 0.95);
 pub const GREEN: Color = Color::srgb(0.3, 0.95, 0.6);
 pub const RED: Color = Color::srgb(1.0, 0.38, 0.38);
@@ -81,14 +90,25 @@ impl Fonts {
         }
     }
 
-    /// Titles, big numbers and anything that should feel fast: condensed, heavy, italic.
+    /// Titles, big numbers and anything that should feel fast: condensed and heavy. Upright since
+    /// v1.0.0-rc.53 (the user's word "Evite l'italique le plus possible"): the italic face stays
+    /// loaded for [`Fonts::slanted`], for the rare place that wants it.
     pub fn display(&self, size: f32) -> TextFont {
         TextFont {
-            font: self.italic.clone().into(),
+            font: self.regular.clone().into(),
             font_size: FontSize::Px(size),
             weight: FontWeight(800),
             width: FontWidth(0.8),
             ..default()
+        }
+    }
+
+    /// The heavy condensed italic the titles wore before v1.0.0-rc.53.
+    #[allow(dead_code)]
+    pub fn slanted(&self, size: f32) -> TextFont {
+        TextFont {
+            font: self.italic.clone().into(),
+            ..self.display(size)
         }
     }
 

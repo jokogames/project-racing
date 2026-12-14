@@ -18,6 +18,7 @@ use bevy::light::{CascadeShadowConfigBuilder, GlobalAmbientLight};
 use bevy::pbr::{DistanceFog, FogFalloff};
 use bevy::post_process::bloom::{Bloom, BloomCompositeMode, BloomPrefilter};
 use bevy::post_process::effect_stack::ChromaticAberration;
+use bevy::post_process::motion_blur::MotionBlur;
 use bevy::prelude::*;
 use project_racing_protocol::PlayerStatus;
 use project_racing_sim::car::Car;
@@ -43,33 +44,40 @@ const LOOK_HEIGHT: f32 = 1.0;
 const HEADING_FOLLOW: f32 = 5.0;
 /// The field of view widens with speed, up to `FOV_FAST` at `FOV_FULL_SPEED` m/s.
 const FOV_SLOW: f32 = 65.0 * PI / 180.0;
-const FOV_FAST: f32 = 78.0 * PI / 180.0;
+const FOV_FAST: f32 = 74.0 * PI / 180.0;
 const FOV_FULL_SPEED: f32 = 64.0;
 /// A boost or the turbo punches the field of view open by up to this much more, the rush of it
 /// (since v1.0.0-rc.50, the user's word "des effets de caméra également, accélération, etc...
 /// avec du bloom"): a drift's boost about two thirds of it, the turbo all of it.
-const FOV_RUSH: f32 = 12.0 * PI / 180.0;
+const FOV_RUSH: f32 = 7.0 * PI / 180.0;
 /// How quickly the rush comes in and dies away, per second: in at once, out over a second.
 const RUSH_IN: f32 = 9.0;
 const RUSH_OUT: f32 = 1.6;
 /// How much of the rush a drift's or the start's boost is worth, the turbo being 1.
 const RUSH_BOOST: f32 = 0.65;
+/// A drift's boost of this many seconds or more is worth all of [`RUSH_BOOST`], a shorter one its
+/// share: a big exit from a drift rushes, a small one barely (since v1.0.0-rc.53).
+const RUSH_BIG_BOOST: f32 = 1.2;
+/// Motion blur (since v1.0.0-rc.53, the user's word "Mets du motion blur quand on turbote ou fait
+/// une grosse sortie de drift"): the shutter opens with the square of the rush, to this at most,
+/// and stays shut outside it, so the race is crisp until the car surges.
+const BLUR_RUSH: f32 = 1.4;
 /// The bloom glows this much brighter at the height of the rush, and the image splits into its
 /// colors at its edges this much.
 const BLOOM_RUSH: f32 = 0.16;
 const ABERRATION_REST: f32 = 0.0002;
-const ABERRATION_RUSH: f32 = 0.018;
+const ABERRATION_RUSH: f32 = 0.01;
 /// At speed the camera trembles, as a mount does on a fast car: from `RUMBLE_FROM` of top speed,
 /// up to `RUMBLE_MOST` meters at top speed, and `RUMBLE_RUSH` more in the rush.
 const RUMBLE_FROM: f32 = 0.55;
-const RUMBLE_MOST: f32 = 0.018;
-const RUMBLE_RUSH: f32 = 0.035;
+const RUMBLE_MOST: f32 = 0.006;
+const RUMBLE_RUSH: f32 = 0.012;
 /// The camera leans into a turn as a pilot does: this many degrees for every m/s² the car is
 /// turned at, up to `ROLL_MOST`, and `ROLL_DRIFT` more in a drift, all eased in at `ROLL_FOLLOW`.
-const ROLL_PER_LATERAL: f32 = 0.22 * PI / 180.0;
-const ROLL_MOST: f32 = 6.0 * PI / 180.0;
-const ROLL_DRIFT: f32 = 2.5 * PI / 180.0;
-const ROLL_FOLLOW: f32 = 4.0;
+const ROLL_PER_LATERAL: f32 = 0.1 * PI / 180.0;
+const ROLL_MOST: f32 = 2.5 * PI / 180.0;
+const ROLL_DRIFT: f32 = 1.0 * PI / 180.0;
+const ROLL_FOLLOW: f32 = 3.0;
 /// Below this forward speed, in m/s, the camera follows the heading rather than the direction of
 /// travel.
 const MIN_TRAVEL_SPEED: f32 = 5.0;
@@ -474,7 +482,7 @@ fn rush_of(car: &Car) -> f32 {
     if car.turbo_boost > 0.0 {
         1.0
     } else if car.boost > 0.0 {
-        RUSH_BOOST
+        RUSH_BOOST * (car.boost / RUSH_BIG_BOOST).clamp(0.0, 1.0)
     } else {
         0.0
     }
@@ -512,9 +520,10 @@ fn glow_with_the_rush(
         &ChaseCamera,
         Option<&mut Bloom>,
         Option<&mut ChromaticAberration>,
+        Option<&mut MotionBlur>,
     )>,
 ) {
-    for (chase, bloom, aberration) in &mut cameras {
+    for (chase, bloom, aberration, blur) in &mut cameras {
         let rush = if chase.shot.is_some() { 0.0 } else { chase.rush };
         if let Some(mut bloom) = bloom {
             let intensity = BLOOM.intensity + BLOOM_RUSH * rush;
@@ -526,6 +535,12 @@ fn glow_with_the_rush(
             let intensity = ABERRATION_REST + ABERRATION_RUSH * rush * rush;
             if (aberration.intensity - intensity).abs() > 1e-5 {
                 aberration.intensity = intensity;
+            }
+        }
+        if let Some(mut blur) = blur {
+            let shutter = BLUR_RUSH * rush * rush;
+            if (blur.shutter_angle - shutter).abs() > 1e-3 {
+                blur.shutter_angle = shutter;
             }
         }
     }
@@ -737,7 +752,8 @@ mod tests {
             rush = super::ease_rush(rush, 0.0, 1.0 / 60.0);
         }
         assert!(rush > 0.25 && rush < 0.5, "{rush}");
-        assert!(super::fov(1.0, 1.0) > super::fov(1.0, 0.0) + 0.15);
+        // Calmer since v1.0.0-rc.53 ("un peu trop de mouvements de caméra"): 7 degrees, not 12.
+        assert!(super::fov(1.0, 1.0) > super::fov(1.0, 0.0) + 0.1);
         assert!(super::fov(1.0, 1.0) < 95f32.to_radians());
     }
 
