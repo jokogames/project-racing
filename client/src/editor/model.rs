@@ -9,6 +9,7 @@
 //! back to the first piece's and the road down to the line's height on the way.
 
 use project_racing_sim::track::editing;
+use project_racing_sim::track::scenery::Prop;
 use project_racing_sim::track::{
     Elevation, MAX_WIDTH, MIN_WIDTH, Segment, TrackDescription, Widening,
 };
@@ -188,14 +189,10 @@ pub struct Draft {
     pub name: String,
     pub pieces: Vec<Piece>,
     pub closing_radius: f32,
-}
-
-/// What a piece may be added as.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum New {
-    Straight,
-    Left,
-    Right,
+    /// The scenery placed beside the road, each piece of it by its distance along the lap (since
+    /// v1.0.0-rc.56; a draft kept before has none).
+    #[serde(default)]
+    pub scenery: Vec<Prop>,
 }
 
 /// A circuit once closed and turned into a track file: the description, and how many of its
@@ -216,24 +213,24 @@ impl Draft {
                 Piece::straight(200.0, 30.0, 0.0),
             ],
             closing_radius: 120.0,
+            scenery: Vec::new(),
         }
     }
 
-    /// Adds a piece after `after` (at the end without one), shaped like its neighbor: as wide and
-    /// as high, a turn of 90 degrees. Answers where it went.
-    pub fn add(&mut self, new: New, after: Option<usize>) -> usize {
+    /// Lays the pieces of a prefab after `after` (at the end without one), as wide and as high as
+    /// the piece before them. Answers where the first and the last went.
+    pub fn insert(&mut self, prefab: RoadPrefab, after: Option<usize>) -> (usize, usize) {
         let at = after.map_or(self.pieces.len(), |index| {
             (index + 1).min(self.pieces.len())
         });
         let neighbor = at.checked_sub(1).and_then(|index| self.pieces.get(index));
         let (width, height) = neighbor.map_or((30.0, 0.0), |piece| (piece.width, piece.height));
-        let piece = match new {
-            New::Straight => Piece::straight(200.0, width, height),
-            New::Left => Piece::turn(90.0, 100.0, width, height),
-            New::Right => Piece::turn(-90.0, 100.0, width, height),
-        };
-        self.pieces.insert(at, piece);
-        at
+        let pieces = prefab.pieces(width, height);
+        let count = pieces.len();
+        for (offset, piece) in pieces.into_iter().enumerate() {
+            self.pieces.insert(at + offset, piece);
+        }
+        (at, at + count - 1)
     }
 
     /// Meters along the lap where each piece starts, and where the last one ends.
@@ -259,7 +256,7 @@ impl Draft {
             elevation: Vec::new(),
             widths: Vec::new(),
             narrows: Vec::new(),
-            scenery: Vec::new(),
+            scenery: self.scenery.clone(),
             pads: Vec::new(),
             gaps: Vec::new(),
             checkpoints: Vec::new(),
@@ -323,10 +320,133 @@ impl Draft {
         if description.elevation.iter().all(|key| key.height == 0.0) {
             description.elevation.clear();
         }
+        // Scenery past the end of a lap that has grown shorter stands at its end.
+        for prop in &mut description.scenery {
+            let at = prop.at();
+            if at > length {
+                crate::editor::props::set_at(prop, length);
+            }
+        }
         Ok(Closed {
             description,
             closing: closing.len(),
         })
+    }
+}
+
+/// A piece of road ready to lay, or a few laid together: what the library offers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RoadPrefab {
+    Short,
+    Long,
+    GentleLeft,
+    GentleRight,
+    Left,
+    Right,
+    SweeperLeft,
+    SweeperRight,
+    HairpinLeft,
+    HairpinRight,
+    Chicane,
+    SBend,
+    Climb,
+    Dive,
+    Crest,
+    Narrows,
+}
+
+impl RoadPrefab {
+    pub const ALL: [RoadPrefab; 16] = [
+        Self::Short,
+        Self::Long,
+        Self::GentleLeft,
+        Self::GentleRight,
+        Self::Left,
+        Self::Right,
+        Self::SweeperLeft,
+        Self::SweeperRight,
+        Self::HairpinLeft,
+        Self::HairpinRight,
+        Self::Chicane,
+        Self::SBend,
+        Self::Climb,
+        Self::Dive,
+        Self::Crest,
+        Self::Narrows,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Short => "SHORT STRAIGHT",
+            Self::Long => "LONG STRAIGHT",
+            Self::GentleLeft => "GENTLE LEFT",
+            Self::GentleRight => "GENTLE RIGHT",
+            Self::Left => "LEFT 90°",
+            Self::Right => "RIGHT 90°",
+            Self::SweeperLeft => "SWEEPER LEFT",
+            Self::SweeperRight => "SWEEPER RIGHT",
+            Self::HairpinLeft => "HAIRPIN LEFT",
+            Self::HairpinRight => "HAIRPIN RIGHT",
+            Self::Chicane => "CHICANE",
+            Self::SBend => "S-BEND",
+            Self::Climb => "CLIMB",
+            Self::Dive => "DIVE",
+            Self::Crest => "CREST",
+            Self::Narrows => "NARROWS",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            Self::Short => "100 m straight",
+            Self::Long => "300 m straight",
+            Self::GentleLeft | Self::GentleRight => "45°, wide radius",
+            Self::Left | Self::Right => "90°, radius 100 m",
+            Self::SweeperLeft | Self::SweeperRight => "120° banked 16°",
+            Self::HairpinLeft | Self::HairpinRight => "180° tight, banked",
+            Self::Chicane => "left, right, left",
+            Self::SBend => "left then right",
+            Self::Climb => "rises 20 m",
+            Self::Dive => "drops 20 m",
+            Self::Crest => "up 12 m and down",
+            Self::Narrows => "road pinches in",
+        }
+    }
+
+    /// Its pieces, starting as wide and as high as the road before them.
+    pub fn pieces(self, width: f32, height: f32) -> Vec<Piece> {
+        let turn = |angle: f32, radius: f32, banking: f32| Piece {
+            banking,
+            ..Piece::turn(angle, radius, width, height)
+        };
+        match self {
+            Self::Short => vec![Piece::straight(100.0, width, height)],
+            Self::Long => vec![Piece::straight(300.0, width, height)],
+            Self::GentleLeft => vec![turn(45.0, 220.0, 4.0)],
+            Self::GentleRight => vec![turn(-45.0, 220.0, 4.0)],
+            Self::Left => vec![turn(90.0, 100.0, 6.0)],
+            Self::Right => vec![turn(-90.0, 100.0, 6.0)],
+            Self::SweeperLeft => vec![turn(120.0, 160.0, 16.0)],
+            Self::SweeperRight => vec![turn(-120.0, 160.0, 16.0)],
+            Self::HairpinLeft => vec![turn(180.0, 50.0, 14.0)],
+            Self::HairpinRight => vec![turn(-180.0, 50.0, 14.0)],
+            Self::Chicane => vec![
+                turn(35.0, 80.0, 0.0),
+                turn(-70.0, 80.0, 0.0),
+                turn(35.0, 80.0, 0.0),
+            ],
+            Self::SBend => vec![turn(80.0, 110.0, 6.0), turn(-80.0, 110.0, 6.0)],
+            Self::Climb => vec![Piece::straight(220.0, width, height + 20.0)],
+            Self::Dive => vec![Piece::straight(220.0, width, height - 20.0)],
+            Self::Crest => vec![
+                Piece::straight(120.0, width, height + 12.0),
+                Piece::straight(120.0, width, height),
+            ],
+            Self::Narrows => vec![
+                Piece::straight(80.0, (width * 0.65).max(MIN_WIDTH), height),
+                Piece::straight(60.0, width, height),
+            ],
+        }
     }
 }
 
@@ -349,11 +469,11 @@ mod tests {
     fn pieces_are_added_and_stepped() {
         let mut draft = Draft::starter();
         draft.pieces[0].width = 40.0;
-        let at = draft.add(New::Left, Some(0));
+        let (at, _) = draft.insert(RoadPrefab::Left, Some(0));
         assert_eq!(at, 1);
         assert_eq!(draft.pieces[1].kind, Kind::Turn);
         assert_eq!(draft.pieces[1].width, 40.0);
-        assert_eq!(draft.add(New::Straight, None), draft.pieces.len() - 1);
+        assert_eq!(draft.insert(RoadPrefab::Long, None).0, draft.pieces.len() - 1);
 
         let mut turn = Piece::turn(10.0, 100.0, 30.0, 0.0);
         turn.step(Field::Angle, -1.0);
@@ -381,6 +501,28 @@ mod tests {
         assert!(track.point_at(0.0).height.abs() < 0.1);
     }
 
+    /// Every prefab lays its pieces after the one selected, and the circuit closes and builds, or at
+    /// worst crosses itself.
+    #[test]
+    fn every_prefab_lays_and_builds() {
+        for prefab in RoadPrefab::ALL {
+            let mut draft = Draft::starter();
+            let before = draft.pieces.len();
+            let (first, last) = draft.insert(prefab, Some(0));
+            assert_eq!(first, 1, "{prefab:?}");
+            assert_eq!(draft.pieces.len(), before + last - first + 1, "{prefab:?}");
+            let closed = draft.description().expect("it closes");
+            // Laid into the small starter, a wide turn may bring the road back over itself:
+            // that is the player's to fix, never a piece that does not fit together.
+            if let Err(error) = Track::build(&closed.description) {
+                assert!(
+                    error.to_string().contains("crosses"),
+                    "{prefab:?} does not build: {error}"
+                );
+            }
+        }
+    }
+
     /// Laid so it crosses itself, the circuit builds with a bridge high enough, and says why not
     /// at the same level.
     #[test]
@@ -393,6 +535,7 @@ mod tests {
                 Piece::straight(400.0, 24.0, 0.0),
             ],
             closing_radius: 60.0,
+            scenery: Vec::new(),
         };
         let flat = draft.description().unwrap();
         assert!(matches!(

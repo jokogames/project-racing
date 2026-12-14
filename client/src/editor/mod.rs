@@ -13,6 +13,7 @@
 mod map;
 pub mod model;
 mod panel;
+pub mod props;
 
 use std::sync::Arc;
 
@@ -49,9 +50,10 @@ impl Plugin for EditorPlugin {
                     leave_on_back,
                     scripted_try,
                     panel::refresh,
-                    map::rebuild,
                     map::steer_camera,
-                    map::pick,
+                    map::hover,
+                    map::pick_and_drag,
+                    map::rebuild,
                 )
                     .chain()
                     .run_if(in_state(Screen::Editor)),
@@ -66,6 +68,10 @@ pub struct Editor {
     pub draft: Draft,
     /// The piece selected: what the panel shows the numbers of, and where a new piece goes after.
     pub selected: Option<usize>,
+    /// The piece of scenery selected, instead of a piece of road (since v1.0.0-rc.56).
+    pub prop: Option<usize>,
+    /// What is under the mouse in the view, lit for the player to see what a click would pick.
+    pub hover: Option<Pick>,
     /// The circuit closed and built as the server will build it, or why it cannot be.
     pub built: Result<Built, String>,
     /// What the editor last has to say, and whether it is bad news.
@@ -73,12 +79,31 @@ pub struct Editor {
     /// Something changed that the panel shows, or that the map shows.
     pub panel_dirty: bool,
     pub scene_dirty: bool,
+    /// Only what is drawn over the circuit changed: the selection, the hover, a drag.
+    pub overlay_dirty: bool,
+    /// The library's tab open.
+    pub library: Library,
     /// The camera should frame the whole circuit again.
     pub reframe: bool,
     history: Vec<Draft>,
     future: Vec<Draft>,
     /// The draft as it stood after the last change, what an undo goes back past.
     last: Draft,
+}
+
+/// What a click in the view picks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pick {
+    Piece(usize),
+    Prop(usize),
+}
+
+/// The library's two tabs: road pieces, and scenery.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Library {
+    #[default]
+    Road,
+    Decor,
 }
 
 /// A draft closed into a circuit that builds.
@@ -94,6 +119,10 @@ impl Editor {
             history: Vec::new(),
             future: Vec::new(),
             selected: draft.pieces.len().checked_sub(1),
+            prop: None,
+            hover: None,
+            overlay_dirty: true,
+            library: Library::Road,
             draft,
             built: Err(String::new()),
             message: None,
@@ -132,10 +161,121 @@ impl Editor {
             .selected
             .map(|index| index.min(self.draft.pieces.len().saturating_sub(1)))
             .filter(|_| !self.draft.pieces.is_empty());
+        self.prop = self.prop.filter(|index| *index < self.draft.scenery.len());
+        self.hover = None;
         self.build();
         self.message = None;
         self.panel_dirty = true;
         self.scene_dirty = true;
+        self.overlay_dirty = true;
+    }
+
+    /// Selects a piece of road, or a piece of scenery, or nothing. A piece of road selected stays
+    /// where scenery is placed from while a piece of scenery is.
+    pub fn select(&mut self, pick: Option<Pick>) {
+        match pick {
+            Some(Pick::Piece(index)) => {
+                self.selected = Some(index);
+                self.prop = None;
+            }
+            Some(Pick::Prop(index)) => self.prop = Some(index),
+            None => {
+                self.selected = None;
+                self.prop = None;
+            }
+        }
+        self.panel_dirty = true;
+        self.overlay_dirty = true;
+    }
+
+    /// What is selected, the scenery first.
+    pub fn selection(&self) -> Option<Pick> {
+        self.prop
+            .map(Pick::Prop)
+            .or(self.selected.map(Pick::Piece))
+    }
+
+    /// How long the circuit is round, or what is laid of it when it does not build.
+    pub fn length(&self) -> f32 {
+        match &self.built {
+            Ok(built) => built.track.length(),
+            Err(_) => *self.draft.starts().last().unwrap_or(&0.0),
+        }
+    }
+
+    /// Deletes what is selected: a piece of scenery, or a piece of road, keeping one at least.
+    pub fn delete_selected(&mut self) {
+        if let Some(index) = self.prop {
+            if index < self.draft.scenery.len() {
+                self.draft.scenery.remove(index);
+            }
+            self.prop = None;
+            self.changed();
+            return;
+        }
+        let Some(index) = self.selected else {
+            return;
+        };
+        if self.draft.pieces.len() <= 1 {
+            self.say("A circuit needs one piece of road at least.", true);
+            return;
+        }
+        self.draft.pieces.remove(index);
+        self.selected = Some(index.saturating_sub(1).min(self.draft.pieces.len() - 1));
+        self.changed();
+    }
+
+    /// Duplicates what is selected: a piece of scenery a little further along, a piece of road
+    /// right after itself. The copy is selected.
+    pub fn duplicate_selected(&mut self) {
+        let length = self.length();
+        if let Some(index) = self.prop
+            && let Some(prop) = self.draft.scenery.get(index).cloned()
+        {
+            let mut copy = prop;
+            let at = (copy.at() + 40.0) % length.max(1.0);
+            props::set(&mut copy, props::PropField::At, at, length);
+            self.draft.scenery.push(copy);
+            self.prop = Some(self.draft.scenery.len() - 1);
+            self.changed();
+            self.say("Duplicated: the copy stands 40 m further on.", false);
+        } else if let Some(index) = self.selected
+            && let Some(&piece) = self.draft.pieces.get(index)
+        {
+            self.draft.pieces.insert(index + 1, piece);
+            self.selected = Some(index + 1);
+            self.changed();
+            self.say("Duplicated: the copy follows it.", false);
+        }
+    }
+
+    /// Places a piece of scenery from the library beside the piece of road selected, or at the
+    /// start of the lap, on its left. It is selected.
+    pub fn place(&mut self, prefab: props::DecorPrefab) {
+        let starts = self.draft.starts();
+        let at = self
+            .selected
+            .filter(|index| index + 1 < starts.len())
+            .map_or(30.0, |index| (starts[index] + starts[index + 1]) / 2.0);
+        let length = self.length();
+        // Every other one on the right, so a few in a row do not stack up on one side.
+        let side = if self.draft.scenery.len() % 2 == 0 {
+            project_racing_sim::track::scenery::Side::Left
+        } else {
+            project_racing_sim::track::scenery::Side::Right
+        };
+        self.draft
+            .scenery
+            .push(prefab.place(at.min(length.max(1.0) - 1.0), side));
+        self.prop = Some(self.draft.scenery.len() - 1);
+        self.changed();
+        self.say(
+            format!(
+                "{} placed: drag it in the view, or set it in the inspector.",
+                prefab.name()
+            ),
+            false,
+        );
     }
 
     pub fn undo(&mut self) {
@@ -166,9 +306,12 @@ impl Editor {
             .selected
             .filter(|index| *index < self.draft.pieces.len())
             .or(self.draft.pieces.len().checked_sub(1));
+        self.prop = self.prop.filter(|index| *index < self.draft.scenery.len());
+        self.hover = None;
         self.build();
         self.say(said, false);
         self.scene_dirty = true;
+        self.overlay_dirty = true;
     }
 
     pub fn say(&mut self, text: impl Into<String>, bad: bool) {
@@ -198,6 +341,7 @@ fn open(
     if let Some(mut editor) = existing {
         editor.panel_dirty = true;
         editor.scene_dirty = true;
+        editor.overlay_dirty = true;
         return;
     }
     let kept = preferences
@@ -230,10 +374,19 @@ fn hear_server(mut events: MessageReader<NetEvent>, mut editor: ResMut<Editor>) 
     }
 }
 
-/// Escape, or B, goes back to the first screen, the draft kept.
-fn leave_on_back(input: crate::ui::navigation::MenuInput, mut next: ResMut<NextState<Screen>>) {
+/// Escape, or B, lets go of what is selected, as in any editor; with nothing selected, it goes
+/// back to the first screen, the draft kept.
+fn leave_on_back(
+    input: crate::ui::navigation::MenuInput,
+    mut editor: ResMut<Editor>,
+    mut next: ResMut<NextState<Screen>>,
+) {
     if input.back() {
-        next.set(Screen::Login);
+        if editor.selection().is_some() {
+            editor.select(None);
+        } else {
+            next.set(Screen::Login);
+        }
     }
 }
 
@@ -276,7 +429,8 @@ fn scripted_try(
     }
 }
 
-/// Ctrl+Z undoes, Ctrl+Y or Ctrl+Shift+Z redoes, Delete removes the piece selected.
+/// The usual keys: Ctrl+Z undoes, Ctrl+Y or Ctrl+Shift+Z redoes, Delete or Backspace removes
+/// what is selected, Ctrl+D duplicates it, Tab flips a piece of scenery to the other side.
 fn shortcuts(keys: Res<ButtonInput<KeyCode>>, mut editor: ResMut<Editor>) {
     let control = keys.any_pressed([KeyCode::ControlLeft, KeyCode::ControlRight]);
     let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
@@ -288,14 +442,22 @@ fn shortcuts(keys: Res<ButtonInput<KeyCode>>, mut editor: ResMut<Editor>) {
         }
     } else if control && keys.just_pressed(KeyCode::KeyY) {
         editor.redo();
-    } else if keys.just_pressed(KeyCode::Delete) {
-        panel::delete_selected(&mut editor);
+    } else if control && keys.just_pressed(KeyCode::KeyD) {
+        editor.duplicate_selected();
+    } else if keys.any_just_pressed([KeyCode::Delete, KeyCode::Backspace]) {
+        editor.delete_selected();
+    } else if keys.just_pressed(KeyCode::Tab)
+        && let Some(index) = editor.prop
+        && let Some(prop) = editor.draft.scenery.get_mut(index)
+    {
+        props::flip_side(prop);
+        editor.changed();
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::model::New;
+    use super::model::RoadPrefab;
     use super::*;
 
     /// A change can be undone and redone, and a new change forgets what was undone.
@@ -304,7 +466,7 @@ mod tests {
         let mut editor = Editor::new(Draft::starter());
         let start = editor.draft.clone();
         assert!(!editor.can_undo());
-        editor.draft.add(New::Straight, None);
+        editor.draft.insert(RoadPrefab::Long, None);
         editor.changed();
         let one = editor.draft.clone();
         assert!(editor.can_undo());
@@ -319,5 +481,31 @@ mod tests {
         assert!(!editor.can_redo(), "a new change forgets what was undone");
         editor.undo();
         assert_eq!(editor.draft, start);
+    }
+
+    /// Scenery is placed beside the piece selected, duplicated, deleted, and goes with the circuit
+    /// to the server.
+    #[test]
+    fn scenery_is_placed_duplicated_and_deleted() {
+        let mut editor = Editor::new(Draft::starter());
+        editor.select(Some(Pick::Piece(1)));
+        editor.place(props::DecorPrefab::Tower);
+        assert_eq!(editor.selection(), Some(Pick::Prop(0)));
+        let starts = editor.draft.starts();
+        let at = editor.draft.scenery[0].at();
+        assert!(at > starts[1] && at < starts[2], "{at} beside the piece selected");
+        editor.duplicate_selected();
+        assert_eq!(editor.draft.scenery.len(), 2);
+        assert_eq!(editor.selection(), Some(Pick::Prop(1)));
+        let built = editor.built.as_ref().expect("it builds");
+        assert_eq!(built.closed.description.scenery.len(), 2);
+        for prop in &built.closed.description.scenery {
+            prop.validate(built.track.length()).expect("the server accepts it");
+        }
+        editor.delete_selected();
+        assert_eq!(editor.draft.scenery.len(), 1);
+        assert_eq!(editor.prop, None);
+        editor.undo();
+        assert_eq!(editor.draft.scenery.len(), 2);
     }
 }
