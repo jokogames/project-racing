@@ -17,6 +17,7 @@ use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::light::{CascadeShadowConfigBuilder, GlobalAmbientLight};
 use bevy::pbr::{DistanceFog, FogFalloff};
 use bevy::post_process::bloom::{Bloom, BloomCompositeMode, BloomPrefilter};
+use bevy::post_process::effect_stack::ChromaticAberration;
 use bevy::prelude::*;
 use project_racing_protocol::PlayerStatus;
 use project_racing_sim::car::Car;
@@ -43,7 +44,32 @@ const HEADING_FOLLOW: f32 = 5.0;
 /// The field of view widens with speed, up to `FOV_FAST` at `FOV_FULL_SPEED` m/s.
 const FOV_SLOW: f32 = 65.0 * PI / 180.0;
 const FOV_FAST: f32 = 78.0 * PI / 180.0;
-const FOV_FULL_SPEED: f32 = 58.0;
+const FOV_FULL_SPEED: f32 = 64.0;
+/// A boost or the turbo punches the field of view open by up to this much more, the rush of it
+/// (since v1.0.0-rc.50, the user's word "des effets de caméra également, accélération, etc...
+/// avec du bloom"): a drift's boost about two thirds of it, the turbo all of it.
+const FOV_RUSH: f32 = 12.0 * PI / 180.0;
+/// How quickly the rush comes in and dies away, per second: in at once, out over a second.
+const RUSH_IN: f32 = 9.0;
+const RUSH_OUT: f32 = 1.6;
+/// How much of the rush a drift's or the start's boost is worth, the turbo being 1.
+const RUSH_BOOST: f32 = 0.65;
+/// The bloom glows this much brighter at the height of the rush, and the image splits into its
+/// colors at its edges this much.
+const BLOOM_RUSH: f32 = 0.16;
+const ABERRATION_REST: f32 = 0.0002;
+const ABERRATION_RUSH: f32 = 0.018;
+/// At speed the camera trembles, as a mount does on a fast car: from `RUMBLE_FROM` of top speed,
+/// up to `RUMBLE_MOST` meters at top speed, and `RUMBLE_RUSH` more in the rush.
+const RUMBLE_FROM: f32 = 0.55;
+const RUMBLE_MOST: f32 = 0.018;
+const RUMBLE_RUSH: f32 = 0.035;
+/// The camera leans into a turn as a pilot does: this many degrees for every m/s² the car is
+/// turned at, up to `ROLL_MOST`, and `ROLL_DRIFT` more in a drift, all eased in at `ROLL_FOLLOW`.
+const ROLL_PER_LATERAL: f32 = 0.22 * PI / 180.0;
+const ROLL_MOST: f32 = 6.0 * PI / 180.0;
+const ROLL_DRIFT: f32 = 2.5 * PI / 180.0;
+const ROLL_FOLLOW: f32 = 4.0;
 /// Below this forward speed, in m/s, the camera follows the heading rather than the direction of
 /// travel.
 const MIN_TRAVEL_SPEED: f32 = 5.0;
@@ -143,7 +169,8 @@ impl Plugin for CameraPlugin {
         .add_systems(OnExit(Screen::Lobby), haze_out)
         .add_systems(
             Update,
-            follow_car
+            (follow_car, glow_with_the_rush)
+                .chain()
                 .in_set(FollowCar)
                 .after(RaceUpdate)
                 .after(sway)
@@ -182,6 +209,9 @@ struct ChaseCamera {
     lag: Oscillator,
     dip: Oscillator,
     shake: f32,
+    /// How far into the rush of a boost the camera is, 0 to 1, and how far it leans, in radians.
+    rush: f32,
+    roll: f32,
     /// The shot playing since the player finished: its place in [`SHOTS`], and when it started.
     shot: Option<(usize, f64)>,
     /// Where a shot that stands still was put when it started.
@@ -220,6 +250,12 @@ fn spawn_camera_and_light(mut commands: Commands) {
         // renders in high dynamic range, and adds light without anything to compress.
         Tonemapping::None,
         BLOOM,
+        // Always there, at rest too faint to see, so its pipeline is made behind the loading bar
+        // rather than on the first boost of a race.
+        ChromaticAberration {
+            intensity: ABERRATION_REST,
+            ..default()
+        },
         Projection::Perspective(PerspectiveProjection {
             fov: FOV_SLOW,
             ..default()
@@ -406,7 +442,15 @@ fn chase_car(
     chase.dip.step(&DIP, acceleration.y, seconds);
     chase.shake =
         (chase.shake * (-seconds / SHAKE_FADE).exp() + impact * SHAKE_PER_IMPACT).min(SHAKE_MOST);
-    let shake = shaking(chase.shake, time.elapsed_secs());
+    let speed_share = (car.velocity.length() / FOV_FULL_SPEED).min(1.0);
+    chase.rush = ease_rush(chase.rush, rush_of(car), seconds);
+    let rumble = rumble(speed_share, chase.rush);
+    let shake = shaking(chase.shake, time.elapsed_secs())
+        + rumble * Vec3::new(
+            (time.elapsed_secs() * 23.0).sin(),
+            (time.elapsed_secs() * 31.0).sin(),
+            (time.elapsed_secs() * 17.0).sin(),
+        );
     let distance = DISTANCE + chase.lag.shown(&LAG);
     let height = HEIGHT - chase.dip.shown(&DIP);
 
@@ -416,9 +460,75 @@ fn chase_car(
         car_position + forward * LOOK_AHEAD + Vec3::Y * LOOK_HEIGHT + shake * 0.5,
         Vec3::Y,
     );
+    // Leaning into the turn: the sideways push on the car, to its right as the camera sees it.
+    let right = forward.cross(Vec3::Y).normalize_or_zero();
+    let target_roll = lean(acceleration.dot(right), car.drift);
+    chase.roll += (target_roll - chase.roll) * (1.0 - (-ROLL_FOLLOW * seconds).exp());
+    transform.rotate_local_z(chase.roll);
 
-    let speed_share = (car.velocity.length() / FOV_FULL_SPEED).min(1.0);
-    FOV_SLOW + (FOV_FAST - FOV_SLOW) * speed_share
+    fov(speed_share, chase.rush)
+}
+
+/// How much of the rush `car` is in now: all of it on the turbo, some of it on another boost.
+fn rush_of(car: &Car) -> f32 {
+    if car.turbo_boost > 0.0 {
+        1.0
+    } else if car.boost > 0.0 {
+        RUSH_BOOST
+    } else {
+        0.0
+    }
+}
+
+/// The rush `seconds` later, coming in quickly and dying away slowly.
+fn ease_rush(rush: f32, target: f32, seconds: f32) -> f32 {
+    let rate = if target > rush { RUSH_IN } else { RUSH_OUT };
+    rush + (target - rush) * (1.0 - (-rate * seconds).exp())
+}
+
+/// How far the camera trembles at `speed_share` of top speed and `rush`, in meters.
+fn rumble(speed_share: f32, rush: f32) -> f32 {
+    let fast = ((speed_share - RUMBLE_FROM) / (1.0 - RUMBLE_FROM)).clamp(0.0, 1.0);
+    RUMBLE_MOST * fast * fast + RUMBLE_RUSH * rush
+}
+
+/// The roll leaning into a turn pushed `lateral` m/s² to the camera's right, in a drift to `drift`.
+/// A positive roll banks the camera to its left, as in a turn to the left: the horizon on screen
+/// tips the other way, as it does for someone leaning into the turn.
+fn lean(lateral: f32, drift: i8) -> f32 {
+    let turned = (-lateral * ROLL_PER_LATERAL).clamp(-ROLL_MOST, ROLL_MOST);
+    turned - f32::from(drift.signum()) * ROLL_DRIFT
+}
+
+/// The field of view at `speed_share` of top speed and `rush`.
+fn fov(speed_share: f32, rush: f32) -> f32 {
+    FOV_SLOW + (FOV_FAST - FOV_SLOW) * speed_share + FOV_RUSH * rush
+}
+
+/// The bloom and the split of colors following the rush of the chase camera. A camera with no
+/// bloom, at the lowest graphics levels, keeps none.
+fn glow_with_the_rush(
+    mut cameras: Query<(
+        &ChaseCamera,
+        Option<&mut Bloom>,
+        Option<&mut ChromaticAberration>,
+    )>,
+) {
+    for (chase, bloom, aberration) in &mut cameras {
+        let rush = if chase.shot.is_some() { 0.0 } else { chase.rush };
+        if let Some(mut bloom) = bloom {
+            let intensity = BLOOM.intensity + BLOOM_RUSH * rush;
+            if (bloom.intensity - intensity).abs() > 1e-4 {
+                bloom.intensity = intensity;
+            }
+        }
+        if let Some(mut aberration) = aberration {
+            let intensity = ABERRATION_REST + ABERRATION_RUSH * rush * rush;
+            if (aberration.intensity - intensity).abs() > 1e-5 {
+                aberration.intensity = intensity;
+            }
+        }
+    }
 }
 
 /// Where a camera shaking `amplitude` meters stands `seconds` into the game, from where it should:
@@ -615,6 +725,34 @@ fn travel_heading(car: &Car) -> f32 {
 
 #[cfg(test)]
 mod tests {
+    /// The rush opens the field of view, comes in at once and dies away over about a second.
+    #[test]
+    fn the_rush_comes_in_fast_and_goes_slowly() {
+        let mut rush = 0.0;
+        for _ in 0..6 {
+            rush = super::ease_rush(rush, 1.0, 1.0 / 60.0);
+        }
+        assert!(rush > 0.5, "{rush}");
+        for _ in 0..30 {
+            rush = super::ease_rush(rush, 0.0, 1.0 / 60.0);
+        }
+        assert!(rush > 0.25 && rush < 0.5, "{rush}");
+        assert!(super::fov(1.0, 1.0) > super::fov(1.0, 0.0) + 0.15);
+        assert!(super::fov(1.0, 1.0) < 95f32.to_radians());
+    }
+
+    /// The camera leans into the turn, never past its limit, further in a drift; still at a crawl.
+    #[test]
+    fn the_camera_leans_into_the_turn() {
+        assert_eq!(super::lean(0.0, 0), 0.0);
+        let left = super::lean(-20.0, 0);
+        assert!(left > 0.0 && left <= super::ROLL_MOST);
+        assert_eq!(super::lean(20.0, 0), -left);
+        assert!(super::lean(-500.0, 0) <= super::ROLL_MOST + 1e-6);
+        assert!(super::lean(-20.0, -1) > left);
+        assert_eq!(super::rumble(0.3, 0.0), 0.0);
+        assert!(super::rumble(1.0, 1.0) < 0.06);
+    }
     use project_racing_sim::track::{Elevation, Segment, TrackDescription};
 
     use crate::track::Roof;
