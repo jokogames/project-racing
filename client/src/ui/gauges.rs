@@ -85,8 +85,9 @@ pub enum Drift {
     Idle,
     /// Charging, not yet enough to pay a boost.
     Charging,
-    /// Charged enough: ending it now pays this many seconds of boost.
-    Ready(f32),
+    /// Charged enough: ending it now pays this many seconds of boost, at this tier (0 before the
+    /// first; see `project_racing_sim::car::DRIFT_TIERS`).
+    Ready(f32, u8),
     /// Charged as far as it goes.
     Full(f32),
     /// The boost it paid, running out: seconds left.
@@ -340,20 +341,34 @@ fn color_vec(color: Color) -> Vec4 {
     Vec4::from_array(color.to_linear().to_f32_array())
 }
 
+/// The color of a drift's tier, as its sparks show it on the car: green before the first, then
+/// blue, orange and violet.
+pub fn tier_color(tier: u8) -> Color {
+    match tier {
+        0 => theme::GREEN,
+        1 => theme::NEON,
+        2 => theme::OWN,
+        _ => theme::VIOLET,
+    }
+}
+
 /// The drift arc's color, how bright it is, and its label, for a drift standing at `drift`.
 fn drift_look(drift: Drift, pulse: f32) -> (Color, bool, String, Color) {
     match drift {
         Drift::Idle => (theme::GREEN, false, "DRIFT".into(), theme::TEXT_FAINT),
         Drift::Charging => (theme::GREEN, false, "DRIFT".into(), theme::GREEN),
-        Drift::Ready(boost) => (
-            theme::GREEN,
-            true,
-            format!("DRIFT  +{boost:.1}s"),
-            theme::GREEN,
-        ),
+        Drift::Ready(boost, tier) => {
+            let color = tier_color(tier);
+            let label = match tier {
+                0 => format!("DRIFT  +{boost:.1}s"),
+                1 => format!("DRIFT I  +{boost:.1}s"),
+                _ => format!("DRIFT II  +{boost:.1}s"),
+            };
+            (color, true, label, color)
+        }
         Drift::Full(boost) => {
-            let color = Color::from(Srgba::from(theme::GREEN).mix(&Srgba::WHITE, 0.6 * pulse));
-            (color, true, format!("MAX  +{boost:.1}s"), theme::TEXT)
+            let color = Color::from(Srgba::from(tier_color(3)).mix(&Srgba::WHITE, 0.5 * pulse));
+            (color, true, format!("MAX III  +{boost:.1}s"), theme::TEXT)
         }
         Drift::Boost(left) => (
             theme::AMBER,
@@ -423,7 +438,7 @@ pub fn update_gauges(
                 },
                 bright: if drift_bright { 1.5 } else { 0.8 },
                 head: if drift_bright { 0.8 } else { 0.0 },
-                notch: if matches!(drift, Drift::Charging | Drift::Ready(_) | Drift::Full(_)) {
+                notch: if matches!(drift, Drift::Charging | Drift::Ready(..) | Drift::Full(_)) {
                     threshold.clamp(0.0, 1.0)
                 } else {
                     -1.0
@@ -507,8 +522,14 @@ mod tests {
     #[test]
     fn a_drift_glows_once_it_pays() {
         assert!(!drift_look(Drift::Charging, 0.0).1);
-        assert!(drift_look(Drift::Ready(0.4), 0.0).1);
-        assert!(drift_look(Drift::Ready(0.4), 0.0).2.contains("+0.4s"));
+        assert!(drift_look(Drift::Ready(0.4, 0), 0.0).1);
+        assert!(drift_look(Drift::Ready(0.4, 0), 0.0).2.contains("+0.4s"));
+        assert!(drift_look(Drift::Ready(0.8, 1), 0.0).2.starts_with("DRIFT I "));
+        assert_ne!(
+            drift_look(Drift::Ready(0.8, 1), 0.0).0,
+            drift_look(Drift::Ready(1.3, 2), 0.0).0,
+            "each tier its own color"
+        );
         assert!(drift_look(Drift::Full(1.7), 0.0).2.starts_with("MAX"));
         assert_eq!(drift_look(Drift::Boost(1.0), 0.0).0, theme::AMBER);
     }

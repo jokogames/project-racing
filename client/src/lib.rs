@@ -31,6 +31,7 @@ mod sound;
 mod spectator;
 mod track;
 mod trail;
+mod drift_sparks;
 mod turbo_fx;
 mod ui;
 #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
@@ -160,6 +161,7 @@ pub fn main() {
         },
     ));
     app.add_plugins(turbo_fx::TurboFxPlugin);
+    app.add_plugins(drift_sparks::DriftSparksPlugin);
     app.add_plugins(warm_up::WarmUpPlugin);
     app.add_plugins(skid_marks::SkidMarksPlugin);
     app.add_plugins(editor::EditorPlugin);

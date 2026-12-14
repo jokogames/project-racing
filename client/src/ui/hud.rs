@@ -1109,7 +1109,7 @@ fn build_model(
                     let drift = if boost >= tuning.drift_max_boost - 1e-3 {
                         Drift::Full(boost)
                     } else if boost > 0.0 {
-                        Drift::Ready(boost)
+                        Drift::Ready(boost, car.drift_tier(tuning))
                     } else {
                         Drift::Charging
                     };

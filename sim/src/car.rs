@@ -207,6 +207,23 @@ pub const DRIFT_TAP: f32 = 0.2;
 /// Slowest speed a drift starts at or keeps going at, in m/s.
 const DRIFT_MIN_SPEED: f32 = 12.0;
 
+/// A drift's charge climbs through tiers, as a kart's mini-turbo does (since v1.0.0-rc.48, the
+/// user's word "améliorer le drift encore et toujours", on the proposal of tiers in blue, orange
+/// and violet): each is reached when the boost the drift would pay passes the first share of
+/// `drift_max_boost`, and from then on letting go pays at least the second share. So a drift pays
+/// as before between the tiers and jumps a notch at each, which the car shows in its sparks and
+/// the gauge in its color. The third tier is the most a drift pays.
+pub const DRIFT_TIERS: [(f32, f32); 3] = [(0.3, 0.42), (0.6, 0.72), (0.999, 1.0)];
+
+/// The tier a drift that would pay `share` of `drift_max_boost` stands at, from 0 (none yet) to
+/// 3.
+pub fn drift_tier(share: f32) -> u8 {
+    DRIFT_TIERS
+        .iter()
+        .take_while(|(reached, _)| share >= *reached)
+        .count() as u8
+}
+
 /// How far back into line the body must come, in degrees, with the stick keeping it there, for
 /// a drift to end. Holding the drift button keeps a drift alive however straight the car runs.
 const DRIFT_EXIT_ANGLE: f32 = 8.0;
@@ -743,13 +760,30 @@ impl Car {
         wrap_angle(self.heading + self.body)
     }
 
-    /// Seconds of boost that letting go of the drift would give now.
+    /// Seconds of boost that letting go of the drift would give now: what its charge is worth,
+    /// raised to what its tier pays (see [`DRIFT_TIERS`]).
     pub fn pending_boost(&self, tuning: &CarTuning) -> f32 {
-        if !self.is_drifting() {
+        if !self.is_drifting() || tuning.drift_max_boost <= 0.0 {
             return 0.0;
         }
-        ((self.drift_charge - tuning.drift_min_charge) * tuning.drift_boost_rate)
-            .clamp(0.0, tuning.drift_max_boost)
+        let earned = ((self.drift_charge - tuning.drift_min_charge) * tuning.drift_boost_rate)
+            .clamp(0.0, tuning.drift_max_boost);
+        let tier = drift_tier(earned / tuning.drift_max_boost);
+        let floor = match tier {
+            0 => 0.0,
+            tier => DRIFT_TIERS[usize::from(tier) - 1].1 * tuning.drift_max_boost,
+        };
+        earned.max(floor).min(tuning.drift_max_boost)
+    }
+
+    /// The tier this drift's charge stands at, from 0 to 3 (see [`DRIFT_TIERS`]); 0 out of a drift.
+    pub fn drift_tier(&self, tuning: &CarTuning) -> u8 {
+        if !self.is_drifting() || tuning.drift_max_boost <= 0.0 {
+            return 0;
+        }
+        let earned = ((self.drift_charge - tuning.drift_min_charge) * tuning.drift_boost_rate)
+            .clamp(0.0, tuning.drift_max_boost);
+        drift_tier(earned / tuning.drift_max_boost)
     }
 
     /// Whether the car is off the road: in a jump, or falling through a gap.
@@ -3022,6 +3056,38 @@ mod tests {
         assert!(!car.is_drifting(), "too slow");
     }
 
+    /// A drift held through a turn climbs its three tiers in order, and each one reached raises
+    /// what letting go pays by a notch.
+    #[test]
+    fn a_drift_climbs_its_tiers_and_each_pays_a_notch_more() {
+        let track = Track::build(&open_track()).unwrap();
+        let tuning = tuning();
+        let mut car = at_top_speed(&track);
+        car.step(drifting(1.0), &tuning, &track);
+        assert_eq!(car.drift_tier(&tuning), 0);
+        let (mut tier, mut boost, mut seen) = (0, 0.0, Vec::new());
+        for _ in 0..ticks(6.0) {
+            car.step(drifting(1.0), &tuning, &track);
+            let now = car.drift_tier(&tuning);
+            let pays = car.pending_boost(&tuning);
+            assert!(now >= tier, "the tier fell from {tier} to {now}");
+            assert!(pays >= boost - 1e-6, "the boost fell from {boost} to {pays}");
+            if now > tier {
+                // A notch: at least the tier's own share, more than the charge alone is worth.
+                let floor = DRIFT_TIERS[usize::from(now) - 1].1 * tuning.drift_max_boost;
+                assert!(pays >= floor - 1e-4, "tier {now} pays {pays}, under {floor}");
+                seen.push(now);
+            }
+            (tier, boost) = (now, pays);
+        }
+        assert_eq!(seen, [1, 2, 3], "the tiers reached");
+        assert!((boost - tuning.drift_max_boost).abs() < 1e-4);
+        assert_eq!(drift_tier(0.0), 0);
+        assert_eq!(drift_tier(0.5), 1);
+        assert_eq!(drift_tier(0.7), 2);
+        assert_eq!(drift_tier(1.0), 3);
+    }
+
     /// Turning hard enough breaks the car into a drift without the button; gentle steering does
     /// not, and the side is the way the car came round.
     #[test]
@@ -3794,15 +3860,17 @@ mod tests {
         // Since v1.0.0-rc.26 the road holds the car (`downforce`, docs/simulation.md#held-by-the-road):
         // at top speed the body swings out to 41 degrees rather than 55, a held drift's to 26.5
         // rather than 36, and a drift comes out sooner.
-        for (seconds, body, path) in [(0.1, 11.4, 4.4), (0.25, 26.4, 17.2), (0.5, 39.9, 32.6)] {
+        // Since v1.0.0-rc.48 the car is a tenth faster on the same drift radius, so the path turns
+        // a little further in the same time: 35.1 degrees at half a second rather than 32.6.
+        for (seconds, body, path) in [(0.1, 11.4, 4.4), (0.25, 26.4, 17.2), (0.5, 39.9, 35.1)] {
             let (b, p) = drift(3, seconds);
             near(&format!("tapped, body at {seconds} s"), b, body, 2.0);
             near(&format!("tapped, path at {seconds} s"), p, path, 2.0);
         }
-        near("tapped, path at 1.5 s", drift(3, 1.5).1, 96.7, 3.0);
+        near("tapped, path at 1.5 s", drift(3, 1.5).1, 105.3, 3.0);
         // Held, since v0.1.78: calmer than it was (94 degrees at 1 s), the body settling at 36
         // degrees instead of 55, no speed lost, and charging 1.7 times faster than a tap.
-        near("held, path at 1 s", drift(usize::MAX, 1.0).1, 70.4, 3.0);
+        near("held, path at 1 s", drift(usize::MAX, 1.0).1, 75.9, 3.0);
         near("held, body at 1 s", drift(usize::MAX, 1.0).0, 26.6, 2.0);
         let held_for = |hold: usize| {
             let mut car = fast();
@@ -3830,7 +3898,7 @@ mod tests {
         // Since v1.0.0-rc.37 the car turns in a little quicker (`yaw_acceleration` 480 and
         // `steering_rate` 20, docs/simulation.md#the-phone-calibrated), so a drift broken into
         // has turned 33.6 degrees by half a second rather than 31.2.
-        for (seconds, body, path) in [(0.5, 20.3, 33.6), (0.75, 38.0, 49.5)] {
+        for (seconds, body, path) in [(0.5, 20.3, 33.6), (0.75, 38.0, 52.6)] {
             let (b, p) = drift(0, seconds);
             near(&format!("broken into, body at {seconds} s"), b, body, 2.0);
             near(&format!("broken into, path at {seconds} s"), p, path, 2.0);

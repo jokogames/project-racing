@@ -1,151 +1,152 @@
-// Aurora (v1.0.0-rc.47): a circuit to put the handling to the test, at the user's word on
-// 2026-12-14 ("Je veux un nouveau circuit [...] 45 secondes par lap. Chargé en décors variés et
-// beaux. Des routes larges, sinueuses, challenge. Le but entre autres est de pouvoir mettre à
-// l'épreuve la mania"). 2.73 km round, 36 to 44 m wide, from 3 to 35 m up, counterclockwise, through
-// four worlds: the city round the line, a neon wood, a canyon of crystal and rock, and the city again.
-// Every corner asks something different of the car:
+// Aurora (v1.0.0-rc.47, redrawn in v1.0.0-rc.48): a circuit for drifting, at the user's words on
+// 2026-12-14, "Je veux un nouveau circuit [...] 45 secondes par lap. Chargé en décors variés et
+// beaux. Des routes larges, sinueuses, challenge [...] mettre à l'épreuve la mania", then "Je veux
+// beaucoup plus vallonné et sinueux, c'est un jeu de drift et là actuellement il y a beaucoup trop
+// de phase ligne droite". 3.18 km round, 38 to 44 m wide, from 5 to 66 m up, counterclockwise,
+// with no straight longer than the 50 m of the line: every stretch is a bend or the bend after it,
+// and the road climbs or dives all the way round, passing over itself once on a viaduct 50 m up.
 //
-//   the line            110 m east out of the line, between the stands
-//   the sweep           a fast left of 55 degrees, radius 140, falling 6 m: flat out, held by the road
-//   the serpents        four bends through the wood, left, right, right, left, radius 55 to 65, the
-//                       road 44 m wide and rolling over three humps: the weight thrown from side to side
-//   the spiral          a left that tightens, radius 120, then 62, then 42, banked 8, 14, then 20,
-//                       climbing 22 m round a cluster of crystal: in late, or wide at the top
-//   the crest           a flick right and left at the top, radius 90, under three rings that twist,
-//                       then the road missing for 16 m on the crest: a hop, straight
-//   the plunge          a fast right of 30 degrees, radius 200, diving 20 m between two cliffs
-//   the carousel        a left of 200 degrees, radius 60, banked 20, 44 m wide, round a spire of
-//                       crystal: one long drift to charge
-//   the hook            a right hairpin of 180 degrees, radius 40, 36 m wide, climbing
-//   the descent         a left of 90 degrees onto 205 m down the side, falling 15 m, two pads
-//   the double          two lefts of 45 degrees, radius 85 and 100, onto the line
+//   the ripples         left, right, left out of the line, over a dip and a crest
+//   the climb           a left of 110 degrees, radius 55, banked 16, climbing
+//   the wood            two serpents through a neon wood, right, left 120, right, then left, right
+//                       80, left, from 16 to 46 m up, 44 m wide: one drift thrown into the next
+//   the ridge           a left of 90 onto the top of the lap, then left, right 90, left along a
+//                       ridge of crystal under three twisting rings, climbing to 60 m
+//   the viaduct         a switchback, right 150 then left 150, radius 50, banked 18, 44 m wide,
+//                       66 m up over the road it comes back along below
+//   the dive            a left of 90 down the far side, then left, right 70, left, under the viaduct
+//   the city            two more serpents between towers and under a tunnel, rolling from 30 to 6 m
+//   the home bend       a left of 90, radius 85, onto the line
 //
-// The crest's straight and the descent were solved to close the lap. The drifting autopilot laps it
-// in 42.6 s from the grid, gripping in 49.4 s. The format is described in docs/tracks.md.
+// Two short straights were solved to close the lap. The drifting autopilot laps it in 45.2 s from
+// the grid, gripping in 50.1 s. The format is described in docs/tracks.md.
 (
     name: "Aurora",
     width: 38.0,
     segments: [
-        Straight(length: 110.0),
-        Turn(angle: 55.0, radius: 140.0, transition: 45.0, banking: 6.0),
-        Turn(angle: 45.0, radius: 65.0, transition: 28.0, banking: 10.0),
-        Turn(angle: -90.0, radius: 55.0, transition: 28.0, banking: 14.0),
-        Turn(angle: 90.0, radius: 55.0, transition: 28.0, banking: 14.0),
-        Turn(angle: -45.0, radius: 65.0, transition: 28.0, banking: 10.0),
         Straight(length: 50.0),
-        Turn(angle: 55.0, radius: 120.0, transition: 40.0, banking: 8.0),
-        Turn(angle: 45.0, radius: 62.0, transition: 30.0, banking: 14.0),
-        Turn(angle: 35.0, radius: 42.0, transition: 20.0, banking: 20.0),
-        Straight(length: 67.294),
-        Turn(angle: -25.0, radius: 90.0, transition: 30.0, banking: 8.0),
-        Turn(angle: 25.0, radius: 90.0, transition: 30.0, banking: 8.0),
-        Straight(length: 80.0),
-        Turn(angle: -30.0, radius: 200.0, transition: 40.0, banking: 4.0),
-        Straight(length: 60.0),
-        Turn(angle: 200.0, radius: 60.0, transition: 35.0, banking: 20.0),
-        Straight(length: 90.0),
-        Turn(angle: -180.0, radius: 40.0, transition: 30.0, banking: 12.0),
-        Straight(length: 60.0),
-        Turn(angle: 90.0, radius: 90.0, transition: 35.0, banking: 10.0),
-        Straight(length: 204.626),
-        Turn(angle: 45.0, radius: 85.0, transition: 32.0, banking: 10.0),
+        Turn(angle: 40.0, radius: 100.0, transition: 35.0, banking: 6.0),
+        Turn(angle: -80.0, radius: 65.0, transition: 30.0, banking: 12.0),
+        Turn(angle: 40.0, radius: 80.0, transition: 30.0, banking: 8.0),
+        Turn(angle: 110.0, radius: 55.0, transition: 30.0, banking: 16.0),
+        Turn(angle: -20.0, radius: 100.0, transition: 30.0, banking: 4.0),
+        Turn(angle: -60.0, radius: 60.0, transition: 28.0, banking: 12.0),
+        Turn(angle: 120.0, radius: 55.0, transition: 30.0, banking: 16.0),
+        Turn(angle: -60.0, radius: 65.0, transition: 28.0, banking: 12.0),
+        Turn(angle: 40.0, radius: 85.0, transition: 30.0, banking: 8.0),
+        Turn(angle: -80.0, radius: 58.0, transition: 28.0, banking: 14.0),
+        Turn(angle: 40.0, radius: 85.0, transition: 30.0, banking: 8.0),
+        Turn(angle: 90.0, radius: 70.0, transition: 30.0, banking: 12.0),
+        Straight(length: 33.300),
+        Turn(angle: 45.0, radius: 80.0, transition: 30.0, banking: 8.0),
+        Turn(angle: -90.0, radius: 55.0, transition: 28.0, banking: 14.0),
+        Turn(angle: 45.0, radius: 80.0, transition: 30.0, banking: 8.0),
+        Turn(angle: -150.0, radius: 50.0, transition: 30.0, banking: 18.0),
+        Turn(angle: 150.0, radius: 50.0, transition: 30.0, banking: 18.0),
+        Turn(angle: 90.0, radius: 60.0, transition: 30.0, banking: 14.0),
+        Turn(angle: 35.0, radius: 90.0, transition: 30.0, banking: 6.0),
+        Turn(angle: -70.0, radius: 60.0, transition: 28.0, banking: 12.0),
+        Turn(angle: 35.0, radius: 90.0, transition: 30.0, banking: 6.0),
         Straight(length: 20.0),
-        Turn(angle: 45.0, radius: 100.0, transition: 32.0, banking: 8.0),
-        Straight(length: 70.0),
+        Turn(angle: -45.0, radius: 75.0, transition: 30.0, banking: 8.0),
+        Turn(angle: 90.0, radius: 55.0, transition: 28.0, banking: 14.0),
+        Turn(angle: -45.0, radius: 75.0, transition: 30.0, banking: 8.0),
+        Turn(angle: 40.0, radius: 85.0, transition: 30.0, banking: 8.0),
+        Turn(angle: -80.0, radius: 58.0, transition: 28.0, banking: 14.0),
+        Turn(angle: 40.0, radius: 85.0, transition: 30.0, banking: 8.0),
+        Straight(length: 5.281),
+        Turn(angle: 90.0, radius: 85.0, transition: 35.0, banking: 10.0),
+        Straight(length: 30.0),
     ],
     elevation: [
-        (at: 0.0, height: 10.0),
-        (at: 110.0, height: 10.0),
-        (at: 290.0, height: 4.0),
-        (at: 410.0, height: 9.0),
-        (at: 530.0, height: 3.0),
-        (at: 640.0, height: 8.0),
-        (at: 730.0, height: 6.0),
-        (at: 880.0, height: 14.0),
-        (at: 1006.0, height: 28.0),
-        (at: 1150.0, height: 34.0),
-        (at: 1215.0, height: 35.0),
-        (at: 1300.0, height: 30.0),
-        (at: 1460.0, height: 15.0),
-        (at: 1620.0, height: 11.0),
-        (at: 1760.0, height: 14.0),
-        (at: 1900.0, height: 19.0),
-        (at: 2050.0, height: 21.0),
-        (at: 2230.0, height: 17.0),
-        (at: 2430.0, height: 6.0),
-        (at: 2560.0, height: 6.0),
+        (at: 0.0, height: 12.0),
+        (at: 120.0, height: 5.0),
+        (at: 260.0, height: 24.0),
+        (at: 380.0, height: 10.0),
+        (at: 520.0, height: 30.0),
+        (at: 650.0, height: 16.0),
+        (at: 800.0, height: 38.0),
+        (at: 940.0, height: 24.0),
+        (at: 1080.0, height: 46.0),
+        (at: 1220.0, height: 34.0),
+        (at: 1380.0, height: 54.0),
+        (at: 1540.0, height: 60.0),
+        (at: 1709.0, height: 66.0),
+        (at: 1850.0, height: 54.0),
+        (at: 2000.0, height: 40.0),
+        (at: 2226.0, height: 16.0),
+        (at: 2380.0, height: 30.0),
+        (at: 2520.0, height: 14.0),
+        (at: 2680.0, height: 26.0),
+        (at: 2850.0, height: 6.0),
+        (at: 3000.0, height: 14.0),
     ],
     widths: [
         (at: 0.0, width: 38.0),
-        (at: 290.0, width: 44.0),
-        (at: 700.0, width: 38.0),
-        (at: 1480.0, width: 44.0),
-        (at: 1770.0, width: 36.0),
-        (at: 2050.0, width: 38.0),
+        (at: 497.0, width: 44.0),
+        (at: 1182.0, width: 38.0),
+        (at: 1640.0, width: 44.0),
+        (at: 1990.0, width: 38.0),
+        (at: 2392.0, width: 42.0),
+        (at: 2972.0, width: 38.0),
     ],
-    gaps: [
-        (at: 1232.0, length: 16.0),
-    ],
-    checkpoints: [700.0, 1150.0, 1800.0, 2300.0],
+    checkpoints: [700.0, 1400.0, 2100.0, 2800.0],
     pads: [
-        (at: 1770.0, lateral: -6.0),
-        (at: 2270.0, lateral: 8.0),
-        (at: 2370.0, lateral: -8.0),
+        (at: 1330.0, lateral: -7.0),
+        (at: 2376.0, lateral: 8.0),
+        (at: 2975.0, lateral: -6.0),
     ],
     scenery: [
         // The line under its gantry, stands on the outside, the city behind them.
         Gantry(at: 0.0),
-        Grandstand(at: 15.0, side: Right, offset: 4.0, length: 90.0, rows: 8),
-        Grandstand(at: 2640.0, side: Right, offset: 4.0, length: 80.0, rows: 7),
-        Skyline(at: 2560.0, side: Right, offset: 40.0, length: 160.0, depth: 90.0, height: 42.0),
-        Billboard(at: 95.0, side: Left, offset: 4.0),
-        // A wood fills the middle of the lap.
-        Grove(at: 20.0, side: Left, offset: 10.0, length: 220.0, depth: 160.0, height: 26.0),
-        // The sweep, the city falling away on its outside.
-        Chevrons(at: 125.0, side: Right),
-        Skyline(at: 115.0, side: Right, offset: 10.0, length: 170.0, depth: 90.0, height: 34.0),
-        Pylon(at: 200.0, side: Left, offset: 2.0, height: 18.0),
-        // The serpents: a gate into the wood, then trees on both sides.
-        Ring(at: 300.0, clearance: 6.0),
-        Grove(at: 295.0, side: Left, offset: 4.0, length: 190.0, depth: 70.0, height: 20.0),
-        Grove(at: 300.0, side: Right, offset: 4.0, length: 200.0, depth: 60.0, height: 22.0),
-        Grove(at: 500.0, side: Right, offset: 4.0, length: 190.0, depth: 60.0, height: 22.0),
-        Grove(at: 480.0, side: Left, offset: 4.0, length: 210.0, depth: 70.0, height: 22.0),
-        Monolith(at: 560.0, side: Right, offset: 90.0, height: 60.0),
-        // The spiral: a cliff on its outside, crystal on its inside and at its top.
-        Cliff(at: 735.0, side: Right, offset: 3.0, length: 190.0, height: 26.0, depth: 22.0),
-        Crystals(at: 820.0, side: Left, offset: 12.0, height: 46.0, spread: 30.0),
-        Crystals(at: 930.0, side: Right, offset: 6.0, height: 30.0, spread: 22.0),
-        Chevrons(at: 955.0, side: Right),
-        // The crest: three rings, each twisted a little more, and an arch over the lip.
-        Ring(at: 1030.0, clearance: 5.0),
-        Ring(at: 1090.0, clearance: 5.0, tilt: 15.0),
-        Ring(at: 1150.0, clearance: 5.0, tilt: 30.0),
-        Gantry(at: 1222.0),
-        Crystals(at: 1180.0, side: Left, offset: 30.0, height: 34.0, spread: 26.0),
-        Monolith(at: 1250.0, side: Right, offset: 70.0, height: 56.0),
-        // The plunge, down between two cliffs and through a throat of rock.
-        Cliff(at: 1300.0, side: Left, offset: 2.0, length: 150.0, height: 34.0, depth: 24.0),
-        Cliff(at: 1310.0, side: Right, offset: 2.0, length: 140.0, height: 28.0, depth: 20.0),
-        Tunnel(at: 1440.0, length: 45.0),
-        // The carousel, round a spire of crystal, a stand on its outside.
-        Chevrons(at: 1505.0, side: Right),
-        Crystals(at: 1610.0, side: Left, offset: 20.0, height: 70.0, spread: 34.0),
-        Grandstand(at: 1540.0, side: Right, offset: 5.0, length: 150.0, rows: 9),
-        // Back east to the hook, its stand on the outside of the hairpin.
-        Billboard(at: 1790.0, side: Left, offset: 3.0),
-        Chevrons(at: 1840.0, side: Left),
-        Grandstand(at: 1860.0, side: Left, offset: 5.0, length: 100.0, rows: 7),
-        Pylon(at: 1910.0, side: Right, offset: 2.0, height: 22.0),
-        // Into the city: the descent between towers, under a tunnel over its pads.
-        Pylon(at: 2100.0, side: Right, offset: 2.0),
-        Skyline(at: 2220.0, side: Right, offset: 10.0, length: 200.0, depth: 110.0, height: 46.0),
-        Facade(at: 2230.0, side: Left, offset: 4.0, length: 150.0, height: 22.0),
-        Tunnel(at: 2330.0, length: 60.0),
-        // The double, a tower on its inside, the city on its outside.
-        Chevrons(at: 2430.0, side: Right),
-        Tower(at: 2500.0, side: Left, offset: 18.0, height: 70.0, width: 24.0, depth: 24.0),
-        Skyline(at: 2440.0, side: Right, offset: 10.0, length: 110.0, depth: 80.0, height: 38.0),
-        Chevrons(at: 2560.0, side: Right),
+        Grandstand(at: 5.0, side: Right, offset: 4.0, length: 90.0, rows: 8),
+        Grandstand(at: 3010.0, side: Right, offset: 4.0, length: 120.0, rows: 8),
+        Skyline(at: 2990.0, side: Right, offset: 40.0, length: 170.0, depth: 90.0, height: 42.0),
+        Billboard(at: 40.0, side: Left, offset: 4.0),
+        // The ripples, the city falling away on their outside.
+        Skyline(at: 60.0, side: Right, offset: 12.0, length: 90.0, depth: 80.0, height: 34.0),
+        Chevrons(at: 175.0, side: Left),
+        Pylon(at: 290.0, side: Right, offset: 2.0, height: 18.0),
+        // The climb, a tower in its elbow.
+        Chevrons(at: 365.0, side: Right),
+        Tower(at: 425.0, side: Left, offset: 20.0, height: 60.0, width: 22.0, depth: 22.0),
+        // The wood: a gate into it, trees on both sides, a monolith far out.
+        Ring(at: 505.0, clearance: 6.0),
+        Grove(at: 505.0, side: Right, offset: 4.0, length: 200.0, depth: 70.0, height: 22.0),
+        Grove(at: 520.0, side: Left, offset: 4.0, length: 160.0, depth: 70.0, height: 20.0),
+        Grove(at: 720.0, side: Right, offset: 4.0, length: 180.0, depth: 70.0, height: 24.0),
+        Grove(at: 700.0, side: Left, offset: 4.0, length: 190.0, depth: 80.0, height: 22.0),
+        Grove(at: 900.0, side: Left, offset: 4.0, length: 200.0, depth: 80.0, height: 24.0),
+        Grove(at: 920.0, side: Right, offset: 4.0, length: 180.0, depth: 70.0, height: 22.0),
+        Monolith(at: 760.0, side: Right, offset: 90.0, height: 60.0),
+        // Crystal rising out of the wood toward the ridge.
+        Crystals(at: 1030.0, side: Right, offset: 10.0, height: 40.0, spread: 24.0),
+        Crystals(at: 1120.0, side: Left, offset: 14.0, height: 30.0, spread: 22.0),
+        // The bend onto the ridge, a cliff on its outside.
+        Cliff(at: 1190.0, side: Right, offset: 3.0, length: 150.0, height: 28.0, depth: 22.0),
+        Chevrons(at: 1185.0, side: Right),
+        // The ridge: three rings, each twisted a little more, crystal on both sides.
+        Ring(at: 1300.0, clearance: 5.0),
+        Ring(at: 1420.0, clearance: 5.0, tilt: 15.0),
+        Ring(at: 1540.0, clearance: 5.0, tilt: 30.0),
+        Crystals(at: 1400.0, side: Right, offset: 25.0, height: 50.0, spread: 30.0),
+        Crystals(at: 1600.0, side: Left, offset: 20.0, height: 66.0, spread: 34.0),
+        // The viaduct, its gate at the second turn.
+        Chevrons(at: 1660.0, side: Left),
+        Gantry(at: 1800.0),
+        Chevrons(at: 1820.0, side: Right),
+        Monolith(at: 1900.0, side: Right, offset: 80.0, height: 70.0),
+        // The dive.
+        Chevrons(at: 1980.0, side: Right),
+        Pylon(at: 2060.0, side: Right, offset: 2.0, height: 22.0),
+        Crystals(at: 2310.0, side: Left, offset: 10.0, height: 30.0, spread: 22.0),
+        // The city: towers on both sides, a facade, a tunnel.
+        Skyline(at: 2400.0, side: Right, offset: 10.0, length: 150.0, depth: 90.0, height: 40.0),
+        Facade(at: 2500.0, side: Left, offset: 4.0, length: 110.0, height: 22.0),
+        Tunnel(at: 2560.0, length: 50.0),
+        Skyline(at: 2650.0, side: Right, offset: 10.0, length: 200.0, depth: 100.0, height: 46.0),
+        Chevrons(at: 2780.0, side: Left),
+        Tower(at: 2820.0, side: Left, offset: 18.0, height: 70.0, width: 24.0, depth: 24.0),
+        Billboard(at: 2930.0, side: Right, offset: 3.0),
     ],
 )

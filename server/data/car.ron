@@ -5,9 +5,11 @@
     // and letting go of the accelerator only coasts. The car is heavy: it takes its time getting up
     // to speed, and keeps what a dive or a boost gives it beyond top speed. The acceleration fades
     // out toward top speed, so top_speed / acceleration is how heavy it feels: 2.5 s, reaching 95%
-    // of top speed in 7.5 s whatever the top speed. 40 and 16 until v0.1.34, 45 and 18 in v0.1.35.
-    top_speed: 58.0,
-    acceleration: 23.2,
+    // of top speed in 7.5 s whatever the top speed. 40 and 16 until v0.1.34, 45 and 18 in v0.1.35,
+    // 58 and 23.2 until v1.0.0-rc.47; a tenth faster since v1.0.0-rc.48, the user's word "Il faut
+    // augmenter un peu la vitesse des voitures": 64 m/s, 230 km/h.
+    top_speed: 64.0,
+    acceleration: 25.6,
     coasting: 3.0,
     // Per second: how quickly speed above top_speed fades, as a share of the excess. At 0.5 a dive
     // carries the car past top speed and a boost lingers; at 4 the excess is gone in about a
@@ -17,9 +19,11 @@
     overspeed_drag: 0.35,
 
     // Turning radius at full lock, in meters: when slow, and at top speed. 32 at top speed until
-    // v0.1.36; at 58 m/s that turned and slid so hard that half lock broke into a drift.
+    // v0.1.36; at 58 m/s that turned and slid so hard that half lock broke into a drift. 42 since
+    // v1.0.0-rc.48, grown with the top speed so the gripping car turns at the same rate, while the
+    // drift's radius stayed: a fast car must drift through the tight stuff.
     turn_radius_slow: 6.0,
-    turn_radius_fast: 38.0,
+    turn_radius_fast: 42.0,
     // The car always steers at least as if it went this fast (m/s), so it can turn away from a wall
     // it is stuck against.
     min_steering_speed: 4.0,
@@ -151,7 +155,8 @@
     // Boost: top speed (m/s, 75 = 270 km/h, three tenths above top_speed) and acceleration (m/s²),
     // in full up to top_speed and fading out above it. After it, the car keeps its momentum: the
     // speed above top_speed fades at overspeed_drag.
-    boost_top_speed: 75.0,
+    // 75 until v1.0.0-rc.47, 82 since, with the top speed.
+    boost_top_speed: 82.0,
     boost_acceleration: 65.0,
     // Boost for a perfect start (s), pressing the accelerator right at the start. Grades from S to
     // E give from all of it to none.
@@ -166,7 +171,8 @@
     // as top_speed) and its acceleration (m/s²), fading out toward that top speed as a boost's
     // does.
     turbo_seconds: 2.0,
-    turbo_top_speed: 87.0,
+    // 87 until v1.0.0-rc.47, 96 since, with the top speed.
+    turbo_top_speed: 96.0,
     turbo_acceleration: 80.0,
 
     // The jump, as in Rocket Racing (docs/simulation.md#the-jump, #hop-then-thrust). A press of
