@@ -199,7 +199,7 @@ const TREE_LINE: f32 = 0.22;
 const CANOPY_TINT: f32 = 0.12;
 /// How many tiers a tree's crown has, and how far a tree must stand from any part of the road, in
 /// meters from the outer face of its wall.
-const TREE_TIERS: usize = 3;
+const TREE_TIERS: usize = 4;
 const GROVE_CLEARANCE: f32 = 3.0;
 
 /// The crystals: the dark rock they rise from, their bodies, dim and tinted, and the light that
@@ -960,6 +960,8 @@ fn tower(
     landmarks.towers.push(Vec2::new(ground.x, -ground.z));
     // Where a warning light would stand, over the ground.
     let mut summit = height;
+    // The flat roof the tower ends on, if it does, from `low` to `high` across.
+    let mut roof = None;
 
     match dice.below(3) {
         0 => {
@@ -973,6 +975,7 @@ fn tower(
                 color,
                 &mut lights,
             );
+            roof = Some((low, high));
         }
         1 => {
             // The setback: a narrower block centered on the first.
@@ -1016,6 +1019,7 @@ fn tower(
                     lights.crown,
                 );
             }
+            roof = Some((upper_low, upper_high));
         }
         _ => {
             let crown = height * dice.range(0.75, 0.88);
@@ -1054,6 +1058,23 @@ fn tower(
         }
     }
 
+    let (top_low, top_high) = roof.unwrap_or((low, high));
+    let shaft_top = if roof.is_some() { height } else { height * 0.75 };
+    let trimmed = tower_trim(
+        lit,
+        neon,
+        frame,
+        (low, high),
+        (top_low, top_high),
+        shaft_top,
+        roof.map(|_| height),
+        color,
+        &mut lights,
+        &mut dice,
+    );
+    // Over what the roof carries.
+    summit = summit.max(trimmed);
+
     if height >= BEACON_TALL && lights.dice.range(0.0, 1.0) < BEACON_SHARE {
         landmarks
             .beacons
@@ -1061,6 +1082,180 @@ fn tower(
         summit += 1.5;
     }
     landmarks.rise_to(frame.height() + summit);
+}
+
+/// What makes a tower a building rather than a box (since v1.0.0-rc.56, the user's word: "Faire
+/// bcp moins minimaliste [...] En richesse"): a podium at its foot with a lit entrance, pilasters
+/// up its faces, cornices every few floors, and on a flat roof its machinery, a tank, a mast and
+/// now and then a lit landing pad. None of it reaches toward the road: the podium spreads only to
+/// the sides and back, and everything else stands within half a meter of the walls.
+#[allow(clippy::too_many_arguments)]
+fn tower_trim(
+    lit: &mut Geometry,
+    neon: &mut Geometry,
+    frame: &Frame,
+    (low, high): (Vec2, Vec2),
+    (top_low, top_high): (Vec2, Vec2),
+    shaft_top: f32,
+    roof: Option<f32>,
+    color: Color,
+    lights: &mut Lighting,
+    dice: &mut Dice,
+) -> f32 {
+    let darker = mix(color, Color::BLACK, 0.35);
+    let height = shaft_top;
+    // The podium.
+    if height > 14.0 {
+        let rise = dice.range(3.0, 5.0);
+        lit.block(
+            frame,
+            Vec3::new(low.x - 0.6, 0.0, low.y),
+            Vec3::new(high.x + 0.6, rise, high.y + 0.6),
+            darker,
+        );
+        neon.block(
+            frame,
+            Vec3::new(low.x * 0.5, 0.4, low.y - PROUD),
+            Vec3::new(high.x * 0.5, rise - 0.6, low.y - PROUD * 0.5),
+            mix(lights.crown, Color::WHITE, 0.25),
+        );
+    }
+    // Pilasters up the face toward the road and the two sides.
+    let pitch = dice.range(4.0, 6.5);
+    let proud = 0.35;
+    let from = if height > 14.0 { 4.0 } else { 0.0 };
+    let to = height - 0.5;
+    if to > from + 3.0 {
+        let across = high.x - low.x;
+        let count = ((across / pitch) as usize).clamp(1, 5);
+        for index in 1..count {
+            let x = low.x + across * index as f32 / count as f32;
+            lit.block(
+                frame,
+                Vec3::new(x - 0.25, from, low.y - proud),
+                Vec3::new(x + 0.25, to, low.y),
+                darker,
+            );
+        }
+        let deep = high.y - low.y;
+        let count = ((deep / pitch) as usize).clamp(1, 4);
+        for index in 1..count {
+            let z = low.y + deep * index as f32 / count as f32;
+            for (near, far) in [(low.x - proud, low.x), (high.x, high.x + proud)] {
+                lit.block(
+                    frame,
+                    Vec3::new(near, from, z - 0.25),
+                    Vec3::new(far, to, z + 0.25),
+                    darker,
+                );
+            }
+        }
+        // Cornices: a ledge round the shaft every few floors, three at most.
+        let ledges = ((height / 18.0) as usize).min(3);
+        for ledge in 1..=ledges {
+            let y = height * ledge as f32 / (ledges + 1) as f32;
+            lit.block(
+                frame,
+                Vec3::new(low.x - 0.3, y - 0.2, low.y - 0.3),
+                Vec3::new(high.x + 0.3, y + 0.2, high.y + 0.3),
+                darker,
+            );
+        }
+    }
+    // The roof's machinery; what it reaches up to is returned, for the warning light to stand on.
+    let Some(roof) = roof else {
+        return 0.0;
+    };
+    let mut highest = roof;
+    let (span, middle) = (top_high - top_low, (top_low + top_high) / 2.0);
+    if span.x < 4.0 || span.y < 4.0 {
+        return highest;
+    }
+    let boxes = 2 + dice.below(3);
+    for _ in 0..boxes {
+        let size = Vec2::new(dice.range(1.2, 3.0), dice.range(1.2, 2.5));
+        let at = Vec2::new(
+            dice.range(top_low.x + size.x / 2.0 + 0.3, top_high.x - size.x / 2.0 - 0.3),
+            dice.range(top_low.y + size.y / 2.0 + 0.3, top_high.y - size.y / 2.0 - 0.3),
+        );
+        let rise = dice.range(0.8, 2.2);
+        highest = highest.max(roof + rise);
+        lit.block(
+            frame,
+            Vec3::new(at.x - size.x / 2.0, roof, at.y - size.y / 2.0),
+            Vec3::new(at.x + size.x / 2.0, roof + rise, at.y + size.y / 2.0),
+            darker,
+        );
+    }
+    if dice.range(0.0, 1.0) < 0.5 {
+        // A tank on legs.
+        let at = Vec2::new(
+            middle.x + span.x * dice.range(-0.25, 0.25),
+            middle.y + span.y * dice.range(-0.25, 0.25),
+        );
+        let radius = (span.x.min(span.y) * 0.15).clamp(0.8, 2.0);
+        highest = highest.max(roof + 1.6 + radius * 2.0);
+        let ring = |y: f32, r: f32| -> Vec<Vec3> {
+            (0..8)
+                .map(|i| {
+                    let angle = i as f32 / 8.0 * std::f32::consts::TAU;
+                    frame.point(Vec3::new(at.x + angle.cos() * r, y, at.y + angle.sin() * r))
+                })
+                .collect()
+        };
+        lit.prism(
+            &ring(roof + 1.2, radius),
+            &ring(roof + 1.2 + radius * 1.6, radius),
+            darker,
+            color,
+        );
+        lit.prism(
+            &ring(roof + 1.2 + radius * 1.6, radius),
+            &ring(roof + 1.6 + radius * 2.0, 0.0),
+            color,
+            color,
+        );
+        for (dx, dz) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+            let leg = Vec2::new(at.x + dx * radius * 0.6, at.y + dz * radius * 0.6);
+            lit.block(
+                frame,
+                Vec3::new(leg.x - 0.12, roof, leg.y - 0.12),
+                Vec3::new(leg.x + 0.12, roof + 1.2, leg.y + 0.12),
+                darker,
+            );
+        }
+    }
+    if dice.range(0.0, 1.0) < 0.3 {
+        // A landing pad lined in light.
+        let radius = span.x.min(span.y) * 0.35;
+        let corner = |i: usize| {
+            let angle = i as f32 / 8.0 * std::f32::consts::TAU;
+            Vec3::new(middle.x + angle.cos() * radius, roof + 0.15, middle.y + angle.sin() * radius)
+        };
+        for i in 0..8 {
+            neon.bar(frame, corner(i), corner(i + 1), 0.25, lights.crown);
+        }
+        highest = highest.max(roof + 0.15 + 0.125);
+    } else {
+        // A mast at a corner, its tip lit.
+        let at = Vec2::new(top_low.x + 1.0, top_high.y - 1.0);
+        let mast = dice.range(3.0, 7.0);
+        lit.tapered_block(
+            frame,
+            Vec3::new(at.x - 0.2, roof, at.y - 0.2),
+            Vec3::new(at.x + 0.2, roof + mast, at.y + 0.2),
+            0.4,
+            darker,
+        );
+        neon.block(
+            frame,
+            Vec3::new(at.x - 0.25, roof + mast, at.y - 0.25),
+            Vec3::new(at.x + 0.25, roof + mast + 0.5, at.y + 0.25),
+            lights.crown,
+        );
+        highest = highest.max(roof + mast + 0.5);
+    }
+    highest
 }
 
 /// How a tower is lit, apart from its shape: windows or bands of light round its floors, and the
@@ -1766,38 +1961,50 @@ fn tree(
         CANOPY_TINT,
     );
     let spin = dice.range(0.0, std::f32::consts::FRAC_PI_2);
-    let square = |radius: f32, y: f32, turn: f32| {
-        [0.0_f32, 1.0, 2.0, 3.0].map(|corner| {
-            let angle = turn + corner * std::f32::consts::FRAC_PI_2;
-            frame.point(middle + Vec3::new(angle.cos() * radius, y, angle.sin() * radius))
-        })
+    // Six-sided tiers since v1.0.0-rc.56 (square before): a crown of more facets.
+    const SIDES: usize = 6;
+    let ring = |radius: f32, y: f32, turn: f32| -> Vec<Vec3> {
+        (0..SIDES)
+            .map(|corner| {
+                let angle = turn + corner as f32 / SIDES as f32 * std::f32::consts::TAU;
+                frame.point(middle + Vec3::new(angle.cos() * radius, y, angle.sin() * radius))
+            })
+            .collect()
     };
     for tier in 0..TREE_TIERS {
         let share = tier as f32 / TREE_TIERS as f32;
-        let base = height * (0.22 + 0.24 * share);
-        let top = base + height * 0.42;
-        let radius = half * (1.0 - 0.28 * share) * std::f32::consts::SQRT_2;
-        // Each tier turned an eighth of a turn from the one below, so the crown reads as faceted.
-        let turn = spin + tier as f32 * std::f32::consts::FRAC_PI_4;
-        lit.solid(
-            square(radius, base, turn),
-            square(radius * 0.08, top, turn),
-            shade,
+        let base = height * (0.22 + 0.32 * share);
+        let top = base + height * 0.36;
+        let radius = half * (1.0 - 0.3 * share) * 1.25;
+        // Each tier turned half a facet from the one below, so the crown reads as faceted.
+        let turn = spin + tier as f32 * std::f32::consts::PI / SIDES as f32;
+        // A skirt of a ring below the cone, a little wider, darker: the tier's underside.
+        lit.prism(
+            &ring(radius * 0.7, base - height * 0.04, turn),
+            &ring(radius, base, turn),
+            mix(shade, Color::BLACK, 0.4),
             shade,
         );
-        // Every tier lined, so the wood reads as a wood of light from afar (v1.0.0-rc.51).
-        let edge = square(radius * 1.02, base, turn);
-        for corner in 0..4 {
+        lit.prism(
+            &ring(radius, base, turn),
+            &ring(radius * 0.06, top, turn),
+            shade,
+            mix(shade, glow, 0.15),
+        );
+        // Every other edge lined, so the wood reads as a wood of light from afar (v1.0.0-rc.51).
+        let edge = ring(radius * 1.02, base, turn);
+        for corner in (0..SIDES).step_by(2) {
             neon.bar(
                 &Frame::new(Vec3::ZERO, Vec3::X, Vec3::Z),
                 edge[corner],
-                edge[(corner + 1) % 4],
+                edge[(corner + 1) % SIDES],
                 TREE_LINE,
                 glow,
             );
         }
     }
-    let tip = height * (0.22 + 0.24 * (TREE_TIERS - 1) as f32 / TREE_TIERS as f32) + height * 0.42;
+    let last = (TREE_TIERS - 1) as f32 / TREE_TIERS as f32;
+    let tip = height * (0.22 + 0.32 * last) + height * 0.36;
     let cap = (width * 0.05).max(0.2);
     neon.block(
         frame,
@@ -1978,6 +2185,68 @@ fn cliff(
             inside,
             ROCK,
         );
+    }
+    // Boulders fallen at its foot and ledges of strata along its face (since v1.0.0-rc.56): a
+    // cliff of rock rather than a sheet of it. Within its own ground, never nearer the road.
+    for index in 0..last {
+        if dice.range(0.0, 1.0) < 0.45 {
+            continue;
+        }
+        let frame = &frames[index];
+        let radius = dice.range(0.8, 2.4).min(crest[index] * 0.4).min(depth * 0.3);
+        if radius < 0.5 {
+            continue;
+        }
+        let center = Vec2::new(dice.range(-1.0, 1.0), radius * 1.05);
+        let sides = 5;
+        let turn = dice.range(0.0, 1.0);
+        let ring = |y: f32, scale: f32| -> Vec<Vec3> {
+            (0..sides)
+                .map(|i| {
+                    let angle = (i as f32 + turn) / sides as f32 * std::f32::consts::TAU;
+                    frame.point(Vec3::new(
+                        center.x + angle.cos() * radius * scale,
+                        y,
+                        center.y + angle.sin() * radius * scale,
+                    ))
+                })
+                .collect()
+        };
+        let rise = radius * dice.range(0.7, 1.2);
+        lit.prism(&ring(0.0, 1.0), &ring(rise, 0.55), ROCK_DEEP, ROCK);
+        lit.prism(&ring(rise, 0.55), &ring(rise * 1.3, 0.0), ROCK, ROCK);
+    }
+    let strata = ((height / 9.0) as usize).clamp(1, 4);
+    for stratum in 1..=strata {
+        let share = stratum as f32 / (strata + 1) as f32;
+        for index in 0..last {
+            let (near, far) = (&frames[index], &frames[index + 1]);
+            let (a, b) = (crest[index] * share, crest[index + 1] * share);
+            if a < 1.5 || b < 1.5 {
+                continue;
+            }
+            let ledge = 0.45;
+            lit.quad_facing_away(
+                [
+                    near.point(Vec3::new(0.0, a, 0.0)),
+                    far.point(Vec3::new(0.0, b, 0.0)),
+                    far.point(Vec3::new(0.0, b, ledge)),
+                    near.point(Vec3::new(0.0, a, ledge)),
+                ],
+                near.point(Vec3::new(0.0, a - 1.0, ledge)),
+                ROCK,
+            );
+            lit.quad_facing_away(
+                [
+                    near.point(Vec3::new(0.0, a, 0.0)),
+                    far.point(Vec3::new(0.0, b, 0.0)),
+                    far.point(Vec3::new(0.0, b - 0.35, 0.0)),
+                    near.point(Vec3::new(0.0, a - 0.35, 0.0)),
+                ],
+                near.point(Vec3::new(0.0, a, ledge)),
+                ROCK_DEEP,
+            );
+        }
     }
     // Seams of molten light down the face, each zigzagging from near the crest to the foot.
     let seams = (length / SEAM_SPACING).floor().max(1.0) as usize;

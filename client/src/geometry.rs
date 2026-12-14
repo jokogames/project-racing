@@ -223,6 +223,40 @@ impl Geometry {
         }
     }
 
+    /// A solid of any number of sides between two rings of as many points, in order round them:
+    /// a hexagonal tier of a tree, an octagonal tank on a roof. Its ends closed as fans.
+    pub fn prism(&mut self, bottom: &[Vec3], top: &[Vec3], low: Color, high: Color) {
+        let sides = bottom.len().min(top.len());
+        if sides < 3 {
+            return;
+        }
+        let middle = (bottom.iter().chain(top).copied().sum::<Vec3>()) / (2 * sides) as f32;
+        let (bottom_middle, top_middle) = (
+            bottom.iter().copied().sum::<Vec3>() / sides as f32,
+            top.iter().copied().sum::<Vec3>() / sides as f32,
+        );
+        for corner in 0..sides {
+            let next = (corner + 1) % sides;
+            self.quad_facing_away_shaded(
+                [bottom[corner], bottom[next], top[next], top[corner]],
+                middle,
+                [low, low, high, high],
+            );
+            self.quad_facing_away(
+                [bottom_middle, bottom[corner], bottom[next], bottom[next]],
+                top_middle,
+                low,
+            );
+            if top_middle.distance(top[corner]) > 1e-3 {
+                self.quad_facing_away(
+                    [top_middle, top[corner], top[next], top[next]],
+                    bottom_middle,
+                    high,
+                );
+            }
+        }
+    }
+
     /// Every vertex color built so far, in linear space, for tests that check how a shape is lit.
     #[cfg(test)]
     pub fn colors(&self) -> impl Iterator<Item = [f32; 4]> {

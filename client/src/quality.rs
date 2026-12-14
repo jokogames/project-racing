@@ -187,7 +187,7 @@ impl Detail {
     };
     pub const LOW: Detail = Detail {
         road_strips: 6,
-        car_refine: 0,
+        car_refine: 1,
         car_round: false,
         car_coarse: false,
         wheel_sides: 8,
@@ -199,10 +199,10 @@ impl Detail {
     /// What every level drew until v1.0.0-rc7.
     pub const STANDARD: Detail = Detail {
         road_strips: 8,
-        car_refine: 0,
-        car_round: false,
+        car_refine: 2,
+        car_round: true,
         car_coarse: false,
-        wheel_sides: 8,
+        wheel_sides: 14,
         stars: 100,
         nebulae: true,
         sky_segments: 64,
@@ -211,10 +211,10 @@ impl Detail {
     /// Rounded cars, a road in sixteen strips, a fuller sky.
     pub const ULTRA: Detail = Detail {
         road_strips: 16,
-        car_refine: 3,
+        car_refine: 4,
         car_round: true,
         car_coarse: false,
-        wheel_sides: 20,
+        wheel_sides: 24,
         stars: 160,
         nebulae: true,
         sky_segments: 128,
