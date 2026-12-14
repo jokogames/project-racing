@@ -9,6 +9,8 @@
   <meta property="og:description" content="Online arcade racing at full speed. No brakes. Out January 1, 2027.">
   <meta property="og:image" content="img/hero.jpg">
   <meta name="theme-color" content="#000000">
+  <!-- The site's header and footer, shared by every project page (jokogames-com). -->
+  <link rel="stylesheet" href="/shared/joko.css">
   <script src="/shared/joko.js"></script>
   <link rel="icon" href="favicon.ico?v=2" sizes="any">
   <link rel="icon" href="favicon.png?v=2" type="image/png">
@@ -48,43 +50,6 @@
     }
     a { color: inherit; }
     img { display: block; max-width: 100%; }
-
-    /* The bar along the top. */
-    header {
-      position: fixed;
-      inset: 0 0 auto 0;
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      gap: 24px;
-      padding: 12px var(--gutter);
-      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0));
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-style: italic;
-      font-weight: 800;
-      font-size: 22px;
-      letter-spacing: -0.5px;
-      text-decoration: none;
-      text-shadow: 2px 2px 0 rgba(26, 155, 255, 0.85);
-      white-space: nowrap;
-    }
-    .brand img { width: 34px; height: 34px; }
-    nav { display: flex; gap: 22px; margin-left: auto; align-items: center; }
-    nav a {
-      color: var(--dim);
-      text-decoration: none;
-      font-weight: 600;
-      font-size: 14px;
-      letter-spacing: 1.5px;
-      text-transform: uppercase;
-    }
-    nav a:hover { color: var(--text); }
-    .nav-links { display: flex; gap: 22px; }
-    @media (max-width: 760px) { .nav-links { display: none; } }
 
     /* Buttons, as the game draws them. */
     .button {
@@ -128,10 +93,10 @@
        game's own first screen lays them out. */
     .hero {
       position: relative;
-      min-height: 100svh;
+      min-height: calc(100svh - 5rem);
       display: flex;
       align-items: center;
-      padding: 96px var(--gutter) 60px;
+      padding: 48px var(--gutter) 60px;
       overflow: hidden;
     }
     .hero .shot {
@@ -343,44 +308,26 @@
     .beta-box li b { color: var(--text); }
     .beta-box .menu { margin-top: 0; }
 
-    footer {
-      padding: 36px var(--gutter) 46px;
+    /* Credits under the page, before the site's footer. */
+    .credits {
+      padding: 28px var(--gutter) 36px;
       border-top: 1px solid rgba(26, 155, 255, 0.15);
       color: var(--faint);
       font-size: 14px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px 28px;
-      justify-content: space-between;
-      align-items: center;
+      text-align: center;
     }
-    footer a { color: var(--dim); }
-    .studio { display: flex; align-items: center; gap: 12px; color: var(--dim); }
-    .studio img { width: 40px; height: 40px; }
+    .credits a { color: var(--dim); }
 
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       .button:hover, .feature:hover { transform: none; }
     }
-    .lang { margin-left: 4px; }
     #download .downloads { max-width: 900px; }
     #download .joko-downloads a { color: inherit; }
   </style>
 </head>
-<body>
-  <header>
-    <a class="brand" href="./"><img src="img/logo.png" alt="">PROJECT RACING</a>
-    <nav>
-      <span class="nav-links">
-        <a href="#features"><span lang="en">The game</span><span lang="fr">Le jeu</span></a>
-        <a href="#controls"><span lang="en">Controls</span><span lang="fr">Commandes</span></a>
-        <a href="#circuits"><span lang="en">Circuits</span><span lang="fr">Circuits</span></a>
-        <a href="#download"><span lang="en">Download</span><span lang="fr">Télécharger</span></a>
-      </span>
-      <button type="button" class="lang" data-joko-lang>FR</button>
-      <a class="button primary small" href="play/"><span lang="en">Play</span><span lang="fr">Jouer</span></a>
-    </nav>
-  </header>
+<body class="games">
+  <header class="site-header" data-joko-header></header>
 
   <main>
     <div class="hero">
@@ -514,10 +461,8 @@
     </section>
   </main>
 
-  <footer>
-    <span class="studio"><a href="/"><img src="img/joko.png" alt=""></a><span lang="en">A game by Joko Games · Project Racing beta</span><span lang="fr">Un jeu Joko Games · Project Racing bêta</span></span>
-    <span><span lang="en">Every line of code written by Claude. Font: Saira</span><span lang="fr">Chaque ligne de code écrite par Claude. Police : Saira</span> (<a href="fonts/OFL.txt">SIL OFL</a>).</span>
-  </footer>
+  <p class="credits"><span lang="en">Every line of code written by Claude. Font: Saira</span><span lang="fr">Chaque ligne de code écrite par Claude. Police : Saira</span> (<a href="fonts/OFL.txt">SIL OFL</a>).</p>
+  <footer class="site-footer" data-joko-footer></footer>
 
   <script>
     // Not offered on phones and tablets (since v1.0.0-rc.38): the play buttons say so.
