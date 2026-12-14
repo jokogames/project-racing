@@ -169,7 +169,9 @@ pub struct Detail {
 }
 
 impl Detail {
-    /// Box-like cars, a road in four strips, a sky of a few stars, the city dark.
+    /// Box-like cars, a road in four strips, a sky of a few stars. The city keeps its lights since
+    /// v1.0.0-rc.51: they are the scenery's color, and the game is no longer offered on phones,
+    /// the machines this level dimmed them for.
     pub const VERY_LOW: Detail = Detail {
         road_strips: 4,
         car_refine: 0,
@@ -179,7 +181,7 @@ impl Detail {
         stars: 20,
         nebulae: false,
         sky_segments: 16,
-        scenery_neon: false,
+        scenery_neon: true,
     };
     pub const LOW: Detail = Detail {
         road_strips: 6,
