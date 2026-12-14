@@ -18,6 +18,10 @@
 //   the city            two more serpents between towers and under a tunnel, rolling from 30 to 6 m
 //   the home bend       a left of 90, radius 85, onto the line
 //
+// v1.0.0-rc.51 filled every stretch ("vraiment fourni, avec plus de lumières, de couleurs"):
+// 77 props, the city on both sides of the ripples and the run home, the wood and the ridge thick
+// with trees and crystal, seven rings. Its neon changes color at each checkpoint (palette.rs).
+//
 // Two short straights were solved to close the lap. The drifting autopilot laps it in 45.2 s from
 // the grid, gripping in 50.1 s. The format is described in docs/tracks.md.
 (
@@ -148,5 +152,42 @@
         Chevrons(at: 2780.0, side: Left),
         Tower(at: 2820.0, side: Left, offset: 18.0, height: 70.0, width: 24.0, depth: 24.0),
         Billboard(at: 2930.0, side: Right, offset: 3.0),
+        // v1.0.0-rc.51, "vraiment fourni, avec plus de lumières, de couleurs": every stretch
+        // filled, the city lit on both sides, the wood and the ridge thick with light.
+        Skyline(at: 120.0, side: Left, offset: 10.0, length: 220.0, depth: 90.0, height: 40.0),
+        Skyline(at: 300.0, side: Right, offset: 12.0, length: 200.0, depth: 90.0, height: 44.0),
+        Billboard(at: 120.0, side: Right, offset: 4.0, width: 14.0, height: 6.0),
+        Billboard(at: 240.0, side: Left, offset: 4.0, width: 12.0, height: 6.0),
+        Pylon(at: 200.0, side: Left, offset: 2.0, height: 20.0),
+        Pylon(at: 340.0, side: Left, offset: 2.0, height: 24.0),
+        Pylon(at: 400.0, side: Right, offset: 2.0, height: 26.0),
+        Ring(at: 270.0, clearance: 6.0, tilt: -12.0),
+        Crystals(at: 610.0, side: Left, offset: 30.0, height: 44.0, spread: 26.0),
+        Crystals(at: 840.0, side: Right, offset: 34.0, height: 48.0, spread: 28.0),
+        Ring(at: 700.0, clearance: 6.0, tilt: 10.0),
+        Ring(at: 900.0, clearance: 6.0, tilt: -10.0),
+        Grove(at: 1080.0, side: Left, offset: 30.0, length: 140.0, depth: 80.0, height: 26.0),
+        Grove(at: 1100.0, side: Right, offset: 40.0, length: 120.0, depth: 80.0, height: 26.0),
+        Crystals(at: 1250.0, side: Left, offset: 12.0, height: 36.0, spread: 24.0),
+        Crystals(at: 1340.0, side: Left, offset: 30.0, height: 56.0, spread: 30.0),
+        Crystals(at: 1480.0, side: Right, offset: 14.0, height: 40.0, spread: 24.0),
+        Crystals(at: 1530.0, side: Left, offset: 12.0, height: 34.0, spread: 22.0),
+        Grove(at: 1620.0, side: Right, offset: 30.0, length: 160.0, depth: 90.0, height: 28.0),
+        Grove(at: 1760.0, side: Left, offset: 30.0, length: 160.0, depth: 90.0, height: 28.0),
+        Pylon(at: 1700.0, side: Right, offset: 2.0, height: 24.0),
+        Pylon(at: 1880.0, side: Left, offset: 2.0, height: 24.0),
+        Crystals(at: 2020.0, side: Left, offset: 14.0, height: 38.0, spread: 24.0),
+        Grove(at: 2100.0, side: Left, offset: 10.0, length: 200.0, depth: 80.0, height: 24.0),
+        Grove(at: 2130.0, side: Right, offset: 10.0, length: 180.0, depth: 80.0, height: 22.0),
+        Billboard(at: 2160.0, side: Right, offset: 4.0, width: 14.0, height: 6.0),
+        Ring(at: 2240.0, clearance: 6.0, tilt: 20.0),
+        Skyline(at: 2380.0, side: Left, offset: 40.0, length: 240.0, depth: 90.0, height: 50.0),
+        Tower(at: 2470.0, side: Right, offset: 6.0, height: 54.0, width: 16.0, depth: 16.0),
+        Billboard(at: 2620.0, side: Left, offset: 3.0, width: 14.0, height: 6.0),
+        Billboard(at: 2700.0, side: Right, offset: 3.0, width: 14.0, height: 6.0),
+        Pylon(at: 2740.0, side: Left, offset: 2.0, height: 22.0),
+        Skyline(at: 2700.0, side: Left, offset: 30.0, length: 240.0, depth: 90.0, height: 44.0),
+        Facade(at: 2860.0, side: Right, offset: 4.0, length: 90.0, height: 20.0),
+        Ring(at: 2960.0, clearance: 6.0, tilt: -15.0),
     ],
 )

@@ -17,6 +17,7 @@ mod net;
 mod nickname;
 mod prediction;
 mod preferences;
+mod palette;
 mod quality;
 mod race;
 mod reconnect;

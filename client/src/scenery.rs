@@ -25,6 +25,7 @@ use project_racing_sim::track::{Track, TrackPoint};
 use crate::city::Landmarks;
 use crate::dice::{Dice, seed};
 use crate::geometry::{Frame, Geometry};
+use crate::palette::{with_zone, zone};
 use crate::track::{NEON_BLUE, SLAB, WALL_HEIGHT, WALL_THICKNESS};
 use crate::world;
 
@@ -56,32 +57,34 @@ pub(crate) const ABYSS: f32 = -40.0;
 const LIGHTS_SEED: u64 = 0x11_6475;
 /// The share of towers with windows lit here and there, rather than a band of light round every
 /// floor.
-const WINDOWED: f32 = 0.55;
+const WINDOWED: f32 = 0.85;
 /// How far apart the windows of a face are across it, in meters, and how much of that a window
 /// takes; how much of a floor's height a window takes.
 const WINDOW_PITCH: f32 = 2.6;
 const WINDOW_WIDTH: f32 = 0.42;
 const WINDOW_HEIGHT: f32 = 0.34;
 /// How many of a windowed tower's windows are lit, at least and at most.
-const WINDOWS_LIT: (f32, f32) = (0.2, 0.5);
+const WINDOWS_LIT: (f32, f32) = (0.35, 0.75);
 /// The light in the windows: the warm light of homes, the cool light of offices, and now and then
 /// a colored one. Saturated, or a lit window reads as a gray tile; dimmer than the road's neon, so
 /// the city stays behind the road and only the brightest windows bloom a little.
 const WINDOW_LIGHTS: [Color; 4] = [
-    Color::linear_rgb(0.66, 0.3, 0.06),
-    Color::linear_rgb(0.24, 0.4, 0.7),
-    Color::linear_rgb(0.03, 0.45, 0.62),
-    Color::linear_rgb(0.6, 0.04, 0.34),
+    Color::linear_rgb(0.95, 0.42, 0.08),
+    Color::linear_rgb(0.32, 0.55, 1.0),
+    Color::linear_rgb(0.04, 0.8, 0.85),
+    Color::linear_rgb(1.0, 0.06, 0.5),
 ];
 /// A windowed tower's windows are mostly in its own tone, one of the first two lights, and this
 /// share of them in any of the four.
-const WINDOWS_ODD: f32 = 0.15;
+const WINDOWS_ODD: f32 = 0.35;
 /// The neon round the top of a tower: the road's blue on most of them, and on a few the magenta or
 /// the teal of the neon shapes in the sky, by weight.
-const CROWNS: [(Color, u32); 3] = [
-    (NEON_BLUE, 10),
-    (Color::srgb(1.0, 0.25, 0.65), 2),
-    (Color::srgb(0.15, 0.95, 0.8), 2),
+const CROWNS: [(Color, u32); 5] = [
+    (NEON_BLUE, 4),
+    (Color::srgb(1.0, 0.25, 0.65), 3),
+    (Color::srgb(0.15, 0.95, 0.8), 3),
+    (Color::srgb(0.62, 0.28, 1.0), 2),
+    (Color::srgb(1.0, 0.55, 0.08), 2),
 ];
 /// Most towers at least this tall over the road's level carry a warning light on their roof.
 const BEACON_TALL: f32 = 30.0;
@@ -155,6 +158,8 @@ const RING_BAND: f32 = 2.2;
 const RING_BAND_OUT: f32 = 1.4;
 const RING_PIECES: usize = 60;
 const RING_DASH: usize = 4;
+/// How thick the line round the outer rim of a ring's band is, in meters.
+const RING_RIM: f32 = 0.45;
 /// A ring's colors, picked by where it stands: the magenta and the teal of the sky, and the road's
 /// blue.
 const RING_COLORS: [Color; 3] = [
@@ -173,12 +178,17 @@ const CANOPY_SHADES: [Color; 3] = [
     Color::srgb(0.04, 0.085, 0.05),
 ];
 const TREE_SPACING: (f32, f32) = (7.0, 12.0);
-const TREE_GLOWS: [(Color, u32); 4] = [
-    (Color::srgb(0.2, 1.0, 0.45), 8),
-    (Color::srgb(0.1, 0.9, 0.85), 6),
-    (Color::srgb(1.0, 0.3, 0.75), 1),
-    (Color::srgb(1.0, 0.72, 0.2), 1),
+const TREE_GLOWS: [(Color, u32); 5] = [
+    (Color::srgb(0.2, 1.0, 0.45), 6),
+    (Color::srgb(0.1, 0.9, 0.85), 5),
+    (Color::srgb(1.0, 0.3, 0.75), 3),
+    (Color::srgb(1.0, 0.72, 0.2), 2),
+    (Color::srgb(0.6, 0.35, 1.0), 2),
 ];
+/// How thick the light lining each tier of a tree is, in meters, and how much of its glow tints
+/// its crown.
+const TREE_LINE: f32 = 0.22;
+const CANOPY_TINT: f32 = 0.12;
 /// How many tiers a tree's crown has, and how far a tree must stand from any part of the road, in
 /// meters from the outer face of its wall.
 const TREE_TIERS: usize = 3;
@@ -217,7 +227,8 @@ pub fn build(
         .flat_map(|prop| ground_of(track, prop))
         .collect();
     for prop in scenery {
-        match *prop {
+        // Every prop wears the neon of the zone of the lap it stands in (see `palette.rs`).
+        with_zone(track, prop.at(), || match *prop {
             Prop::Gantry {
                 at,
                 clearance,
@@ -382,7 +393,7 @@ pub fn build(
                 Vec3::new(length, height, depth),
                 &mut landmarks,
             ),
-        }
+        });
     }
     landmarks
 }
@@ -585,7 +596,7 @@ fn gantry(
             &frame,
             Vec3::new(-half_depth - 0.06, foot + 2.2, inner - 0.06),
             Vec3::new(half_depth + 0.06, foot + 3.0, outer + 0.06),
-            NEON_BLUE,
+            zone(),
         );
     }
 
@@ -601,13 +612,13 @@ fn gantry(
         &frame,
         Vec3::new(-half_depth * 0.7, beam - 0.3, -span),
         Vec3::new(half_depth * 0.7, beam, span),
-        NEON_BLUE,
+        zone(),
     );
     neon.block(
         &frame,
         Vec3::new(-half_depth - 0.08, beam + 0.35, -span),
         Vec3::new(-half_depth + 0.1, beam + GANTRY_BEAM - 0.35, span),
-        NEON_BLUE,
+        zone(),
     );
 }
 
@@ -636,7 +647,7 @@ fn pylon(lit: &mut Geometry, neon: &mut Geometry, frame: &Frame, height: f32) {
             frame,
             Vec3::new(-ring, base, half - ring),
             Vec3::new(ring, base + 0.25, half + ring),
-            NEON_BLUE,
+            zone(),
         );
     }
     let cap = half * PYLON_TAPER;
@@ -644,7 +655,7 @@ fn pylon(lit: &mut Geometry, neon: &mut Geometry, frame: &Frame, height: f32) {
         frame,
         Vec3::new(-cap, height, half - cap),
         Vec3::new(cap, height + 0.5, half + cap),
-        NEON_BLUE,
+        zone(),
     );
 }
 
@@ -699,7 +710,7 @@ fn grandstand(
             &frames,
             &[Vec2::new(front, height), Vec2::new(front + 0.45, height)],
             Vec2::new(front + 0.2, height - 1.0),
-            NEON_BLUE,
+            zone(),
         );
     }
 
@@ -742,7 +753,7 @@ fn grandstand(
             frame,
             Vec3::new(-0.78, top + 0.8, middle - 0.78),
             Vec3::new(0.78, top + 1.0, middle + 0.78),
-            NEON_BLUE,
+            zone(),
         );
         landmarks
             .searchlights
@@ -798,7 +809,7 @@ fn billboard(lit: &mut Geometry, neon: &mut Geometry, frame: &Frame, width: f32,
             Vec3::new(half, height, 0.32),
         ),
     ] {
-        neon.block(frame, from, to, NEON_BLUE);
+        neon.block(frame, from, to, zone());
     }
 
     let (bottom, top) = (panel + edge * 1.6, height - edge * 1.6);
@@ -813,7 +824,7 @@ fn billboard(lit: &mut Geometry, neon: &mut Geometry, frame: &Frame, width: f32,
                 Vec3::new(start, bottom, 0.2),
                 Vec3::new(start + lean, top, 0.2),
                 edge * 0.8,
-                NEON_BLUE,
+                zone(),
             );
         }
     }
@@ -873,7 +884,7 @@ fn chevrons(
                 Vec3::new(-0.22, middle + rise, tail),
                 Vec3::new(-0.22, middle, tip),
                 CHEVRON_BAR,
-                NEON_BLUE,
+                zone(),
             );
         }
     }
@@ -902,14 +913,14 @@ fn monolith(lit: &mut Geometry, neon: &mut Geometry, frame: &Frame, height: f32,
         Vec3::new(0.0, height * 0.06, 0.0),
         Vec3::new(0.0, height * 0.94, 0.0),
         width * 0.06,
-        NEON_BLUE,
+        zone(),
     );
     let cap = half * 0.4;
     neon.block(
         frame,
         Vec3::new(-cap, height, depth / 2.0 - cap),
         Vec3::new(cap, height + 0.6, depth / 2.0 + cap),
-        NEON_BLUE,
+        zone(),
     );
 }
 
@@ -1071,7 +1082,10 @@ impl Lighting {
                 roll = roll.saturating_sub(*weight);
                 found
             })
-            .map_or(NEON_BLUE, |(color, _)| *color);
+            .map_or(zone(), |(color, _)| {
+                // The road's blue stands for the neon of the zone the tower stands in.
+                if *color == NEON_BLUE { zone() } else { *color }
+            });
         Self {
             windows,
             crown,
@@ -1382,7 +1396,7 @@ fn facade(
             &frames,
             &[Vec2::new(out, height - 0.4), Vec2::new(out, height)],
             Vec2::new(inside, height - 0.2),
-            NEON_BLUE,
+            zone(),
         );
     }
     for frame in frames.iter().step_by(FACADE_MULLIONS) {
@@ -1529,7 +1543,7 @@ fn tunnel(
                 ),
             ]
             .map(|corner| corner - behind * 0.05);
-            neon.quad_facing_away(light, middle + behind, NEON_BLUE);
+            neon.quad_facing_away(light, middle + behind, zone());
         }
         for (near, far) in strips() {
             let reach = inner(&point);
@@ -1550,7 +1564,7 @@ fn tunnel(
                 place(&point, l0, under(&point, l0) + TUNNEL_RING_WIDTH),
             ]
             .map(|corner| corner - behind * 0.05);
-            neon.quad_facing_away(light, middle + behind, NEON_BLUE);
+            neon.quad_facing_away(light, middle + behind, zone());
         }
     }
 
@@ -1574,7 +1588,7 @@ fn tunnel(
                 place(&a, lateral(&a), under(&a, lateral(&a))),
             ];
             let outside = place(&a, side * outer(&a), low(&a));
-            neon.quad_facing_away(corners, outside, NEON_BLUE);
+            neon.quad_facing_away(corners, outside, zone());
         }
         for (near, far) in strips() {
             let lower = |point: &TrackPoint, lateral: f32| under(point, lateral) - 2.0 * TUNNEL_GAP;
@@ -1586,7 +1600,7 @@ fn tunnel(
                 place(&b, across(near, rb), lower(&b, across(near, rb))),
             ];
             let middle = corners.iter().copied().sum::<Vec3>() / 4.0;
-            neon.quad_facing_away(corners, middle + Vec3::Y, NEON_BLUE);
+            neon.quad_facing_away(corners, middle + Vec3::Y, zone());
         }
     }
 }
@@ -1636,6 +1650,10 @@ fn ring(
             RING_BAND,
             STRUCTURE,
         );
+        // A thin line of light round the band's outer rim, seen from any side (v1.0.0-rc.51): from
+        // the side, the band hid the tube inside it and the ring read as a dark arch.
+        let rim = band + RING_BAND / 2.0;
+        neon.bar(&frame, on_circle(from, rim), on_circle(to, rim), RING_RIM, color);
         if piece % (RING_DASH + 1) != RING_DASH {
             neon.bar(
                 &frame,
@@ -1710,8 +1728,9 @@ fn tree(lit: &mut Geometry, neon: &mut Geometry, frame: &Frame, width: f32, heig
         DARK,
         TRUNK,
     );
-    let shade = CANOPY_SHADES[dice.below(CANOPY_SHADES.len())];
     let glow = weighted(&TREE_GLOWS, &mut dice);
+    // The crown tinted by its own glow, so a tree shows its color and not only its outline.
+    let shade = mix(CANOPY_SHADES[dice.below(CANOPY_SHADES.len())], glow, CANOPY_TINT);
     let spin = dice.range(0.0, std::f32::consts::FRAC_PI_2);
     let square = |radius: f32, y: f32, turn: f32| {
         [0.0_f32, 1.0, 2.0, 3.0].map(|corner| {
@@ -1732,17 +1751,14 @@ fn tree(lit: &mut Geometry, neon: &mut Geometry, frame: &Frame, width: f32, heig
             shade,
             shade,
         );
-        // Only the lowest tier is lined: enough to light the wood, at a third of the triangles.
-        if tier > 0 {
-            continue;
-        }
+        // Every tier lined, so the wood reads as a wood of light from afar (v1.0.0-rc.51).
         let edge = square(radius * 1.02, base, turn);
         for corner in 0..4 {
             neon.bar(
                 &Frame::new(Vec3::ZERO, Vec3::X, Vec3::Z),
                 edge[corner],
                 edge[(corner + 1) % 4],
-                0.12,
+                TREE_LINE,
                 glow,
             );
         }
@@ -1755,6 +1771,11 @@ fn tree(lit: &mut Geometry, neon: &mut Geometry, frame: &Frame, width: f32, heig
         middle + Vec3::new(cap, tip + cap, cap),
         glow,
     );
+}
+
+/// `from` moved `share` of the way toward `to`, in linear light.
+fn mix(from: Color, to: Color, share: f32) -> Color {
+    Color::LinearRgba(from.to_linear() * (1.0 - share) + to.to_linear() * share)
 }
 
 /// One of `choices` by weight.

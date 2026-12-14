@@ -8,6 +8,7 @@
 //! whatever the light.
 
 mod girders;
+mod lamps;
 mod markings;
 mod piers;
 
@@ -277,6 +278,7 @@ fn track_meshes(track: &Track, props: &[Prop], detail: Detail) -> TrackMeshes {
     girders::girders(&mut lit, &mut neon, track);
     markings::checkpoints(&mut neon, &mut glow, track);
     markings::wall_light(&mut glow, track);
+    lamps::lamps(&mut lit, &mut neon, track);
     let mut scenery = Geometry::default();
     piers::piers(&mut scenery, &mut neon, track);
     piers::keel_lines(&mut neon, track);
@@ -339,7 +341,7 @@ fn underside(geometry: &mut Geometry, track: &Track) {
     });
 }
 
-/// Walls striped dark gray and neon blue. They stand on the road edge, and their outer face goes
+/// Walls striped dark gray and the neon of their zone (see `palette.rs`). They stand on the road edge, and their outer face goes
 /// down past it to the underside of the road, so the raised edge of a banked turn looks solid from
 /// outside.
 fn walls(lit: &mut Geometry, neon: &mut Geometry, track: &Track) {
@@ -354,7 +356,7 @@ fn walls(lit: &mut Geometry, neon: &mut Geometry, track: &Track) {
             let (geometry, color) = if (distance / WALL_STRIPE) as usize % 2 == 0 {
                 (&mut *lit, WALL_DARK)
             } else {
-                (&mut *neon, NEON_BLUE)
+                (&mut *neon, crate::palette::zone_neon(track, distance))
             };
             // The road edge, which a bottleneck brings in toward the centerline.
             let inner = |point: TrackPoint| side * point.half_width;
@@ -417,7 +419,7 @@ fn center_dashes(geometry: &mut Geometry, track: &Track) {
                 on_road(track, b, -half, MARKING_HEIGHT),
                 on_road(track, b, half, MARKING_HEIGHT),
             ];
-            geometry.quad_facing_up(corners, NEON_BLUE);
+            geometry.quad_facing_up(corners, crate::palette::zone_neon(track, start));
         }
     }
 }

@@ -9,7 +9,7 @@
 use bevy::prelude::*;
 use project_racing_sim::track::{Track, TrackPoint};
 
-use super::{NEON_BLUE, SLAB, WALL_DARK, WALL_HEIGHT, WALL_STRIPE, WALL_THICKNESS, beside};
+use super::{SLAB, WALL_DARK, WALL_HEIGHT, WALL_STRIPE, WALL_THICKNESS, beside};
 use crate::geometry::{Frame, Geometry};
 use crate::world;
 
@@ -63,7 +63,7 @@ pub(super) fn girders(lit: &mut Geometry, neon: &mut Geometry, track: &Track) {
                 let (geometry, color) = if (distance / WALL_STRIPE) as usize % 2 == 0 {
                     (&mut *lit, WALL_DARK)
                 } else {
-                    (&mut *neon, NEON_BLUE)
+                    (&mut *neon, crate::palette::zone_neon(track, distance))
                 };
                 geometry.solid(
                     ring(|base| base + WALL_HEIGHT - CHORD),

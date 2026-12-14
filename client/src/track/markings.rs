@@ -14,7 +14,7 @@ use bevy::prelude::*;
 use project_racing_sim::track::Track;
 
 use super::{
-    MARKING, MARKING_HEIGHT, NEON_BLUE, SLAB, WALL_DARK, WALL_STRIPE, for_each_road_segment,
+    MARKING, MARKING_HEIGHT, SLAB, WALL_DARK, WALL_STRIPE, for_each_road_segment,
     on_road,
 };
 use crate::geometry::Geometry;
@@ -396,7 +396,7 @@ fn world_direction(direction: Vec2) -> Vec3 {
     crate::world::direction(direction)
 }
 
-/// A pool of blue light on the road at the foot of every neon stripe of the walls, brightest at
+/// A pool of the walls' neon light on the road at the foot of every neon stripe of the walls, brightest at
 /// the wall and in the middle of the stripe, fading out across the road and toward its ends.
 pub(super) fn wall_light(glow: &mut Geometry, track: &Track) {
     // The walls' neon stripes are the odd ones, counted from the start line.
@@ -417,7 +417,7 @@ pub(super) fn wall_light(glow: &mut Geometry, track: &Track) {
                 }
                 // Past the end of the stripe, the next one starts dark.
                 let share = if neon(at) { along(at) } else { 0.0 };
-                NEON_BLUE.with_alpha(POOL_ALPHA * share)
+                crate::palette::zone_neon(track, at).with_alpha(POOL_ALPHA * share)
             });
             let dark = near.with_alpha(0.0);
             glow.quad_shaded(
