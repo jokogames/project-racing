@@ -3862,7 +3862,10 @@ mod tests {
         // rather than 36, and a drift comes out sooner.
         // Since v1.0.0-rc.48 the car is a tenth faster on the same drift radius, so the path turns
         // a little further in the same time: 35.1 degrees at half a second rather than 32.6.
-        for (seconds, body, path) in [(0.1, 11.4, 4.4), (0.25, 26.4, 17.2), (0.5, 39.9, 35.1)] {
+        // The same version pivots the body more clearly (`drift_angle` 60, `drift_swing_acceleration`
+        // 340, `drift_swing_rate` 125, `drift_kick_swing` 170): 14.9 degrees out at a tenth of a
+        // second rather than 11.4, 32.1 at a quarter rather than 26.4, the path unchanged.
+        for (seconds, body, path) in [(0.1, 14.9, 4.4), (0.25, 32.1, 17.2), (0.5, 44.6, 35.1)] {
             let (b, p) = drift(3, seconds);
             near(&format!("tapped, body at {seconds} s"), b, body, 2.0);
             near(&format!("tapped, path at {seconds} s"), p, path, 2.0);
@@ -3871,7 +3874,7 @@ mod tests {
         // Held, since v0.1.78: calmer than it was (94 degrees at 1 s), the body settling at 36
         // degrees instead of 55, no speed lost, and charging 1.7 times faster than a tap.
         near("held, path at 1 s", drift(usize::MAX, 1.0).1, 75.9, 3.0);
-        near("held, body at 1 s", drift(usize::MAX, 1.0).0, 26.6, 2.0);
+        near("held, body at 1 s", drift(usize::MAX, 1.0).0, 29.0, 2.0);
         let held_for = |hold: usize| {
             let mut car = fast();
             let speed = car.velocity.length();
@@ -3898,7 +3901,7 @@ mod tests {
         // Since v1.0.0-rc.37 the car turns in a little quicker (`yaw_acceleration` 480 and
         // `steering_rate` 20, docs/simulation.md#the-phone-calibrated), so a drift broken into
         // has turned 33.6 degrees by half a second rather than 31.2.
-        for (seconds, body, path) in [(0.5, 20.3, 33.6), (0.75, 38.0, 52.6)] {
+        for (seconds, body, path) in [(0.5, 29.1, 33.6), (0.75, 44.2, 52.6)] {
             let (b, p) = drift(0, seconds);
             near(&format!("broken into, body at {seconds} s"), b, body, 2.0);
             near(&format!("broken into, path at {seconds} s"), p, path, 2.0);
@@ -3948,7 +3951,7 @@ mod tests {
         near(
             "carried over, seconds",
             ticks_over as f32 * TICK_SECONDS,
-            0.63,
+            0.55,
             0.04,
         );
         let off = off.into_inner();
