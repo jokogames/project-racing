@@ -236,6 +236,7 @@ fn settings(name: &str, min_players: u8, max_players: u8) -> LobbySettings {
         min_players,
         max_players,
         bots: 0,
+        tuning: Vec::new(),
     }
 }
 
@@ -780,8 +781,8 @@ async fn a_chosen_look_is_seen_in_the_lobby() {
         paint: 7,
         neon: 3,
         horn: 1,
-        trail: 1,
-        trail_color: 2,
+        mark_style: 1,
+        mark_glow: 2,
         turbo: 2,
         mark_color: 3,
     };
@@ -798,8 +799,8 @@ async fn a_chosen_look_is_seen_in_the_lobby() {
         paint: 250,
         neon: 250,
         horn: 1,
-        trail: 1,
-        trail_color: 2,
+        mark_style: 1,
+        mark_glow: 2,
         turbo: 2,
         mark_color: 3,
     };
@@ -813,9 +814,10 @@ async fn a_chosen_look_is_seen_in_the_lobby() {
         .iter()
         .map(|player| player.look)
         .collect::<Vec<_>>();
-    // Out of range brought back in, and what a new player has not unlocked put back to the free one.
+    // Out of range brought back in, and what a new player has not unlocked put back to the free one
+    // (everything open in open testing, since v1.0.0-rc.54).
     assert!(
-        seen.contains(&project_racing_protocol::rewards::allowed(wild, 0)),
+        seen.contains(&project_racing_protocol::rewards::shown(wild, 0)),
         "{seen:?}"
     );
 }

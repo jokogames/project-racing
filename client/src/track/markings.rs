@@ -14,8 +14,7 @@ use bevy::prelude::*;
 use project_racing_sim::track::Track;
 
 use super::{
-    MARKING, MARKING_HEIGHT, SLAB, WALL_DARK, WALL_STRIPE, for_each_road_segment,
-    on_road,
+    MARKING, MARKING_HEIGHT, SLAB, WALL_DARK, WALL_STRIPE, for_each_road_segment, on_road,
 };
 use crate::geometry::Geometry;
 

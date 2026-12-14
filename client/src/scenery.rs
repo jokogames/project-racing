@@ -1653,7 +1653,13 @@ fn ring(
         // A thin line of light round the band's outer rim, seen from any side (v1.0.0-rc.51): from
         // the side, the band hid the tube inside it and the ring read as a dark arch.
         let rim = band + RING_BAND / 2.0;
-        neon.bar(&frame, on_circle(from, rim), on_circle(to, rim), RING_RIM, color);
+        neon.bar(
+            &frame,
+            on_circle(from, rim),
+            on_circle(to, rim),
+            RING_RIM,
+            color,
+        );
         if piece % (RING_DASH + 1) != RING_DASH {
             neon.bar(
                 &frame,
@@ -1680,7 +1686,15 @@ fn grove(
     landmarks: &mut Landmarks,
 ) {
     let (length, tallest, depth) = (size.x, size.y, size.z);
-    let mut dice = Dice::new(seed(&[at, side.sign(), offset, length, depth, tallest, 7.0]));
+    let mut dice = Dice::new(seed(&[
+        at,
+        side.sign(),
+        offset,
+        length,
+        depth,
+        tallest,
+        7.0,
+    ]));
     let clearance = GROVE_CLEARANCE.min(offset);
     let mut out = 0.0;
     while out < depth {
@@ -1716,7 +1730,14 @@ fn grove(
 /// One tree of a grove, `width` across and `height` tall, its frame at the middle of the face that
 /// looks at the road: a trunk out of the dark, and a crown of tiers narrowing as they rise, the
 /// lowest lined with light round its edge and the whole tipped with a point of light.
-fn tree(lit: &mut Geometry, neon: &mut Geometry, frame: &Frame, width: f32, height: f32, seed: u64) {
+fn tree(
+    lit: &mut Geometry,
+    neon: &mut Geometry,
+    frame: &Frame,
+    width: f32,
+    height: f32,
+    seed: u64,
+) {
     let mut dice = Dice::new(seed);
     let half = width / 2.0;
     let middle = Vec3::new(0.0, 0.0, half);
@@ -1730,7 +1751,11 @@ fn tree(lit: &mut Geometry, neon: &mut Geometry, frame: &Frame, width: f32, heig
     );
     let glow = weighted(&TREE_GLOWS, &mut dice);
     // The crown tinted by its own glow, so a tree shows its color and not only its outline.
-    let shade = mix(CANOPY_SHADES[dice.below(CANOPY_SHADES.len())], glow, CANOPY_TINT);
+    let shade = mix(
+        CANOPY_SHADES[dice.below(CANOPY_SHADES.len())],
+        glow,
+        CANOPY_TINT,
+    );
     let spin = dice.range(0.0, std::f32::consts::FRAC_PI_2);
     let square = |radius: f32, y: f32, turn: f32| {
         [0.0_f32, 1.0, 2.0, 3.0].map(|corner| {
@@ -1848,8 +1873,7 @@ fn crystals(
             [0.0_f32, 1.0, 2.0, 3.0].map(|corner| {
                 let angle = spin + corner * std::f32::consts::FRAC_PI_2;
                 frame.point(
-                    base + axis * along
-                        + (across * angle.cos() + other * angle.sin()) * radius,
+                    base + axis * along + (across * angle.cos() + other * angle.sin()) * radius,
                 )
             })
         };
@@ -1885,7 +1909,8 @@ fn cliff(
     let last = frames.len() - 1;
     let crest: Vec<f32> = (0..frames.len())
         .map(|index| {
-            let near = |step: isize| rolled[(index as isize + step).clamp(0, last as isize) as usize];
+            let near =
+                |step: isize| rolled[(index as isize + step).clamp(0, last as isize) as usize];
             let smooth = (near(-1) + 2.0 * near(0) + near(1)) / 4.0;
             let ends = (index.min(last - index) as f32 / 3.0).min(1.0);
             height * smooth * (0.4 + 0.6 * ends)
@@ -1955,7 +1980,8 @@ fn cliff(
         let mut along = dice.range(-1.0, 1.0);
         while top > 1.0 {
             let drop = dice.range(2.0, 5.0).min(top);
-            let next = (along + dice.range(-1.4, 1.4)).clamp(-SWEEP_SECTION / 2.0, SWEEP_SECTION / 2.0);
+            let next =
+                (along + dice.range(-1.4, 1.4)).clamp(-SWEEP_SECTION / 2.0, SWEEP_SECTION / 2.0);
             neon.bar(
                 frame,
                 Vec3::new(along, top, -PROUD),

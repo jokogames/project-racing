@@ -1,5 +1,11 @@
-//! The garage: where the player picks their car, paints it, and chooses its trail, its drift marks,
-//! its turbo and its horn.
+//! The garage: where the player picks their car, paints it, and chooses its drift marks, its turbo
+//! and its horn.
+//!
+//! Laid out anew again in v1.0.0-rc.54 (the user's word "Essaie une autre ergonomie pour le
+//! garage"; the trail gone the same day): a rail down the left holds the title and the tabs one
+//! under the other, each saying what it has chosen, with DONE at its foot; a drawer on the right
+//! holds the open tab's choices; the car turns between them. What follows describes the showroom
+//! of v1.0.0-rc.24 it grew from.
 //!
 //! Laid out anew in v1.0.0-rc.24 (the user's word on 2026-11-30, "repense complètement le garage",
 //! and their choice of a showroom with tabs): the car stands large in the middle on a lit podium,
@@ -25,7 +31,7 @@ use bevy::ui::auto_directional_navigation::AutoDirectionalNavigation;
 use bevy::ui_widgets::{Activate, Button};
 use project_racing_protocol::rewards::{self, Reward};
 use project_racing_protocol::{
-    CAR_HORNS, CAR_MARK_COLORS, CAR_MODELS, CAR_NEONS, CAR_PAINTS, CAR_TRAIL_COLORS, CAR_TRAILS,
+    CAR_HORNS, CAR_MARK_COLORS, CAR_MARK_GLOWS, CAR_MARK_STYLES, CAR_MODELS, CAR_NEONS, CAR_PAINTS,
     CAR_TURBOS, CarLook,
 };
 
@@ -33,7 +39,7 @@ use super::navigation::{MenuInput, PointerLeads};
 use super::safe_area::SafePadding;
 use super::theme::{self, Fonts};
 use super::touch::Touchscreen;
-use super::widgets::{ButtonKind, button, button_of_size, hint, hint_row, panel};
+use super::widgets::{ButtonKind, button, hint, panel};
 use crate::car_model::{CarModel, NEONS, PAINTS};
 use crate::lobby::PlayerProgress;
 use crate::net::Network;
@@ -44,11 +50,12 @@ use crate::settings::Script;
 use crate::skid_marks::{self, SkidMaterial};
 use crate::sound::Sounds;
 use crate::sound::horn::HORNS;
-use crate::trail::{self, Effect, TRAIL_COLORS, TRAILS, TrailMaterial};
 
 /// Where the car stands in front of the garage's camera (`backdrop.rs`), which looks down on it: in
 /// the middle, on its podium, in the space between the title and the panel of tabs.
-const PREVIEW_AT: Vec3 = Vec3::new(0.0, 0.5, -8.0);
+/// A little left of the middle since v1.0.0-rc.54, the drawer on the right being wider than the
+/// rail on the left.
+const PREVIEW_AT: Vec3 = Vec3::new(-0.9, 0.5, -8.0);
 /// A phone's screen is short and its panel takes more of it: the car stands higher and further.
 const PREVIEW_AT_PHONE: Vec3 = Vec3::new(0.0, 1.3, -9.5);
 /// The podium's radius and thickness, in meters.
@@ -81,6 +88,7 @@ impl Plugin for GaragePlugin {
                     style_tabs,
                     style_tiles,
                     show_info,
+                    show_tab_values,
                     show_level,
                     show_preview,
                     drag_preview,
@@ -98,27 +106,18 @@ impl Plugin for GaragePlugin {
 enum Tab {
     Car,
     Paint,
-    Trail,
     Marks,
     Turbo,
     Horn,
 }
 
 impl Tab {
-    const ALL: [Tab; 6] = [
-        Tab::Car,
-        Tab::Paint,
-        Tab::Trail,
-        Tab::Marks,
-        Tab::Turbo,
-        Tab::Horn,
-    ];
+    const ALL: [Tab; 5] = [Tab::Car, Tab::Paint, Tab::Marks, Tab::Turbo, Tab::Horn];
 
     fn label(self) -> &'static str {
         match self {
             Tab::Car => "CAR",
             Tab::Paint => "PAINT",
-            Tab::Trail => "TRAIL",
             Tab::Marks => "MARKS",
             Tab::Turbo => "TURBO",
             Tab::Horn => "HORN",
@@ -130,8 +129,11 @@ impl Tab {
         match self {
             Tab::Car => &[("MODEL", Part::Model)],
             Tab::Paint => &[("BODY", Part::Paint), ("NEON", Part::Neon)],
-            Tab::Trail => &[("STYLE", Part::Trail), ("COLOR", Part::TrailColor)],
-            Tab::Marks => &[("DRIFT MARKS", Part::MarkColor)],
+            Tab::Marks => &[
+                ("STYLE", Part::MarkStyle),
+                ("GLOW", Part::MarkGlow),
+                ("COLOR", Part::MarkColor),
+            ],
             Tab::Turbo => &[("TURBO", Part::Turbo)],
             Tab::Horn => &[("HORN", Part::Horn)],
         }
@@ -152,8 +154,9 @@ enum Part {
     Model,
     Paint,
     Neon,
-    Trail,
-    TrailColor,
+    /// The drift marks' style and glow (since v1.0.0-rc.54, the trail and its color before).
+    MarkStyle,
+    MarkGlow,
     MarkColor,
     Horn,
     /// The turbo skin (since v0.1.10).
@@ -167,8 +170,8 @@ impl Part {
             Part::Model => CAR_MODELS,
             Part::Paint => CAR_PAINTS,
             Part::Neon => CAR_NEONS,
-            Part::Trail => CAR_TRAILS,
-            Part::TrailColor => CAR_TRAIL_COLORS,
+            Part::MarkStyle => CAR_MARK_STYLES,
+            Part::MarkGlow => CAR_MARK_GLOWS,
             Part::MarkColor => CAR_MARK_COLORS,
             Part::Horn => CAR_HORNS,
             Part::Turbo => CAR_TURBOS,
@@ -177,17 +180,13 @@ impl Part {
 
     /// Whether its tiles are color swatches rather than names.
     fn is_palette(self) -> bool {
-        matches!(
-            self,
-            Part::Paint | Part::Neon | Part::TrailColor | Part::MarkColor
-        )
+        matches!(self, Part::Paint | Part::Neon | Part::MarkColor)
     }
 
     /// The reward `value` is, if the part holds things to win.
     fn reward(self, value: u8) -> Option<Reward> {
         match self {
             Part::Model => Some(Reward::Car(value)),
-            Part::Trail => Some(Reward::Trail(value)),
             Part::Horn => Some(Reward::Horn(value)),
             Part::Turbo => Some(Reward::Turbo(value)),
             Part::MarkColor => Some(Reward::MarkColor(value)),
@@ -200,8 +199,8 @@ impl Part {
             Part::Model => look.model,
             Part::Paint => look.paint,
             Part::Neon => look.neon,
-            Part::Trail => look.trail,
-            Part::TrailColor => look.trail_color,
+            Part::MarkStyle => look.mark_style,
+            Part::MarkGlow => look.mark_glow,
             Part::MarkColor => look.mark_color,
             Part::Horn => look.horn,
             Part::Turbo => look.turbo,
@@ -213,8 +212,8 @@ impl Part {
             Part::Model => &mut look.model,
             Part::Paint => &mut look.paint,
             Part::Neon => &mut look.neon,
-            Part::Trail => &mut look.trail,
-            Part::TrailColor => &mut look.trail_color,
+            Part::MarkStyle => &mut look.mark_style,
+            Part::MarkGlow => &mut look.mark_glow,
             Part::MarkColor => &mut look.mark_color,
             Part::Horn => &mut look.horn,
             Part::Turbo => &mut look.turbo,
@@ -229,8 +228,8 @@ impl Part {
             Part::Model => CarModel::of(value).name(),
             Part::Paint => PAINTS[index].0,
             Part::Neon => NEONS[index].0,
-            Part::Trail => TRAILS[index].0,
-            Part::TrailColor => TRAIL_COLORS[index].0,
+            Part::MarkStyle => skid_marks::MARK_STYLES[index].0,
+            Part::MarkGlow => skid_marks::MARK_GLOWS[index].0,
             Part::MarkColor => skid_marks::mark_color(value).0,
             Part::Horn => HORNS[index],
             Part::Turbo => crate::turbo_fx::TURBOS[index].name,
@@ -251,7 +250,6 @@ impl Part {
         match self {
             Part::Paint => PAINTS[index].1,
             Part::Neon => seen(NEONS[index].1),
-            Part::TrailColor => seen(TRAIL_COLORS[index].1),
             Part::MarkColor => seen(skid_marks::mark_color(value).1),
             _ => Color::NONE,
         }
@@ -261,13 +259,17 @@ impl Part {
 /// The level that unlocks `value` of `part`, when the player has not reached it.
 fn locked_until(part: Part, value: u8, xp: u32) -> Option<u32> {
     part.reward(value)
-        .filter(|reward| !rewards::is_unlocked(*reward, xp))
+        .filter(|reward| !rewards::available(*reward, xp))
         .map(rewards::unlock_level)
 }
 
 /// A tab's button.
 #[derive(Component)]
 struct TabButton(Tab);
+
+/// Under a tab's name on the rail, what it has chosen.
+#[derive(Component)]
+struct TabValue(Tab);
 
 /// Where the open tab's tiles go.
 #[derive(Component)]
@@ -295,9 +297,9 @@ struct LevelLine;
 #[derive(Component)]
 struct Card;
 
-/// The car on its podium, the look it is drawn in, and the meshes of its trail and marks.
+/// The car on its podium, the look it is drawn in, and the mesh of its marks.
 #[derive(Component)]
-struct Preview(CarLook, Handle<Mesh>, Handle<Mesh>);
+struct Preview(CarLook, Handle<Mesh>);
 
 fn xp_of(progress: &PlayerProgress) -> u32 {
     progress.xp.unwrap_or(0)
@@ -323,6 +325,9 @@ fn spawn_garage(
     // Touched, so the open tab's tiles are laid out again.
     tab.set_changed();
 
+    // A rail down the left: the title, the tabs one under the other with what each has chosen,
+    // the hints and DONE; the car in the middle; the drawer of choices on the right (since
+    // v1.0.0-rc.54).
     commands
         .spawn((
             DespawnOnExit(Screen::Garage),
@@ -330,151 +335,132 @@ fn spawn_garage(
             Node {
                 width: percent(100),
                 height: percent(100),
-                flex_direction: FlexDirection::Column,
+                flex_direction: FlexDirection::Row,
                 justify_content: JustifyContent::SpaceBetween,
-                align_items: AlignItems::Center,
-                padding: UiRect::axes(px(pick(32.0, 14.0)), px(pick(20.0, 8.0))),
+                align_items: AlignItems::Stretch,
+                padding: UiRect::axes(px(pick(32.0, 14.0)), px(pick(24.0, 8.0))),
+                column_gap: px(pick(24.0, 10.0)),
                 ..default()
             },
         ))
         .with_children(|root| {
-            // At the top: the title and the level on the left, DONE and the hints on the right.
-            root.spawn(Node {
-                width: percent(100),
-                justify_content: JustifyContent::SpaceBetween,
-                align_items: AlignItems::FlexStart,
-                ..default()
-            })
-            .with_children(|top| {
-                top.spawn(Node {
-                    flex_direction: FlexDirection::Column,
-                    row_gap: px(2),
-                    ..default()
-                })
-                .with_children(|title| {
-                    title.spawn((
-                        Text::new("GARAGE"),
-                        fonts.display(pick(46.0, 28.0)),
-                        TextColor(theme::TEXT),
-                        TextShadow {
-                            offset: Vec2::new(3.0, 3.0),
-                            color: theme::NEON.with_alpha(0.8),
-                        },
-                    ));
-                    title.spawn((
-                        LevelLine,
-                        Text::default(),
-                        fonts.caption(pick(13.0, 11.0)),
-                        theme::CAPTION_SPACING,
-                        TextColor(theme::TEXT_DIM),
-                    ));
-                });
-                top.spawn(Node {
-                    flex_direction: FlexDirection::Column,
-                    align_items: AlignItems::FlexEnd,
-                    row_gap: px(10),
-                    ..default()
-                })
-                .with_children(|right| {
-                    right
-                        .spawn(button(&fonts, ButtonKind::Primary, "DONE"))
-                        .insert(RelativeCursorPosition::default())
-                        .observe(done);
-                    right.spawn((
-                        Node {
-                            display: touchscreen.pick(Display::Flex, Display::None),
-                            ..default()
-                        },
-                        children![(
-                            hint_row(),
-                            children![
-                                hint(&fonts, "Q E", "LB RB", "Tab"),
-                                hint(&fonts, "Enter", "A", "Pick"),
-                                hint(&fonts, "Esc", "B", "Done"),
-                            ],
-                        )],
-                    ));
-                });
-            });
-
-            // At the bottom: the tabs, what is chosen, and the tiles.
             root.spawn((
                 Card,
                 RelativeCursorPosition::default(),
                 Node {
-                    width: percent(100),
-                    max_width: px(1080),
+                    width: px(pick(250.0, 170.0)),
                     flex_direction: FlexDirection::Column,
-                    padding: UiRect::axes(px(pick(20.0, 10.0)), px(pick(14.0, 8.0))),
-                    row_gap: px(pick(10.0, 6.0)),
+                    row_gap: px(pick(10.0, 5.0)),
+                    ..default()
+                },
+            ))
+            .with_children(|rail| {
+                rail.spawn((
+                    Text::new("GARAGE"),
+                    fonts.display(pick(46.0, 26.0)),
+                    TextColor(theme::TEXT),
+                    TextShadow {
+                        offset: Vec2::new(3.0, 3.0),
+                        color: theme::NEON.with_alpha(0.8),
+                    },
+                ));
+                rail.spawn((
+                    LevelLine,
+                    Text::default(),
+                    fonts.caption(pick(12.0, 10.0)),
+                    theme::CAPTION_SPACING,
+                    TextColor(theme::TEXT_DIM),
+                    Node {
+                        margin: UiRect::bottom(px(pick(14.0, 4.0))),
+                        ..default()
+                    },
+                ));
+                for tab in Tab::ALL {
+                    rail.spawn((
+                        button(&fonts, ButtonKind::Quiet, tab.label()),
+                        TabButton(tab),
+                    ))
+                    .insert(Node {
+                        width: percent(100),
+                        padding: UiRect::axes(px(pick(16.0, 9.0)), px(pick(10.0, 6.0))),
+                        flex_direction: FlexDirection::Column,
+                        align_items: AlignItems::FlexStart,
+                        row_gap: px(2),
+                        border: px(1.5).all(),
+                        border_radius: BorderRadius::all(px(theme::RADIUS_SMALL)),
+                        ..default()
+                    })
+                    .with_child((
+                        TabValue(tab),
+                        Text::default(),
+                        fonts.text(pick(13.0, 10.5), 500),
+                        TextColor(theme::TEXT_DIM),
+                    ));
+                }
+                rail.spawn(Node {
+                    flex_grow: 1.0,
+                    ..default()
+                });
+                rail.spawn((
+                    Node {
+                        display: touchscreen.pick(Display::Flex, Display::None),
+                        flex_direction: FlexDirection::Column,
+                        row_gap: px(6),
+                        ..default()
+                    },
+                    children![
+                        hint(&fonts, "Q E", "LB RB", "Tab"),
+                        hint(&fonts, "Enter", "A", "Pick"),
+                        hint(&fonts, "Esc", "B", "Done"),
+                    ],
+                ));
+                rail.spawn(button(&fonts, ButtonKind::Primary, "DONE"))
+                    .insert(Node {
+                        width: percent(100),
+                        padding: UiRect::axes(px(16), px(pick(12.0, 7.0))),
+                        justify_content: JustifyContent::Center,
+                        align_items: AlignItems::Center,
+                        border: px(1.5).all(),
+                        border_radius: BorderRadius::all(px(theme::RADIUS_SMALL)),
+                        ..default()
+                    })
+                    .observe(done);
+            });
+
+            root.spawn((
+                Card,
+                RelativeCursorPosition::default(),
+                Node {
+                    width: px(pick(400.0, 250.0)),
+                    flex_direction: FlexDirection::Column,
+                    padding: UiRect::axes(px(pick(20.0, 10.0)), px(pick(18.0, 8.0))),
+                    row_gap: px(pick(12.0, 6.0)),
                     border: px(1).all(),
                     border_radius: BorderRadius::all(px(theme::RADIUS)),
+                    overflow: Overflow::scroll_y(),
                     ..default()
                 },
                 panel(),
             ))
-            .with_children(|card| {
-                card.spawn(Node {
-                    justify_content: JustifyContent::SpaceBetween,
-                    align_items: AlignItems::Center,
-                    column_gap: px(16),
-                    flex_wrap: FlexWrap::Wrap,
-                    row_gap: px(6),
-                    ..default()
-                })
-                .with_children(|head| {
-                    head.spawn(Node {
-                        column_gap: px(pick(6.0, 4.0)),
-                        ..default()
-                    })
-                    .with_children(|tabs| {
-                        for tab in Tab::ALL {
-                            tabs.spawn((
-                                button_of_size(
-                                    &fonts,
-                                    ButtonKind::Quiet,
-                                    tab.label(),
-                                    pick(15.0, 12.0),
-                                ),
-                                TabButton(tab),
-                            ))
-                            .insert(Node {
-                                padding: UiRect::axes(px(pick(16.0, 9.0)), px(pick(8.0, 6.0))),
-                                justify_content: JustifyContent::Center,
-                                align_items: AlignItems::Center,
-                                border: px(1.5).all(),
-                                border_radius: BorderRadius::all(px(theme::RADIUS_SMALL)),
-                                ..default()
-                            });
-                        }
-                    });
-                    head.spawn(Node {
-                        flex_direction: FlexDirection::Column,
-                        align_items: AlignItems::FlexEnd,
-                        flex_grow: 1.0,
-                        ..default()
-                    })
-                    .with_children(|info| {
-                        info.spawn((
-                            InfoName,
-                            Text::default(),
-                            fonts.display(pick(24.0, 17.0)),
-                            TextColor(theme::TEXT),
-                        ));
-                        info.spawn((
-                            InfoLine,
-                            Text::default(),
-                            fonts.text(pick(13.0, 11.0), 500),
-                            TextColor(theme::TEXT_DIM),
-                        ));
-                    });
-                });
-                card.spawn((
+            .with_children(|drawer| {
+                drawer.spawn((
+                    InfoName,
+                    Text::default(),
+                    fonts.display(pick(28.0, 17.0)),
+                    TextColor(theme::TEXT),
+                ));
+                drawer.spawn((
+                    InfoLine,
+                    Text::default(),
+                    fonts.text(pick(13.0, 11.0), 500),
+                    TextColor(theme::TEXT_DIM),
+                ));
+                drawer.spawn((
                     TabContent,
                     Node {
                         flex_direction: FlexDirection::Column,
-                        row_gap: px(pick(10.0, 6.0)),
-                        min_height: px(pick(96.0, 70.0)),
+                        row_gap: px(pick(14.0, 6.0)),
+                        margin: UiRect::top(px(pick(6.0, 2.0))),
                         ..default()
                     },
                 ));
@@ -664,8 +650,8 @@ fn fill_tab(
                         Hovered::default(),
                         AutoDirectionalNavigation::default(),
                         Node {
-                            width: px(pick(158.0, 96.0)),
-                            height: px(pick(58.0, 40.0)),
+                            width: px(pick(170.0, 106.0)),
+                            height: px(pick(52.0, 36.0)),
                             flex_direction: FlexDirection::Column,
                             justify_content: JustifyContent::Center,
                             align_items: AlignItems::Center,
@@ -776,7 +762,7 @@ fn pick(
     match tile.part {
         Part::Horn => {
             if let Some(horn) = sounds.horns.get(usize::from(tile.value)) {
-                sounds.play(commands, horn, 0.7);
+                sounds.play(commands, horn, 0.7 * crate::sound::HORN_LEVEL);
             }
         }
         Part::Turbo => turbo.until = time.elapsed_secs() + 2.2,
@@ -933,11 +919,7 @@ fn show_info(
         None => match tab.0 {
             Tab::Car => (CarModel::of(look.model).blurb().to_owned(), theme::TEXT_DIM),
             Tab::Marks => (
-                "Left on the road by every drift, all race long.".to_owned(),
-                theme::TEXT_DIM,
-            ),
-            Tab::Trail => (
-                "Drawn behind the car while it drifts.".to_owned(),
+                "Left on the road by every drift, all race long, seen by everyone.".to_owned(),
                 theme::TEXT_DIM,
             ),
             Tab::Turbo => ("How a turbo charge burns.".to_owned(), theme::TEXT_DIM),
@@ -993,13 +975,7 @@ fn keep(
 fn kept(chosen: CarLook, before: CarLook, xp: u32) -> CarLook {
     let before = rewards::allowed(before, xp);
     let mut look = chosen.checked();
-    for part in [
-        Part::Model,
-        Part::Trail,
-        Part::Horn,
-        Part::Turbo,
-        Part::MarkColor,
-    ] {
+    for part in [Part::Model, Part::Horn, Part::Turbo, Part::MarkColor] {
         if locked_until(part, part.get(&look), xp).is_some() {
             part.set(&mut look, part.get(&before));
         }
@@ -1022,14 +998,38 @@ fn leave(
     }
 }
 
-/// The player's level and how far into it they are, under the title.
+/// Under each tab's name on the rail, what it has chosen.
+fn show_tab_values(chosen: Res<Chosen>, mut values: Query<(&TabValue, &mut Text)>) {
+    if !chosen.is_changed() {
+        return;
+    }
+    for (value, mut text) in &mut values {
+        let wanted = value
+            .0
+            .sections()
+            .iter()
+            .map(|(_, part)| part.name(part.get(&chosen.0)))
+            .collect::<Vec<_>>()
+            .join("  ·  ");
+        if text.0 != wanted {
+            text.0 = wanted;
+        }
+    }
+}
+
+/// The player's level and how far into it they are, under the title; in open testing, that
+/// everything is open (since v1.0.0-rc.54).
 fn show_level(progress: Res<PlayerProgress>, mut lines: Query<&mut Text, With<LevelLine>>) {
     let xp = xp_of(&progress);
-    let wanted = format!(
-        "LEVEL {}  ·  {}%",
-        rewards::level(xp),
-        (rewards::level_share(xp) * 100.0) as u32
-    );
+    let wanted = if rewards::OPEN_TESTING {
+        "OPEN TESTING  ·  ALL UNLOCKED".to_owned()
+    } else {
+        format!(
+            "LEVEL {}  ·  {}%",
+            rewards::level(xp),
+            (rewards::level_share(xp) * 100.0) as u32
+        )
+    };
     for mut text in &mut lines {
         if text.0 != wanted {
             text.0.clone_from(&wanted);
@@ -1046,7 +1046,6 @@ fn show_preview(
     previews: Query<(Entity, &Preview, &Transform)>,
     mut assets: ResMut<CarAssets>,
     mut meshes: ResMut<Assets<Mesh>>,
-    trail_material: Res<TrailMaterial>,
     mark_material: Res<SkidMaterial>,
 ) {
     let look = chosen.0.checked();
@@ -1057,28 +1056,12 @@ fn show_preview(
         }
         rotation = transform.rotation;
         meshes.remove(&preview.1);
-        meshes.remove(&preview.2);
         commands.entity(entity).despawn();
     }
-    // The trail and the drift marks under it, swept out behind its tail as if it had just drifted
-    // through a bend.
-    let trail = meshes.add(
-        trail::trail_geometry(
-            Effect::of(look.trail),
-            TRAIL_COLORS[usize::from(look.trail_color)].1,
-            &trail::preview_points(),
-            trail::PREVIEW_NOW,
-            &trail::flat,
-        )
-        .into_mesh(),
-    );
-    let marks = meshes.add(
-        skid_marks::geometry(
-            &skid_marks::preview_quads(),
-            skid_marks::mark_color(look.mark_color).1,
-        )
-        .into_mesh(),
-    );
+    // The drift marks, swept out behind its tail as if it had just drifted through a bend.
+    let (color, style) = skid_marks::mark_look(look);
+    let marks =
+        meshes.add(skid_marks::geometry(&skid_marks::preview_quads(style), color).into_mesh());
     let car = spawn_car(
         &mut commands,
         &mut assets,
@@ -1087,7 +1070,7 @@ fn show_preview(
         None,
         false,
         (
-            Preview(look, trail.clone(), marks.clone()),
+            Preview(look, marks.clone()),
             DespawnOnExit(Screen::Garage),
             Transform::from_translation(preview_at(&touchscreen)).with_rotation(rotation),
             Visibility::default(),
@@ -1097,11 +1080,6 @@ fn show_preview(
         car.spawn((
             Mesh3d(marks),
             MeshMaterial3d(mark_material.0.clone()),
-            NotShadowCaster,
-        ));
-        car.spawn((
-            Mesh3d(trail),
-            MeshMaterial3d(trail_material.0.clone()),
             NotShadowCaster,
         ));
     });
@@ -1195,7 +1173,7 @@ mod tests {
         let car = app
             .world_mut()
             .spawn((
-                Preview(CarLook::default(), Handle::default(), Handle::default()),
+                Preview(CarLook::default(), Handle::default()),
                 Transform::default(),
             ))
             .id();
@@ -1276,7 +1254,11 @@ mod tests {
             ..CarLook::default()
         };
         let look = kept(chosen, before, 0);
-        assert_eq!((look.model, look.paint, look.mark_color), (1, 7, 2));
+        if rewards::OPEN_TESTING {
+            assert_eq!(look, chosen, "everything is open in open testing");
+        } else {
+            assert_eq!((look.model, look.paint, look.mark_color), (1, 7, 2));
+        }
         assert_eq!(kept(chosen, before, 1_000_000), chosen);
     }
 }

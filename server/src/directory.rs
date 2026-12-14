@@ -461,7 +461,8 @@ impl Registry {
         kind: LobbyKind,
         creator: Player,
     ) -> Result<Membership, JoinError> {
-        if !settings.is_valid() {
+        // The handling's numbers a lobby changes must still make a car (since v1.0.0-rc.54).
+        if !settings.is_valid() || self.tuning.borrow().tweaked(settings.tweaks()).is_err() {
             return Err(JoinError::InvalidSettings);
         }
         let Some(track) = self.tracks.get(&settings.track).map(Arc::clone) else {
@@ -524,6 +525,7 @@ impl Registry {
             min_players: 1,
             max_players: 1,
             bots: 0,
+            tuning: Vec::new(),
         };
         info!(lobby = %id, player = %player.id, "trying a circuit");
         let (membership, info) = lobby::spawn(
@@ -611,6 +613,7 @@ impl Registry {
             min_players: QUICK_PLAY_MIN_PLAYERS,
             max_players: QUICK_PLAY_MAX_PLAYERS,
             bots: 0,
+            tuning: Vec::new(),
         };
         self.open(settings, LobbyKind::QuickPlay, player)
             .map(QuickPlayed::Opened)
@@ -660,6 +663,7 @@ impl Registry {
             min_players: size,
             max_players: size,
             bots: 0,
+            tuning: Vec::new(),
         };
         let (matched, entrants): (Vec<_>, Vec<_>) = players
             .into_iter()

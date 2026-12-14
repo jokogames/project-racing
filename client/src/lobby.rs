@@ -447,6 +447,7 @@ fn follow_script(
                 bots: lobby
                     .bots
                     .min(project_racing_protocol::MAX_LOBBY_PLAYERS - 1),
+                tuning: Vec::new(),
             })
         }
     };

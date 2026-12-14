@@ -8,6 +8,7 @@ mod city;
 mod controls;
 mod dice;
 mod display;
+mod drift_sparks;
 mod editor;
 mod geometry;
 mod i18n;
@@ -15,9 +16,9 @@ mod latency;
 mod lobby;
 mod net;
 mod nickname;
+mod palette;
 mod prediction;
 mod preferences;
-mod palette;
 mod quality;
 mod race;
 mod reconnect;
@@ -31,8 +32,6 @@ mod sky;
 mod sound;
 mod spectator;
 mod track;
-mod trail;
-mod drift_sparks;
 mod turbo_fx;
 mod ui;
 #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
@@ -153,7 +152,6 @@ pub fn main() {
     ))
     .add_plugins((
         reconnect::ReconnectPlugin,
-        trail::TrailPlugin,
         burst::BurstPlugin,
         quality::QualityPlugin,
         spectator::SpectatorPlugin,

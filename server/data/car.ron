@@ -255,10 +255,13 @@
     drift_kick_swing: 170.0,
     // Since v1.0.0-rc6, the user's word "Quand on spam le drift en virage, ça doit faire des à-coups
     // supplémentaires": every new press during a drift, the stick into it, throws the rotation
-    // further in by drift_tap_yaw and the body by drift_tap_swing (degrees per second), and the
-    // car's weight takes them back. A press against the turn ends the drift and straightens the car.
-    drift_tap_yaw: 30.0,
-    drift_tap_swing: 60.0,
+    // further in by drift_tap_yaw and the body by drift_tap_swing (degrees per second; 36 and 130
+    // since v1.0.0-rc.54, the user's word "Quand on spam la touche de drift, ça doit donner davantage
+    // un à-coup"; 30 and 60 before: the body swings more than twice as hard, the line little more,
+    // since the drifting test laps graze the walls past about 36), and the car's weight takes them
+    // back. A press against the turn ends the drift and straightens the car.
+    drift_tap_yaw: 36.0,
+    drift_tap_swing: 130.0,
 
     // Walls. The bounce is the share of the impact speed that comes back, from 0 to 1. The impact
     // friction is the speed along the wall a hit takes, per m/s it takes into it: a graze costs

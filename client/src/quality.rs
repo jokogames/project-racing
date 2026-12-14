@@ -22,8 +22,8 @@
 
 use bevy::anti_alias::fxaa::Fxaa;
 use bevy::light::DirectionalLightShadowMap;
-use bevy::post_process::motion_blur::MotionBlur;
 use bevy::post_process::bloom::Bloom;
+use bevy::post_process::motion_blur::MotionBlur;
 use bevy::prelude::*;
 use bevy::render::renderer::RenderAdapterInfo;
 use bevy::render::view::Msaa;

@@ -132,12 +132,12 @@ pub struct LookPreference {
     pub model: u8,
     pub paint: u8,
     pub neon: u8,
-    /// The trail behind the car and its color, since v0.1.68: a look saved before then has the
-    /// first trail in the first color.
+    /// The drift marks' style and glow, since v1.0.0-rc.54 (the trail and its color, saved from
+    /// v0.1.68 to then, are no longer read): a look saved before has the first of each.
     #[serde(default)]
-    pub trail: u8,
+    pub mark_style: u8,
     #[serde(default)]
-    pub trail_color: u8,
+    pub mark_glow: u8,
     /// The horn, since v0.1.69: a look saved before has the first.
     #[serde(default)]
     pub horn: u8,
@@ -155,8 +155,8 @@ impl LookPreference {
             model: self.model,
             paint: self.paint,
             neon: self.neon,
-            trail: self.trail,
-            trail_color: self.trail_color,
+            mark_style: self.mark_style,
+            mark_glow: self.mark_glow,
             horn: self.horn,
             turbo: self.turbo,
             mark_color: self.mark_color,
@@ -169,8 +169,8 @@ impl LookPreference {
             model: look.model,
             paint: look.paint,
             neon: look.neon,
-            trail: look.trail,
-            trail_color: look.trail_color,
+            mark_style: look.mark_style,
+            mark_glow: look.mark_glow,
             horn: look.horn,
             turbo: look.turbo,
             mark_color: look.mark_color,
@@ -370,6 +370,7 @@ mod tests {
             min_players: 2,
             max_players: 8,
             bots: 0,
+            tuning: Vec::new(),
         };
         let offered = "Turbo Otter's lobby";
         assert_eq!(LobbyPreferences::of(&settings(offered), offered).name, None);

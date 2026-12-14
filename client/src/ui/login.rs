@@ -405,14 +405,14 @@ fn spawn_login(
     let identity = commands
         .spawn((
             Node {
-                position_type: PositionType::Absolute,
-                // Beside the menu, level with QUICK PLAY, on a desk (since v1.0.0-rc.53, the
-                // user's word "Rends la partie nom de joueur un peu plus visible et proche du
-                // reste"); top right on a phone's short screen, out of the car's way.
-                left: touchscreen.pick(px(470.0), Val::Auto),
+                // In the menu, under QUICK PLAY and as wide as it, on a desk (since v1.0.0-rc.54,
+                // the user's word "Mets la partie nom du joueur sous partie rapide, aligné avec le
+                // reste"; beside the menu in rc.53); top right on a phone's short screen.
+                position_type: touchscreen.pick(PositionType::Relative, PositionType::Absolute),
                 right: touchscreen.pick(Val::Auto, px(18.0)),
-                top: px(pick(212.0, 14.0)),
-                width: px(pick(340.0, 300.0)),
+                top: touchscreen.pick(Val::Auto, px(14.0)),
+                width: touchscreen.pick(percent(100), px(300.0)),
+                margin: UiRect::bottom(px(pick(12.0, 0.0))),
                 flex_direction: FlexDirection::Column,
                 padding: px(pick(18.0, 10.0)).all(),
                 row_gap: px(pick(8.0, 5.0)),
@@ -462,10 +462,12 @@ fn spawn_login(
                 },
                 TextLayout::no_wrap(),
             ));
-            // Under the title, quietly, which version and the studio (since v0.1.78 and
-            // v1.0.0-rc13). The BETA badge went in v1.0.0-rc.44, with the beta panel.
+            // Under the title, quietly, who made it. The version and the studio stood there from
+            // v0.1.78 and v1.0.0-rc13; hidden for now since v1.0.0-rc.54 (the user's word "Tu
+            // cacheras la version et joko games pour l'instant. Par contre ajoute un simple
+            // crafted by Claude Opus").
             menu.spawn((
-                Text::new(format!("{}  ·  BY JOKO GAMES", super::version())),
+                Text::new("CRAFTED BY CLAUDE OPUS"),
                 fonts.caption(pick(13.0, 10.0)),
                 theme::CAPTION_SPACING,
                 TextColor(theme::TEXT_FAINT),
@@ -488,6 +490,8 @@ fn spawn_login(
                 align_items: AlignItems::Center,
                 border: px(1.5).all(),
                 border_radius: BorderRadius::all(px(theme::RADIUS_SMALL)),
+                // Never squeezed by the column (v1.0.0-rc.54, the name card now in it).
+                flex_shrink: 0.0,
                 ..default()
             };
             quick_play_button = Some(
@@ -579,7 +583,7 @@ fn spawn_login(
                         pick(17.0, 13.0),
                     ))
                     .insert(Node {
-                        margin: UiRect::top(px(pick(26.0, 0.0))),
+                        margin: UiRect::top(px(pick(18.0, 0.0))),
                         ..line()
                     })
                     .observe(quit);
@@ -605,6 +609,14 @@ fn spawn_login(
         })
         .id();
 
+    // Under QUICK PLAY, after the title, the credit and the button itself.
+    let identity_parent = if touchscreen.0 {
+        None
+    } else {
+        commands.entity(menu).insert_children(3, &[identity]);
+        Some(menu)
+    };
+
     // Enter in a field signs in: it never starts a race (since v1.0.0-rc3).
     commands.entity(name_field).observe(sign_in);
     commands.entity(password_field).observe(sign_in);
@@ -626,7 +638,12 @@ fn spawn_login(
                 ColorStop::new(Color::srgba(0.0, 0.0, 0.0, 0.0), percent(58)),
             ])),
         ))
-        .add_children(&[menu, identity])
+        .add_children(&[menu])
+        .add_children(if identity_parent.is_some() {
+            &[]
+        } else {
+            std::slice::from_ref(&identity)
+        })
         .with_children(|root| {
             root.spawn((
                 Node {

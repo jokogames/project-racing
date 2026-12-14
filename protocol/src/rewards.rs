@@ -1,13 +1,22 @@
 //! Rewards: the more a player races, the more they unlock.
 //!
+//! **Hidden for now** (since v1.0.0-rc.54, the user's word "On cache le système de level,
+//! finalement, c'est trop tôt, tous les perks sont dispos tout de suite. Un mode spécial du jeu en
+//! gros, open testing"): while [`OPEN_TESTING`] holds, everything is open to everyone and no level
+//! is shown; the server still counts every player's XP, so the levels can come back as they were.
+//!
 //! Every race pays experience (XP), more for finishing and for every player beaten, and XP makes
-//! levels. Some levels unlock something for the garage: of the six cars, six trails, six horns and
+//! levels. Some levels unlock something for the garage: of the six cars, six horns and
 //! six turbos, the first three of each are free and the other three are won this way, a horn first,
-//! then a trail, then a car, three times over, the turbos (since v0.1.10) on the levels between. Nothing is bought, nothing is lost, and the levels go on
+//! then a car, three times over (a trail too, before v1.0.0-rc.54), the turbos (since v0.1.10) on the levels between. Nothing is bought, nothing is lost, and the levels go on
 //! past the last reward. The rules live here so the server, which keeps every player's XP and
 //! refuses a locked look, and the client, which shows what is locked and what was just won, agree.
 
-use crate::{CAR_HORNS, CAR_MARK_COLORS, CAR_MODELS, CAR_TRAILS, CAR_TURBOS, CarLook};
+use crate::{CAR_HORNS, CAR_MARK_COLORS, CAR_MODELS, CAR_TURBOS, CarLook};
+
+/// The game's open testing: every look open to everyone, and no level shown (see the head of this
+/// module).
+pub const OPEN_TESTING: bool = true;
 
 /// How many of each kind are free from the start.
 pub const FREE: u8 = 3;
@@ -18,7 +27,6 @@ pub const FREE_MARK_COLORS: u8 = 7;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Reward {
     Car(u8),
-    Trail(u8),
     Horn(u8),
     Turbo(u8),
     MarkColor(u8),
@@ -26,20 +34,17 @@ pub enum Reward {
 
 /// What each level unlocks, in order. A level may unlock two things: since v1.0.0-rc.24 the six
 /// drift marks' colors to win come with the levels that already had something.
-pub const REWARDS: [(u32, Reward); 18] = [
+pub const REWARDS: [(u32, Reward); 15] = [
     (2, Reward::Horn(3)),
     (2, Reward::MarkColor(7)),
-    (3, Reward::Trail(3)),
     (4, Reward::Car(3)),
     (5, Reward::Horn(4)),
     (5, Reward::MarkColor(8)),
-    (6, Reward::Trail(4)),
     (7, Reward::Turbo(3)),
     (7, Reward::MarkColor(9)),
     (8, Reward::Car(4)),
     (9, Reward::Horn(5)),
     (9, Reward::MarkColor(10)),
-    (10, Reward::Trail(5)),
     (11, Reward::Turbo(4)),
     (11, Reward::MarkColor(11)),
     (12, Reward::Car(5)),
@@ -94,6 +99,20 @@ pub fn is_unlocked(reward: Reward, xp: u32) -> bool {
     level(xp) >= unlock_level(reward)
 }
 
+/// Whether `reward` may be picked: always in [`OPEN_TESTING`], else once unlocked.
+pub fn available(reward: Reward, xp: u32) -> bool {
+    OPEN_TESTING || is_unlocked(reward, xp)
+}
+
+/// What the server lets a player show: anything in [`OPEN_TESTING`], else [`allowed`].
+pub fn shown(look: CarLook, xp: u32) -> CarLook {
+    if OPEN_TESTING {
+        look.checked()
+    } else {
+        allowed(look, xp)
+    }
+}
+
 /// What became unlocked between `before` and `after` XP, in the order they were won.
 pub fn unlocked_between(before: u32, after: u32) -> Vec<Reward> {
     let (from, to) = (level(before), level(after));
@@ -110,9 +129,6 @@ pub fn allowed(look: CarLook, xp: u32) -> CarLook {
     let mut look = look.checked();
     if !is_unlocked(Reward::Car(look.model), xp) {
         look.model = 0;
-    }
-    if !is_unlocked(Reward::Trail(look.trail), xp) {
-        look.trail = 0;
     }
     if !is_unlocked(Reward::Horn(look.horn), xp) {
         look.horn = 0;
@@ -137,12 +153,7 @@ pub fn race_xp(place: Option<usize>, racers: usize) -> u32 {
     XP_RACED + XP_FINISHED + XP_PER_BEATEN * beaten + won
 }
 
-const _: () = assert!(
-    CAR_MODELS == 2 * FREE
-        && CAR_TRAILS == 2 * FREE
-        && CAR_HORNS == 2 * FREE
-        && CAR_TURBOS == 2 * FREE
-);
+const _: () = assert!(CAR_MODELS == 2 * FREE && CAR_HORNS == 2 * FREE && CAR_TURBOS == 2 * FREE);
 const _: () = assert!(FREE_MARK_COLORS < CAR_MARK_COLORS);
 
 #[cfg(test)]
@@ -168,7 +179,7 @@ mod tests {
     /// takes a few dozen races: about thirty solo races finished.
     #[test]
     fn every_reward_is_won_once_after_a_fair_number_of_races() {
-        for kind in [Reward::Car, Reward::Trail, Reward::Horn, Reward::Turbo] {
+        for kind in [Reward::Car, Reward::Horn, Reward::Turbo] {
             for index in 0..FREE {
                 assert_eq!(unlock_level(kind(index)), 1);
             }
@@ -198,27 +209,25 @@ mod tests {
             model: 5,
             paint: 3,
             neon: 2,
-            trail: 4,
-            trail_color: 1,
+            mark_style: 3,
+            mark_glow: 1,
             horn: 3,
             turbo: 4,
             mark_color: 9,
         };
         let new = allowed(look, 0);
         assert_eq!(
-            (new.model, new.trail, new.horn, new.turbo, new.mark_color),
-            (0, 0, 0, 0, 0)
+            (new.model, new.horn, new.turbo, new.mark_color),
+            (0, 0, 0, 0)
         );
-        assert_eq!((new.paint, new.neon, new.trail_color), (3, 2, 1));
+        assert_eq!(
+            (new.paint, new.neon, new.mark_style, new.mark_glow),
+            (3, 2, 3, 1)
+        );
         assert_eq!(allowed(look, 1_000_000), look);
         assert_eq!(
             unlocked_between(0, xp_for_level(4)),
-            vec![
-                Reward::Horn(3),
-                Reward::MarkColor(7),
-                Reward::Trail(3),
-                Reward::Car(3)
-            ]
+            vec![Reward::Horn(3), Reward::MarkColor(7), Reward::Car(3)]
         );
         assert!(unlocked_between(xp_for_level(4), xp_for_level(4) + 1).is_empty());
     }

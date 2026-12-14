@@ -67,17 +67,18 @@ const BLUR_RUSH: f32 = 1.4;
 const BLOOM_RUSH: f32 = 0.16;
 const ABERRATION_REST: f32 = 0.0002;
 const ABERRATION_RUSH: f32 = 0.01;
-/// At speed the camera trembles, as a mount does on a fast car: from `RUMBLE_FROM` of top speed,
+/// At speed the camera trembled, as a mount does on a fast car; no longer since v1.0.0-rc.54 (the
+/// user's word "La caméra gigote trop"), the numbers kept at zero to bring it back: from `RUMBLE_FROM` of top speed,
 /// up to `RUMBLE_MOST` meters at top speed, and `RUMBLE_RUSH` more in the rush.
 const RUMBLE_FROM: f32 = 0.55;
-const RUMBLE_MOST: f32 = 0.006;
-const RUMBLE_RUSH: f32 = 0.012;
+const RUMBLE_MOST: f32 = 0.0;
+const RUMBLE_RUSH: f32 = 0.0;
 /// The camera leans into a turn as a pilot does: this many degrees for every m/s² the car is
 /// turned at, up to `ROLL_MOST`, and `ROLL_DRIFT` more in a drift, all eased in at `ROLL_FOLLOW`.
-const ROLL_PER_LATERAL: f32 = 0.1 * PI / 180.0;
-const ROLL_MOST: f32 = 2.5 * PI / 180.0;
-const ROLL_DRIFT: f32 = 1.0 * PI / 180.0;
-const ROLL_FOLLOW: f32 = 3.0;
+const ROLL_PER_LATERAL: f32 = 0.05 * PI / 180.0;
+const ROLL_MOST: f32 = 1.2 * PI / 180.0;
+const ROLL_DRIFT: f32 = 0.4 * PI / 180.0;
+const ROLL_FOLLOW: f32 = 2.0;
 /// Below this forward speed, in m/s, the camera follows the heading rather than the direction of
 /// travel.
 const MIN_TRAVEL_SPEED: f32 = 5.0;
@@ -87,8 +88,8 @@ const MIN_TRAVEL_SPEED: f32 = 5.0;
 const LAG: Spring = Spring {
     frequency: 1.0,
     damping: 0.7,
-    gain: 0.035,
-    limit: 2.0,
+    gain: 0.02,
+    limit: 1.2,
 };
 /// It trails the car's rises and falls as a mount on a spring would, in meters: it dips as the
 /// road sags under the car and rises over a crest. The gain is the one such a mount has, one over
@@ -97,13 +98,13 @@ const LAG: Spring = Spring {
 const DIP: Spring = Spring {
     frequency: 1.4,
     damping: 0.7,
-    gain: 0.013,
-    limit: 0.3,
+    gain: 0.006,
+    limit: 0.15,
 };
 /// It shakes when the car hits something: this far, in meters, for every m/s the hit took, up to
 /// `SHAKE_MOST`, dying away in about `SHAKE_FADE` seconds.
-const SHAKE_PER_IMPACT: f32 = 0.025;
-const SHAKE_MOST: f32 = 0.3;
+const SHAKE_PER_IMPACT: f32 = 0.012;
+const SHAKE_MOST: f32 = 0.12;
 const SHAKE_FADE: f32 = 0.25;
 /// No camera goes lower than this over the road beneath it, in meters: a shot worked out from the
 /// car alone would otherwise end up under a road that climbs toward it, or rises into a bank.
@@ -454,11 +455,12 @@ fn chase_car(
     chase.rush = ease_rush(chase.rush, rush_of(car), seconds);
     let rumble = rumble(speed_share, chase.rush);
     let shake = shaking(chase.shake, time.elapsed_secs())
-        + rumble * Vec3::new(
-            (time.elapsed_secs() * 23.0).sin(),
-            (time.elapsed_secs() * 31.0).sin(),
-            (time.elapsed_secs() * 17.0).sin(),
-        );
+        + rumble
+            * Vec3::new(
+                (time.elapsed_secs() * 23.0).sin(),
+                (time.elapsed_secs() * 31.0).sin(),
+                (time.elapsed_secs() * 17.0).sin(),
+            );
     let distance = DISTANCE + chase.lag.shown(&LAG);
     let height = HEIGHT - chase.dip.shown(&DIP);
 
@@ -524,7 +526,11 @@ fn glow_with_the_rush(
     )>,
 ) {
     for (chase, bloom, aberration, blur) in &mut cameras {
-        let rush = if chase.shot.is_some() { 0.0 } else { chase.rush };
+        let rush = if chase.shot.is_some() {
+            0.0
+        } else {
+            chase.rush
+        };
         if let Some(mut bloom) = bloom {
             let intensity = BLOOM.intensity + BLOOM_RUSH * rush;
             if (bloom.intensity - intensity).abs() > 1e-4 {
@@ -767,6 +773,7 @@ mod tests {
         assert!(super::lean(-500.0, 0) <= super::ROLL_MOST + 1e-6);
         assert!(super::lean(-20.0, -1) > left);
         assert_eq!(super::rumble(0.3, 0.0), 0.0);
+        assert_eq!(super::rumble(1.0, 1.0), 0.0);
         assert!(super::rumble(1.0, 1.0) < 0.06);
     }
     use project_racing_sim::track::{Elevation, Segment, TrackDescription};

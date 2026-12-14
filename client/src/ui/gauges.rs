@@ -190,15 +190,40 @@ fn sizes(phone: bool) -> (f32, f32, f32, f32) {
     }
 }
 
-/// The radius an arc runs at: stacked, the turbo on the inside, the thruster next, the drift
-/// outside, each ring [`RING_STEP`] lines out from the one inside it, so the three read as one band.
+/// The order of the rings from the inside, the highest on screen (the stack runs under the car)
+/// to the lowest: the drift first and thicker, the turbo, then the thruster (since v1.0.0-rc.54,
+/// the user's word "La barre de drift doit être plus grosse et au dessus des autres. La barre de
+/// thrust passe en dessous"; the turbo inside and the drift outside before).
+const ORDER: [Arc; 3] = [Arc::Drift, Arc::Turbo, Arc::Thrust];
+
+/// How much thicker the drift's line is than the others'.
+const DRIFT_THICKER: f32 = 1.8;
+
+/// An arc's line thickness.
+fn thickness_of(arc: Arc, thickness: f32) -> f32 {
+    if arc == Arc::Drift {
+        thickness * DRIFT_THICKER
+    } else {
+        thickness
+    }
+}
+
+/// The radius an arc runs at: stacked in [`ORDER`], each ring's line a gap of
+/// `RING_STEP - 1` lines out from the one inside it, so the three read as one band.
 fn radius_of(arc: Arc, radius: f32, thickness: f32) -> f32 {
-    let ring = match arc {
-        Arc::Turbo => 0.0,
-        Arc::Thrust => 1.0,
-        Arc::Drift => 2.0,
-    };
-    radius + thickness * RING_STEP * ring
+    let gap = thickness * (RING_STEP - 1.0);
+    let mut at = radius;
+    let mut previous: Option<Arc> = None;
+    for each in ORDER {
+        if let Some(inner) = previous {
+            at += thickness_of(inner, thickness) / 2.0 + gap + thickness_of(each, thickness) / 2.0;
+        }
+        if each == arc {
+            break;
+        }
+        previous = Some(each);
+    }
+    at
 }
 
 /// How far apart two stacked rings are, in lines: a little more than one, so a gap shows.
@@ -211,7 +236,7 @@ const LABEL_PAST: f32 = 3.0;
 /// past its ring's left end, moved apart from the others where the ends are closer than a line
 /// of text (the rings' ends run nearly along a diagonal, so their names would overlap).
 fn label_place(arc: Arc, radius: f32, thickness: f32, label_size: f32) -> Vec2 {
-    let order = [Arc::Turbo, Arc::Thrust, Arc::Drift];
+    let order = ORDER;
     let angle = (STACK_ARC.0 + LABEL_PAST).to_radians();
     let ends = order.map(|arc| Vec2::from_angle(angle) * radius_of(arc, radius, thickness));
     // Each one at least a line under the one inside it; the three kept centered on where they
@@ -240,7 +265,10 @@ pub fn speed_place(phone: bool, line: f32) -> ((f32, f32), f32) {
         .min(STACK_ARC.1)
         .to_radians()
         .sin();
-    (CENTER, radius * lowest_end - thickness - 6.0 - line)
+    (
+        CENTER,
+        radius * lowest_end - thickness_of(Arc::Drift, thickness) - 6.0 - line,
+    )
 }
 
 /// Where an arc runs: its start and signed sweep, in radians.
@@ -261,7 +289,7 @@ pub fn spawn_gauges(
     phone: bool,
 ) {
     let (radius, thickness, glow, label_size) = sizes(phone);
-    let outer = radius_of(Arc::Drift, radius, thickness);
+    let outer = radius_of(Arc::Thrust, radius, thickness);
     let box_half = outer + thickness + glow * 2.5;
     root.spawn((
         GaugeRing,
@@ -286,7 +314,12 @@ pub fn spawn_gauges(
             };
             let material = materials.add(ArcMaterial {
                 arc: ArcUniform {
-                    shape: Vec4::new(start, sweep, radius_of(arc, radius, thickness), thickness),
+                    shape: Vec4::new(
+                        start,
+                        sweep,
+                        radius_of(arc, radius, thickness),
+                        thickness_of(arc, thickness),
+                    ),
                     fill: Vec4::new(0.0, 0.0, glow, 1.0),
                     color: color_vec(theme::NEON),
                     dim: color_vec(UNLIT),
@@ -398,6 +431,7 @@ pub fn update_gauges(
     mut rings: Query<&mut Node, With<GaugeRing>>,
     arcs: Query<(&ArcNode, &MaterialNode<ArcMaterial>)>,
     mut labels: Query<(&Label, &mut Text, &mut TextColor)>,
+    mut shown: Query<(&ArcNode, &mut Visibility)>,
 ) {
     let display = if gauges.shown {
         Display::Flex
@@ -418,6 +452,17 @@ pub fn update_gauges(
     let (drift_color, drift_bright, drift_label, drift_label_color) = drift_look(drift, pulse);
     let (turbo, firing) = gauges.turbo;
     let (thrust, thrust_active, burning) = gauges.thrust;
+    // The thruster's ring and name only while its tank is not full (since v1.0.0-rc.54, the
+    // user's word "n'affiche que quand elle n'est pas pleine").
+    let thrust_shown = burning || thrust < 0.999;
+    for (arc, mut visibility) in &mut shown {
+        let wanted = if arc.0 != Arc::Thrust || thrust_shown {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+        visibility.set_if_neq(wanted);
+    }
     let thrust_color = if burning {
         Color::from(Srgba::from(theme::NEON).mix(&Srgba::WHITE, 0.35))
     } else if thrust < THRUST_LOW && thrust_active {
@@ -524,7 +569,11 @@ mod tests {
         assert!(!drift_look(Drift::Charging, 0.0).1);
         assert!(drift_look(Drift::Ready(0.4, 0), 0.0).1);
         assert!(drift_look(Drift::Ready(0.4, 0), 0.0).2.contains("+0.4s"));
-        assert!(drift_look(Drift::Ready(0.8, 1), 0.0).2.starts_with("DRIFT I "));
+        assert!(
+            drift_look(Drift::Ready(0.8, 1), 0.0)
+                .2
+                .starts_with("DRIFT I ")
+        );
         assert_ne!(
             drift_look(Drift::Ready(0.8, 1), 0.0).0,
             drift_look(Drift::Ready(1.3, 2), 0.0).0,
@@ -535,8 +584,8 @@ mod tests {
     }
 
     /// Stacked (since v0.1.20): the three on one stretch under the car, each filling from the left,
-    /// the turbo inside, the thruster next, the drift outside, apart without touching and close
-    /// enough to read as one band.
+    /// the drift inside and thicker, the turbo next, the thruster outside (since v1.0.0-rc.54),
+    /// apart without touching and close enough to read as one band.
     #[test]
     fn the_arcs_are_stacked() {
         for arc in [Arc::Drift, Arc::Turbo, Arc::Thrust] {
@@ -551,18 +600,19 @@ mod tests {
         );
         for phone in [false, true] {
             let (radius, thickness, _, _) = sizes(phone);
-            let rings =
-                [Arc::Turbo, Arc::Thrust, Arc::Drift].map(|arc| radius_of(arc, radius, thickness));
-            for pair in rings.windows(2) {
-                let gap = pair[1] - pair[0] - thickness;
+            let rings = ORDER.map(|arc| radius_of(arc, radius, thickness));
+            for (index, pair) in rings.windows(2).enumerate() {
+                let gap = pair[1]
+                    - pair[0]
+                    - thickness_of(ORDER[index], thickness) / 2.0
+                    - thickness_of(ORDER[index + 1], thickness) / 2.0;
                 assert!(
                     gap > 0.0 && gap <= 1.5 * thickness,
                     "the rings touch or drift apart: {gap}"
                 );
             }
             let (_, _, _, label_size) = sizes(phone);
-            let ys = [Arc::Turbo, Arc::Thrust, Arc::Drift]
-                .map(|arc| label_place(arc, radius, thickness, label_size).y);
+            let ys = ORDER.map(|arc| label_place(arc, radius, thickness, label_size).y);
             for pair in ys.windows(2) {
                 assert!(pair[1] - pair[0] >= label_size, "two names overlap: {ys:?}");
             }

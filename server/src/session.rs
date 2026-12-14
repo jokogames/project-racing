@@ -360,7 +360,7 @@ async fn connected(
                 Ok(Some(ClientMessage::SetLook(look))) => {
                     // Only what they have unlocked.
                     let xp = directory.profile(player.id).await.map_or(0, |(_, xp)| xp);
-                    player.look = rewards::allowed(look, xp);
+                    player.look = rewards::shown(look, xp);
                     continue;
                 }
                 Ok(Some(ClientMessage::SignOut)) => {
@@ -448,7 +448,7 @@ async fn send_profile(
     let Some((profile, xp)) = directory.profile(player.id).await else {
         return Ok(());
     };
-    player.look = rewards::allowed(player.look, xp);
+    player.look = rewards::shown(player.look, xp);
     send(socket, &ServerMessage::Progress { xp }).await?;
     if player.guest {
         return Ok(());

@@ -20,7 +20,7 @@ pub mod ranked;
 pub mod rewards;
 
 /// Bump on every incompatible protocol change.
-pub const PROTOCOL_VERSION: u32 = 52;
+pub const PROTOCOL_VERSION: u32 = 53;
 
 /// Local server port. In production, the reverse proxy terminates TLS and forwards here.
 pub const DEFAULT_PORT: u16 = 8080;
@@ -252,14 +252,18 @@ pub enum Login {
     },
 }
 
-/// How many cars there are to choose from, paints, neon colors, trails, trail colors and horns. The
-/// client names, draws and plays them (`car_model.rs`, `trail.rs`, `sound/horn.rs`); the wire only
-/// carries which. Half the cars, trails and horns are won by playing (see [`rewards`]).
+/// How many cars there are to choose from, paints, neon colors, drift marks' styles and glows, and
+/// horns. The client names, draws and plays them (`car_model.rs`, `skid_marks.rs`,
+/// `sound/horn.rs`); the wire only carries which. Half the cars and horns are won by playing (see
+/// [`rewards`]), all of them open while [`rewards::OPEN_TESTING`] holds.
 pub const CAR_MODELS: u8 = 6;
 pub const CAR_PAINTS: u8 = 16;
 pub const CAR_NEONS: u8 = 12;
-pub const CAR_TRAILS: u8 = 6;
-pub const CAR_TRAIL_COLORS: u8 = 12;
+/// How a car's drift marks are drawn, and how brightly they glow (since v1.0.0-rc.54, protocol 53,
+/// in place of the neon trail and its color: the user's word "On simplifie les perks : on enlève
+/// les trails. Les marks au sol doivent être plus customizables").
+pub const CAR_MARK_STYLES: u8 = 4;
+pub const CAR_MARK_GLOWS: u8 = 3;
 pub const CAR_HORNS: u8 = 6;
 /// Turbo skins: how a turbo charge looks as it burns (since v0.1.10).
 pub const CAR_TURBOS: u8 = 6;
@@ -267,16 +271,19 @@ pub const CAR_TURBOS: u8 = 6;
 /// first seven free and the other six won (see [`rewards`]).
 pub const CAR_MARK_COLORS: u8 = 13;
 
-/// How a player's car looks and sounds: which car, its paint and neon, the trail it leaves on the
-/// road and that trail's color, and its horn, each an index into the client's lists. Purely what is
+/// How a player's car looks and sounds: which car, its paint and neon, its drift marks' style,
+/// glow and color, its turbo and its horn, each an index into the client's lists. Purely what is
 /// drawn and heard: every car drives the same.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Encode, Decode)]
 pub struct CarLook {
     pub model: u8,
     pub paint: u8,
     pub neon: u8,
-    pub trail: u8,
-    pub trail_color: u8,
+    /// How its drift marks are drawn (since v1.0.0-rc.54, protocol 53; the trail before).
+    pub mark_style: u8,
+    /// How brightly its drift marks glow (since v1.0.0-rc.54, protocol 53; the trail's color
+    /// before).
+    pub mark_glow: u8,
     pub horn: u8,
     /// How its turbo looks as a charge burns (since v0.1.10, protocol 47).
     pub turbo: u8,
@@ -295,15 +302,14 @@ impl CarLook {
             model: bytes[0],
             paint: bytes[1],
             neon: bytes[2],
-            trail: bytes[3],
-            trail_color: bytes[4],
+            mark_style: bytes[3],
+            mark_glow: bytes[4],
             horn: bytes[5],
             turbo: bytes[6],
             mark_color: bytes[7],
         }
         .checked();
         look.model %= rewards::FREE;
-        look.trail %= rewards::FREE;
         look.horn %= rewards::FREE;
         look.turbo %= rewards::FREE;
         look.mark_color %= rewards::FREE_MARK_COLORS;
@@ -317,8 +323,8 @@ impl CarLook {
             model: self.model % CAR_MODELS,
             paint: self.paint % CAR_PAINTS,
             neon: self.neon % CAR_NEONS,
-            trail: self.trail % CAR_TRAILS,
-            trail_color: self.trail_color % CAR_TRAIL_COLORS,
+            mark_style: self.mark_style % CAR_MARK_STYLES,
+            mark_glow: self.mark_glow % CAR_MARK_GLOWS,
             horn: self.horn % CAR_HORNS,
             turbo: self.turbo % CAR_TURBOS,
             mark_color: self.mark_color % CAR_MARK_COLORS,
@@ -386,6 +392,27 @@ pub struct LobbySettings {
     /// Cars driven by the server added to the lobby when it opens (since v0.1.71), counted among
     /// its players. They leave with the last player.
     pub bots: u8,
+    /// The handling's main numbers changed for this lobby, each as a share of the server's own
+    /// (since v1.0.0-rc.54, protocol 53; see `CarTuning::TWEAKABLE`). Empty: the server's handling.
+    pub tuning: Vec<Tweak>,
+}
+
+/// One of the handling's main numbers changed in a lobby: its name in `car.ron`, and what it is
+/// multiplied by, in percent.
+#[derive(Debug, Clone, PartialEq, Eq, Encode, Decode)]
+pub struct Tweak {
+    pub name: String,
+    pub percent: u16,
+}
+
+/// How far a lobby may take a number from the server's, in percent.
+pub const TWEAK_RANGE: std::ops::RangeInclusive<u16> = 25..=300;
+
+impl Tweak {
+    /// The factor it multiplies its number by.
+    pub fn factor(&self) -> f32 {
+        f32::from(self.percent) / 100.0
+    }
 }
 
 impl LobbySettings {
@@ -395,6 +422,23 @@ impl LobbySettings {
             && (1..=self.max_players).contains(&self.min_players)
             && self.max_players <= MAX_LOBBY_PLAYERS
             && self.bots < self.max_players
+            && self.tuning.len() <= project_racing_sim::car::CarTuning::TWEAKABLE.len()
+            && self.tuning.iter().enumerate().all(|(index, tweak)| {
+                TWEAK_RANGE.contains(&tweak.percent)
+                    && project_racing_sim::car::CarTuning::TWEAKABLE
+                        .iter()
+                        .any(|(name, _)| *name == tweak.name)
+                    && self.tuning[..index]
+                        .iter()
+                        .all(|other| other.name != tweak.name)
+            })
+    }
+
+    /// The tweaks as `CarTuning::tweaked` takes them.
+    pub fn tweaks(&self) -> impl Iterator<Item = (&str, f32)> {
+        self.tuning
+            .iter()
+            .map(|tweak| (tweak.name.as_str(), tweak.factor()))
     }
 }
 
@@ -638,8 +682,8 @@ mod tests {
             model: CAR_MODELS + 1,
             paint: 255,
             neon: CAR_NEONS,
-            trail: 1,
-            trail_color: 2,
+            mark_style: 1,
+            mark_glow: 2,
             horn: 1,
             turbo: CAR_TURBOS + 2,
             mark_color: CAR_MARK_COLORS + 1,
@@ -673,8 +717,8 @@ mod tests {
                     model: 2,
                     paint: 7,
                     neon: 3,
-                    trail: 1,
-                    trail_color: 2,
+                    mark_style: 1,
+                    mark_glow: 2,
                     horn: 1,
                     turbo: 2,
                     mark_color: 3,
@@ -797,8 +841,8 @@ mod tests {
                     model: 3,
                     paint: 1,
                     neon: 5,
-                    trail: 1,
-                    trail_color: 2,
+                    mark_style: 1,
+                    mark_glow: 2,
                     horn: 1,
                     turbo: 2,
                     mark_color: 3,
@@ -942,6 +986,10 @@ mod tests {
             min_players: 2,
             max_players: 8,
             bots: 3,
+            tuning: vec![Tweak {
+                name: "top_speed".into(),
+                percent: 120,
+            }],
         };
         assert!(settings.is_valid());
 
@@ -968,6 +1016,20 @@ mod tests {
             },
             LobbySettings {
                 max_players: MAX_LOBBY_PLAYERS + 1,
+                ..settings.clone()
+            },
+            LobbySettings {
+                tuning: vec![Tweak {
+                    name: "not_a_number".into(),
+                    percent: 100,
+                }],
+                ..settings.clone()
+            },
+            LobbySettings {
+                tuning: vec![Tweak {
+                    name: "grip".into(),
+                    percent: 1000,
+                }],
                 ..settings.clone()
             },
         ];

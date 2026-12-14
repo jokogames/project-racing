@@ -85,7 +85,10 @@ fn create_assets(
         // Brighter than white so it blooms, and added to what is behind, as the turbo's are.
         let color = LinearRgba::from(tier_color(tier)) * 6.0;
         materials.add(StandardMaterial {
-            base_color: Color::LinearRgba(LinearRgba { alpha: 1.0, ..color }),
+            base_color: Color::LinearRgba(LinearRgba {
+                alpha: 1.0,
+                ..color
+            }),
             unlit: true,
             alpha_mode: AlphaMode::Add,
             cull_mode: None,
@@ -101,7 +104,10 @@ fn create_assets(
         let share = [0.15, 0.45, 0.55, 0.65][usize::from(tier)];
         let color = grey * (1.0 - share) + tint * share;
         materials.add(StandardMaterial {
-            base_color: Color::LinearRgba(LinearRgba { alpha: 1.0, ..color * 0.12 }),
+            base_color: Color::LinearRgba(LinearRgba {
+                alpha: 1.0,
+                ..color * 0.12
+            }),
             unlit: true,
             alpha_mode: AlphaMode::Add,
             cull_mode: None,
@@ -148,7 +154,11 @@ fn puff() -> Geometry {
             );
             let p = a * u.cos() + b * u.sin();
             let q = a * v.cos() + b * v.sin();
-            geometry.quad_shaded([Vec3::ZERO, p, q, Vec3::ZERO], normal, [middle, rim, rim, middle]);
+            geometry.quad_shaded(
+                [Vec3::ZERO, p, q, Vec3::ZERO],
+                normal,
+                [middle, rim, rim, middle],
+            );
         }
     }
     geometry
@@ -228,8 +238,7 @@ fn drift_of(view: &RaceView, lobby: &CurrentLobby, id: CarId) -> Option<f32> {
     let tuning = membership
         .and_then(|membership| membership.state.as_ref())
         .map(|state| &state.tuning);
-    if let (Some(own), Some(tuning), Some(membership)) =
-        (view.own_car.as_ref(), tuning, membership)
+    if let (Some(own), Some(tuning), Some(membership)) = (view.own_car.as_ref(), tuning, membership)
         && membership.car == id
     {
         return own_share(own, tuning);
@@ -249,7 +258,11 @@ fn own_share(car: &Car, tuning: &CarTuning) -> Option<f32> {
 }
 
 /// Every drifting car's charge this frame, looked up once a car.
-fn drifts(view: &RaceView, lobby: &CurrentLobby, ids: impl Iterator<Item = CarId>) -> Vec<(CarId, Option<f32>)> {
+fn drifts(
+    view: &RaceView,
+    lobby: &CurrentLobby,
+    ids: impl Iterator<Item = CarId>,
+) -> Vec<(CarId, Option<f32>)> {
     let mut found: Vec<(CarId, Option<f32>)> = Vec::new();
     for id in ids {
         if !found.iter().any(|(seen, _)| *seen == id) {

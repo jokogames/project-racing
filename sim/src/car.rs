@@ -94,7 +94,7 @@ pub struct Car {
     pub climb: f32,
     /// Whether the jump button was down on the last tick, so a press is told apart from a hold.
     pub jump_button: bool,
-    /// Whether the thrust (Star Fly) was down on the last tick: a press of it alone on the road
+    /// Whether the thrust (Fly) was down on the last tick: a press of it alone on the road
     /// lifts the car on the thruster (since v0.1.78).
     pub thrust_button: bool,
     /// Seconds since the car left the road; 0 on it. The thruster lights only once the hop has
@@ -121,20 +121,20 @@ pub struct Car {
     /// its lap does not have it on yet. Past [`ASTRAY_SECONDS`] it is brought back to its last
     /// checkpoint; back on its course, the count is forgotten.
     pub astray: f32,
-    /// Seconds left of a Star Dash throwing the car sideways, and the side: -1 left, 1 right.
+    /// Seconds left of a Dash throwing the car sideways, and the side: -1 left, 1 right.
     pub dash: f32,
     pub dash_side: i8,
-    /// How long the Star Dash under way takes in all, in seconds, the time it needs to reach the
+    /// How long the Dash under way takes in all, in seconds, the time it needs to reach the
     /// wall: what is left of it says how far over the car is drawn rolling onto it.
     pub dash_length: f32,
     /// Seconds left of the car pressed flat against the wall on `dash_side`, its wheels on it,
-    /// after a Star Dash reached it (since v1.0.0-rc1).
+    /// after a Dash reached it (since v1.0.0-rc1).
     pub pressed: f32,
-    /// Seconds before another Star Dash or barrel roll can be made.
+    /// Seconds before another Dash or barrel roll can be made.
     pub dash_wait: f32,
     /// Whether the dash button was down on the last tick, so a press is told apart from a hold.
     pub dash_button: bool,
-    /// Seconds left of a barrel roll, made by a Star Dash with the stick at rest: drawn, never
+    /// Seconds left of a barrel roll, made by a Dash with the stick at rest: drawn, never
     /// steering the car. Its side, as the dash's.
     pub roll: f32,
     pub roll_side: i8,
@@ -161,7 +161,7 @@ pub const FALL_BELOW: f32 = 15.0;
 /// count the player is shown. Long enough to fly a shortcut from one part of the road to
 /// another, short enough that a car gone for good is not waited for.
 pub const ASTRAY_SECONDS: f32 = 2.4;
-/// How far to a side the stick must be for a Star Dash to throw the car that way rather than roll it.
+/// How far to a side the stick must be for a Dash to throw the car that way rather than roll it.
 const DASH_STICK: f32 = 0.3;
 /// Seconds over which a car pressed against a wall rolls back onto its wheels.
 const PRESS_RELEASE: f32 = 0.2;
@@ -281,7 +281,7 @@ pub struct CarInput {
     /// the jump's own button: pressed, the car hops; held, the thruster lights at the top of the
     /// hop. Two inputs so each can be bound on its own (since v0.1.52).
     pub thrust: bool,
-    /// Pressed for the Star Dash (since v0.1.70): with the stick to a side, the car is thrown at the
+    /// Pressed for the Dash (since v0.1.70): with the stick to a side, the car is thrown at the
     /// wall on that side; with the stick at rest, it does a barrel roll.
     pub dash: bool,
     /// Held in the air for the Air Roll (since v0.1.70): the stick turns the car finely, its
@@ -516,7 +516,7 @@ pub struct CarTuning {
     /// same way. Since v0.1.53; before it the car steered in the air as on the road.
     pub air_grip: f32,
     pub air_steering: f32,
-    /// The Star Dash (since v0.1.70): how fast it throws the car sideways at the wall, in m/s, for
+    /// The Dash (since v0.1.70): how fast it throws the car sideways at the wall, in m/s, for
     /// how long, in seconds, and how long before another dash or roll, in seconds.
     pub dash_speed: f32,
     /// Since v1.0.0-rc1 the dash goes only to a wall no farther than `dash_reach` (m), taking the
@@ -528,7 +528,7 @@ pub struct CarTuning {
     pub dash_reach: f32,
     pub dash_press: f32,
     pub dash_nudge: f32,
-    /// How long a barrel roll takes, in seconds: a Star Dash with the stick at rest.
+    /// How long a barrel roll takes, in seconds: a Dash with the stick at rest.
     pub roll_time: f32,
     /// The Air Roll (since v0.1.70): how much of what the stick asks on the road the nose turns, how
     /// fast the travel follows it, per second, how hard the stick pushed forward dives, and how
@@ -580,6 +580,65 @@ pub struct CarTuning {
 
 impl CarTuning {
     /// Rejects values that would break the simulation, such as a zero radius dividing by zero.
+    /// The handling's main numbers, which a custom lobby may scale (since v1.0.0-rc.54, the user's
+    /// word "Pour les core mechanics, je vais essayer d'affiner de mon côté, donc ajoute un menu pour
+    /// changer les constantes principales en mode custom/lobby"): each by its name in `car.ron` and
+    /// the name a menu shows.
+    pub const TWEAKABLE: [(&'static str, &'static str); 12] = [
+        ("top_speed", "TOP SPEED"),
+        ("acceleration", "ACCELERATION"),
+        ("grip", "GRIP"),
+        ("steering_rate", "STEERING"),
+        ("yaw_acceleration", "TURN-IN"),
+        ("downforce", "DOWNFORCE"),
+        ("drift_angle", "DRIFT ANGLE"),
+        ("drift_kick_swing", "DRIFT KICK"),
+        ("drift_tap_yaw", "DRIFT TAP"),
+        ("boost_top_speed", "BOOST SPEED"),
+        ("turbo_top_speed", "TURBO SPEED"),
+        ("jump_speed", "JUMP"),
+    ];
+
+    fn tweakable_mut(&mut self, name: &str) -> Option<&mut f32> {
+        Some(match name {
+            "top_speed" => &mut self.top_speed,
+            "acceleration" => &mut self.acceleration,
+            "grip" => &mut self.grip,
+            "steering_rate" => &mut self.steering_rate,
+            "yaw_acceleration" => &mut self.yaw_acceleration,
+            "downforce" => &mut self.downforce,
+            "drift_angle" => &mut self.drift_angle,
+            "drift_kick_swing" => &mut self.drift_kick_swing,
+            "drift_tap_yaw" => &mut self.drift_tap_yaw,
+            "boost_top_speed" => &mut self.boost_top_speed,
+            "turbo_top_speed" => &mut self.turbo_top_speed,
+            "jump_speed" => &mut self.jump_speed,
+            _ => return None,
+        })
+    }
+
+    /// The value of the tweakable number `name`.
+    pub fn tweakable(&self, name: &str) -> Option<f32> {
+        self.clone().tweakable_mut(name).map(|value| *value)
+    }
+
+    /// This tuning with each named number of [`Self::TWEAKABLE`] multiplied by its factor; an error
+    /// for a name that is not one, or a result that does not hold together.
+    pub fn tweaked<'a>(
+        &self,
+        tweaks: impl IntoIterator<Item = (&'a str, f32)>,
+    ) -> Result<CarTuning, String> {
+        let mut tuning = self.clone();
+        for (name, factor) in tweaks {
+            let value = tuning
+                .tweakable_mut(name)
+                .ok_or_else(|| format!("{name} cannot be changed in a lobby"))?;
+            *value *= factor;
+        }
+        tuning.validate()?;
+        Ok(tuning)
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         let positive = [
             ("top_speed", self.top_speed),
@@ -952,7 +1011,7 @@ impl Car {
         }
     }
 
-    /// How far over a car is rolled onto the wall a Star Dash took it to, from 0 to 1, and to
+    /// How far over a car is rolled onto the wall a Dash took it to, from 0 to 1, and to
     /// which side: rolling as it goes across, flat against it while pressed, and back off it over
     /// the last fifth of a second.
     pub fn press_share(&self) -> (f32, f32) {
@@ -1040,7 +1099,7 @@ impl Car {
                 // A press on the very tick the road runs out still jumps.
                 self.climb += tuning.jump_speed;
             } else if thrust_pressed && self.thrust > 0.0 {
-                // Star Fly alone, pressed on the road: the thruster lights at once, its kick
+                // Fly alone, pressed on the road: the thruster lights at once, its kick
                 // included, and lifts the car off on the very tick (since v0.1.80; in v0.1.78 it
                 // lit without the kick, and the car crept off the road).
                 self.airtime = tuning.thrust_delay;
@@ -1665,7 +1724,7 @@ impl Car {
 
         let into_wall = self.velocity.dot(outward);
         if self.dash > 0.0 || self.pressed > 0.0 {
-            // A Star Dash lands the car on the wall rather than into it: what it carried across is
+            // A Dash lands the car on the wall rather than into it: what it carried across is
             // taken, nothing more, and it stays pressed there, its speed along the wall kept.
             if into_wall > 0.0 {
                 self.velocity -= outward * into_wall;
@@ -1729,6 +1788,26 @@ fn wrap_angle(angle: f32) -> f32 {
 
 #[cfg(test)]
 mod tests {
+    /// Every tweakable number can be read and scaled, and an unknown one is refused.
+    #[test]
+    fn a_lobby_scales_the_main_numbers() {
+        let base = crate::test_support::tuning();
+        for (name, _) in CarTuning::TWEAKABLE {
+            let before = base.tweakable(name).expect(name);
+            let doubled = base.tweaked([(name, 1.0)]).expect(name);
+            assert_eq!(doubled.tweakable(name), Some(before), "{name}");
+        }
+        let faster = base
+            .tweaked([
+                ("top_speed", 1.2),
+                ("boost_top_speed", 1.2),
+                ("turbo_top_speed", 1.2),
+            ])
+            .unwrap();
+        assert!((faster.top_speed - base.top_speed * 1.2).abs() < 1e-4);
+        assert!(base.tweaked([("not_a_number", 2.0)]).is_err());
+    }
+
     use super::*;
     use crate::TICK_RATE;
     use crate::test_support::{banked_oval, crossing, open_track, oval, tuning};
@@ -2343,7 +2422,7 @@ mod tests {
         assert_eq!(car.turbo, 2.0);
     }
 
-    /// A car that drops into a gap without jumping can still fly out of it: Star Fly, pressed on
+    /// A car that drops into a gap without jumping can still fly out of it: Fly, pressed on
     /// its own once the car has sunk well under the lip, lights at once and carries it back up
     /// onto the road beyond (until v0.1.80 the thruster was dead under the lip).
     #[test]
@@ -2366,13 +2445,13 @@ mod tests {
             );
             lowest = lowest.min(car.altitude);
             if lit_after == Some(tick) {
-                assert!(car.thrusting, "Star Fly did not light in the fall");
+                assert!(car.thrusting, "Fly did not light in the fall");
             }
         }
         assert!(lowest < -3.0, "it never fell: {lowest} m");
         assert_eq!(
             car.respawns, 0,
-            "Star Fly did not bring the car back out of the gap"
+            "Fly did not bring the car back out of the gap"
         );
         assert_eq!(car.altitude, 0.0);
         assert!(track_distance(&track, &car) > 170.0);
@@ -2404,7 +2483,7 @@ mod tests {
         );
     }
 
-    /// Star Fly pressed on its own during a hop lights at once, without waiting for the top of
+    /// Fly pressed on its own during a hop lights at once, without waiting for the top of
     /// the hop as the thrust held with the jump does.
     #[test]
     fn star_fly_pressed_in_a_hop_lights_at_once() {
@@ -2414,7 +2493,7 @@ mod tests {
         car.step(ACCELERATE, &tuning(), &track);
         assert!(car.is_airborne() && !car.thrusting);
         car.step(ACCELERATE.with_thrust(true), &tuning(), &track);
-        assert!(car.thrusting, "Star Fly waited for the top of the hop");
+        assert!(car.thrusting, "Fly waited for the top of the hop");
     }
 
     /// A hop clears a short gap, not a long one; the thruster clears the long one.
@@ -2768,7 +2847,7 @@ mod tests {
         CarInput::new(true, steer).with_drift(true)
     }
 
-    /// A Star Dash with the stick toward a wall within reach throws the car at it, lands it there
+    /// A Dash with the stick toward a wall within reach throws the car at it, lands it there
     /// pressed flat without the cost of a hit, and the next one waits; toward a wall out of
     /// reach it rolls the car to that side and moves it over a little; with the stick at rest it
     /// rolls the car over without moving it sideways.
@@ -3071,11 +3150,17 @@ mod tests {
             let now = car.drift_tier(&tuning);
             let pays = car.pending_boost(&tuning);
             assert!(now >= tier, "the tier fell from {tier} to {now}");
-            assert!(pays >= boost - 1e-6, "the boost fell from {boost} to {pays}");
+            assert!(
+                pays >= boost - 1e-6,
+                "the boost fell from {boost} to {pays}"
+            );
             if now > tier {
                 // A notch: at least the tier's own share, more than the charge alone is worth.
                 let floor = DRIFT_TIERS[usize::from(now) - 1].1 * tuning.drift_max_boost;
-                assert!(pays >= floor - 1e-4, "tier {now} pays {pays}, under {floor}");
+                assert!(
+                    pays >= floor - 1e-4,
+                    "tier {now} pays {pays}, under {floor}"
+                );
                 seen.push(now);
             }
             (tier, boost) = (now, pays);

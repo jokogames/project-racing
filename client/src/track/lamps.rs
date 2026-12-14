@@ -58,4 +58,3 @@ pub(super) fn lamps(lit: &mut Geometry, neon: &mut Geometry, track: &Track) {
         }
     }
 }
-

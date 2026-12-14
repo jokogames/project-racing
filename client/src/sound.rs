@@ -551,6 +551,8 @@ fn play_car(
 /// How far away a horn is still heard, in meters from the car the camera follows, fading out on
 /// the way.
 const HORN_REACH: f32 = 180.0;
+/// The horns' level, under the setting.
+pub(crate) const HORN_LEVEL: f32 = 2.0 / 3.0;
 
 /// Every car's horn as it sounds: the player's own on the frame they press it, every other car's
 /// when its snapshots say it honked, quieter the further it is from the car the camera follows.
@@ -565,7 +567,10 @@ fn play_horns(
     preferences: Res<crate::preferences::StoredPreferences>,
 ) {
     // The horns' own volume in the settings (since v1.0.0-rc4).
-    let horns = crate::preferences::AudioPreferences::share(preferences.get().audio.horns);
+    // A third quieter everywhere since v1.0.0-rc.54 (the user's word "Enlève 1/3 au volume des
+    // klaxons partout").
+    let horns =
+        HORN_LEVEL * crate::preferences::AudioPreferences::share(preferences.get().audio.horns);
     let Some(membership) = &current.0 else {
         counted.clear();
         return;

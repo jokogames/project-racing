@@ -472,8 +472,27 @@ fn rumble(
     gamepads: Query<Entity, With<Gamepad>>,
     mut requests: MessageWriter<GamepadRumbleRequest>,
     mut rumbled: Local<Rumbled>,
+    script: Res<Script>,
+    current: Res<CurrentLobby>,
 ) {
     if !preferences.get().vibration {
+        return;
+    }
+    // Nothing while the car drives itself (since v1.0.0-rc.54, the user's word "Il faut 0
+    // vibration de manette en auto play"): a client's autopilot, or the autopilot that takes a car
+    // home once it has finished or given up.
+    let driving_itself = script.autopilot.is_some()
+        || current.0.as_ref().is_some_and(|membership| {
+            matches!(
+                membership.own_status(),
+                Some(
+                    project_racing_protocol::PlayerStatus::Finished { .. }
+                        | project_racing_protocol::PlayerStatus::Retired
+                )
+            )
+        });
+    if driving_itself {
+        *rumbled = Rumbled::default();
         return;
     }
     let Some(car) = view.own_car else {

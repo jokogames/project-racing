@@ -7,8 +7,12 @@
 //! car is, where its body points, whether it drifts -- so every player sees everyone's marks without
 //! anything new on the wire. They are laid under the body as it is drawn, swung about its front
 //! (`race::swing_offset`), so a drift's tail swinging out draws its arc wider than the nose's line,
-//! as tyres would. Nothing is laid in the air or over a gap. The neon trail of the garage
-//! (`trail.rs`) is drawn over them and fades; the marks do not.
+//! as tyres would. Nothing is laid in the air or over a gap.
+//!
+//! Since v1.0.0-rc.54 the marks are the one thing a car leaves behind (the neon trail is gone, the
+//! user's word "On simplifie les perks : on enlève les trails. Les marks au sol doivent être plus
+//! customizables"): besides their color, a style ([`MARK_STYLES`]: two lines, wide bands, dashes or
+//! twin lines under each wheel) and a glow ([`MARK_GLOWS`]: none, soft, or bright enough to bloom).
 //!
 //! A car's marks go in chunks of at most [`CHUNK_QUADS`] quads: only the newest is built again as
 //! it grows, the older ones staying as they are, so a whole race of drifting costs a mesh rebuild
@@ -19,7 +23,9 @@ use std::collections::HashMap;
 use bevy::color::LinearRgba;
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
-use project_racing_protocol::{CAR_MARK_COLORS, CarId, CarLook, LobbyPhase};
+use project_racing_protocol::{
+    CAR_MARK_COLORS, CAR_MARK_GLOWS, CAR_MARK_STYLES, CarId, CarLook, LobbyPhase,
+};
 use project_racing_sim::car::Car;
 
 use crate::geometry::Geometry;
@@ -36,7 +42,7 @@ const WHEEL_OUT: f32 = 1.15;
 /// How wide a mark is, and how far apart its points are laid, in meters.
 const WIDTH: f32 = 0.34;
 const SPACING: f32 = 1.2;
-/// How high over the road the marks are laid, under the neon trail's 0.08.
+/// How high over the road the marks are laid.
 const LIFT: f32 = 0.035;
 /// How much of the road a mark covers: its color over the road's at this share.
 const DARKNESS: f32 = 0.6;
@@ -57,6 +63,39 @@ impl Plugin for SkidMarksPlugin {
                 lay_marks.after(RaceUpdate).run_if(in_state(Screen::Lobby)),
             );
     }
+}
+
+/// The drift marks' styles by their number on the wire, with their names.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum MarkStyle {
+    /// A line under each wheel, as tyres leave.
+    Lines,
+    /// One band twice as wide under each wheel.
+    Bands,
+    /// Lines broken into dashes.
+    Dashes,
+    /// Two thin lines under each wheel.
+    Twin,
+}
+
+pub const MARK_STYLES: [(&str, MarkStyle); CAR_MARK_STYLES as usize] = [
+    ("LINES", MarkStyle::Lines),
+    ("BANDS", MarkStyle::Bands),
+    ("DASHES", MarkStyle::Dashes),
+    ("TWIN", MarkStyle::Twin),
+];
+
+/// The drift marks' glows by their number on the wire: their names, and how much brighter than a
+/// plain mark their neon is drawn (past about 2 it blooms).
+pub const MARK_GLOWS: [(&str, f32); CAR_MARK_GLOWS as usize] =
+    [("NONE", 1.0), ("SOFT", 2.2), ("BRIGHT", 5.0)];
+
+/// A look's marks, as they are drawn: the color with its glow, and the style.
+pub fn mark_look(look: CarLook) -> (LinearRgba, MarkStyle) {
+    let look = look.checked();
+    let (_, color) = mark_color(look.mark_color);
+    let glow = MARK_GLOWS[usize::from(look.mark_glow)].1;
+    (color * glow, MARK_STYLES[usize::from(look.mark_style)].1)
 }
 
 /// A drift marks' color by its number on the wire, with its name: black rubber, then the
@@ -93,6 +132,7 @@ pub fn material() -> StandardMaterial {
 struct MarkChunk {
     car: CarId,
     color: LinearRgba,
+    style: MarkStyle,
     quads: Vec<[Vec3; 4]>,
     mesh: Handle<Mesh>,
 }
@@ -102,6 +142,8 @@ struct MarkChunk {
 #[derive(Resource, Default)]
 struct Laying {
     last: HashMap<CarId, [Vec3; 2]>,
+    /// Counts each car's laid steps, so dashes alternate.
+    steps: HashMap<CarId, u32>,
     race: Option<u32>,
 }
 
@@ -127,10 +169,37 @@ fn rear_wheels(car: &Car) -> [Vec2; 2] {
 }
 
 /// The quad of a mark from `from` to `to`, [`WIDTH`] across.
+#[cfg(test)]
 fn mark_quad(from: Vec3, to: Vec3) -> Option<[Vec3; 4]> {
+    band(from, to, WIDTH, 0.0)
+}
+
+/// A quad `width` across from `from` to `to`, moved `out` meters sideways.
+fn band(from: Vec3, to: Vec3, width: f32, out: f32) -> Option<[Vec3; 4]> {
     let along = to - from;
-    let across = Vec3::new(-along.z, 0.0, along.x).try_normalize()? * (WIDTH * 0.5);
+    let side = Vec3::new(-along.z, 0.0, along.x).try_normalize()?;
+    let (from, to) = (from + side * out, to + side * out);
+    let across = side * (width * 0.5);
     Some([from - across, from + across, to + across, to - across])
+}
+
+/// What one wheel lays from `from` to `to` in `style`, at its `step`-th step.
+fn style_quads(style: MarkStyle, from: Vec3, to: Vec3, step: u32) -> Vec<[Vec3; 4]> {
+    match style {
+        MarkStyle::Lines => band(from, to, WIDTH, 0.0).into_iter().collect(),
+        MarkStyle::Bands => band(from, to, WIDTH * 2.0, 0.0).into_iter().collect(),
+        MarkStyle::Dashes => {
+            if step % 2 == 0 {
+                band(from, to, WIDTH, 0.0).into_iter().collect()
+            } else {
+                Vec::new()
+            }
+        }
+        MarkStyle::Twin => [-1.0, 1.0]
+            .into_iter()
+            .filter_map(|side| band(from, to, WIDTH * 0.4, side * WIDTH * 0.6))
+            .collect(),
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -167,13 +236,13 @@ fn lay_marks(
         return;
     }
 
-    let color_of = |id: CarId| {
+    let look_of = |id: CarId| {
         let look = current
             .0
             .as_ref()
             .and_then(|membership| membership.player(id))
             .map_or(CarLook::default(), |player| player.look.checked());
-        mark_color(look.mark_color).1
+        mark_look(look)
     };
     let mut changed: HashMap<CarId, Vec<[Vec3; 4]>> = HashMap::new();
     for snapshot in &view.cars {
@@ -198,9 +267,13 @@ fn lay_marks(
             Some(last) if last[0].distance(points[0]) >= SPACING => {
                 // Brought back to a checkpoint mid-drift: no line across the circuit.
                 if last[0].distance(points[0]) < SPACING * 8.0 {
+                    let style = look_of(snapshot.id).1;
+                    let step = laying.steps.entry(snapshot.id).or_default();
+                    *step = step.wrapping_add(1);
+                    let step = *step;
                     let quads = changed.entry(snapshot.id).or_default();
                     for (from, to) in last.into_iter().zip(points) {
-                        quads.extend(mark_quad(from, to));
+                        quads.extend(style_quads(style, from, to, step));
                     }
                 }
                 laying.last.insert(snapshot.id, points);
@@ -210,10 +283,16 @@ fn lay_marks(
     }
 
     for (car, quads) in changed {
-        let color = color_of(car);
+        if quads.is_empty() {
+            continue;
+        }
+        let (color, style) = look_of(car);
         // A car that changed its look in the garage between two races starts a new chunk.
         let open = chunks.iter_mut().find(|(_, chunk)| {
-            chunk.car == car && chunk.color == color && chunk.quads.len() < CHUNK_QUADS
+            chunk.car == car
+                && chunk.color == color
+                && chunk.style == style
+                && chunk.quads.len() < CHUNK_QUADS
         });
         match open {
             Some((_, mut chunk)) => {
@@ -228,6 +307,7 @@ fn lay_marks(
                     MarkChunk {
                         car,
                         color,
+                        style,
                         quads,
                         mesh: mesh.clone(),
                     },
@@ -242,17 +322,29 @@ fn lay_marks(
     }
 }
 
-/// Drift marks as the garage draws them under its turning car: one under each rear wheel along the
-/// curve its trail is swept out on (`trail::preview_points`), in the car's own coordinates.
-pub fn preview_quads() -> Vec<[Vec3; 4]> {
-    let points = crate::trail::preview_points();
+/// The curve the garage sweeps a drift out on behind its turning car, from the far end to just
+/// behind the tail, in the car's own coordinates.
+fn preview_points() -> Vec<Vec3> {
+    let count = 20;
+    (0..count)
+        .map(|index| {
+            let share = index as f32 / (count - 1) as f32;
+            let back = 1.9 + 9.0 * (1.0 - share);
+            let swing = 1.6 * (1.0 - share) * (1.0 - share);
+            Vec3::new(-back + 0.5, LIFT, swing)
+        })
+        .collect()
+}
+
+/// Drift marks as the garage draws them under its turning car, in `style`: under each rear wheel
+/// along [`preview_points`].
+pub fn preview_quads(style: MarkStyle) -> Vec<[Vec3; 4]> {
+    let points = preview_points();
     let mut quads = Vec::new();
-    for pair in points.windows(2) {
+    for (step, pair) in points.windows(2).enumerate() {
         for side in [-1.0, 1.0] {
-            let at = |point: &crate::trail::TrailPoint| {
-                Vec3::new(point.at.x + 0.5, LIFT, point.at.z + side * WHEEL_OUT)
-            };
-            quads.extend(mark_quad(at(&pair[0]), at(&pair[1])));
+            let at = |point: Vec3| point + Vec3::Z * (side * WHEEL_OUT);
+            quads.extend(style_quads(style, at(pair[0]), at(pair[1]), step as u32));
         }
     }
     quads
@@ -282,6 +374,18 @@ mod tests {
                 "{name} glows"
             );
         }
+    }
+
+    /// Every style lays something, the dashes every other step only.
+    #[test]
+    fn every_style_lays_its_marks() {
+        let (from, to) = (Vec3::ZERO, Vec3::new(2.0, 0.0, 0.0));
+        for (name, style) in MARK_STYLES {
+            assert!(!style_quads(style, from, to, 0).is_empty(), "{name}");
+        }
+        assert!(style_quads(MarkStyle::Dashes, from, to, 1).is_empty());
+        assert_eq!(style_quads(MarkStyle::Twin, from, to, 1).len(), 2);
+        assert!(MARK_GLOWS.windows(2).all(|pair| pair[0].1 < pair[1].1));
     }
 
     #[test]

@@ -737,25 +737,25 @@ fn spawn_hud(
                                         &fonts,
                                         controls.key_label(Action::Drift),
                                         controls.drift.label(Input::Gamepad),
-                                        "Star Drift"
+                                        "Drift"
                                     ),
                                     small_hint(
                                         &fonts,
                                         controls.key_label(Action::Turbo),
                                         controls.turbo.label(Input::Gamepad),
-                                        "Star Turbo"
+                                        "Turbo"
                                     ),
                                     small_hint(
                                         &fonts,
                                         controls.key_label(Action::Jump),
                                         controls.jump.label(Input::Gamepad),
-                                        "Star Jump"
+                                        "Jump"
                                     ),
                                     small_hint(
                                         &fonts,
                                         controls.key_label(Action::Thrust),
                                         controls.thrust.label(Input::Gamepad),
-                                        "Star Fly"
+                                        "Fly"
                                     ),
                                     small_hint(&fonts, "Esc", "Start", "Menu"),
                                 ],
@@ -958,7 +958,8 @@ fn update_hud(
     {
         model.text(
             Slot::FrameRate,
-            format!("{}  ·  {fps:.0} fps", super::version()),
+            // The version hidden for now (v1.0.0-rc.54).
+            format!("{fps:.0} fps"),
             theme::TEXT_FAINT,
         );
     }

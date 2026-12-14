@@ -68,7 +68,7 @@ pub struct Script {
     pub sound_graphics: bool,
     /// Open the garage, to look at it.
     pub garage: bool,
-    /// With the garage, the tab to open it on, by its name (CAR, PAINT, TRAIL, MARKS, TURBO, HORN).
+    /// With the garage, the tab to open it on, by its name (CAR, PAINT, MARKS, TURBO, HORN).
     pub garage_tab: Option<String>,
     /// Once connected, open the level editor (since v1.0.0-rc11).
     pub editor: bool,
@@ -79,7 +79,7 @@ pub struct Script {
     /// With the autopilot, also press the jump every `JUMP_EVERY` seconds and hold it this long:
     /// a twentieth of a second hops, two seconds fly on the thruster.
     pub jump: Option<f32>,
-    /// With the autopilot, also press the Star Dash every `JUMP_EVERY` seconds, halfway between
+    /// With the autopilot, also press the Dash every `JUMP_EVERY` seconds, halfway between
     /// the jumps, with the stick to this side (1 right, -1 left, 0 at rest).
     pub dash: Option<f32>,
     /// Leave the lobby this many times, each `round_seconds` after entering it, and press QUICK
@@ -458,7 +458,7 @@ pub fn read() -> Settings {
         #[arg(long)]
         jump: Option<f32>,
 
-        /// With the autopilot, also Star Dash every four seconds, halfway between the jumps, the
+        /// With the autopilot, also Dash every four seconds, halfway between the jumps, the
         /// stick to this side: 1 right, -1 left, 0 at rest (a barrel roll).
         #[arg(long, allow_hyphen_values = true)]
         dash: Option<f32>,

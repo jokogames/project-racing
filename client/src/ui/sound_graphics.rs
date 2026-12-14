@@ -375,7 +375,11 @@ fn spawn(
                     ..default()
                 },
                 children![
-                    (Text::new(label), fonts.text(16.5, 600), TextColor(theme::TEXT)),
+                    (
+                        Text::new(label),
+                        fonts.text(16.5, 600),
+                        TextColor(theme::TEXT)
+                    ),
                     (
                         Text::new(help),
                         fonts.text(13.0, 400),

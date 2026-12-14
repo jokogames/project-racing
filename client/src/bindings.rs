@@ -78,11 +78,11 @@ impl Action {
             Self::Accelerate => "Accelerate",
             Self::SteerLeft => "Steer left",
             Self::SteerRight => "Steer right",
-            Self::Drift => "Star Drift",
-            Self::Turbo => "Star Turbo",
-            Self::Jump => "Star Jump",
-            Self::Thrust => "Star Fly",
-            Self::Dash => "Star Dash",
+            Self::Drift => "Drift",
+            Self::Turbo => "Turbo",
+            Self::Jump => "Jump",
+            Self::Thrust => "Fly",
+            Self::Dash => "Dash",
             Self::AirRoll => "Air Roll",
             Self::RearView => "Rear view",
             Self::Horn => "Horn",
@@ -168,14 +168,14 @@ pub struct Bindings {
     pub accelerate: Binding,
     pub steer_left: Binding,
     pub steer_right: Binding,
-    /// The Star Drift; letting go of it pays the Star Boost.
+    /// The Drift; letting go of it pays the Boost.
     pub drift: Binding,
     pub turbo: Binding,
     /// Pressed, a hop (since v0.1.48).
     pub jump: Binding,
     /// Held in the air, the thruster (since v0.1.52; until then the jump held).
     pub thrust: Binding,
-    /// The Star Dash (since v0.1.70).
+    /// The Dash (since v0.1.70).
     pub dash: Binding,
     /// Held in the air, the Air Roll (since v0.1.70).
     pub air_roll: Binding,
@@ -549,8 +549,8 @@ mod tests {
         ron::from_str(&text).expect("bindings can be read back")
     }
 
-    /// The layout of Rocket Racing, the user's of v0.1.70: the Star Drift on R2, the Star Turbo on
-    /// square, the Star Jump on circle, the Star Fly on cross, the rear view on triangle, the Star
+    /// The layout of Rocket Racing, the user's of v0.1.70: the Drift on R2, the Turbo on
+    /// square, the Jump on circle, the Fly on cross, the rear view on triangle, the Star
     /// Dash on L1, the Air Roll on L2, the resets on the D-pad, giving up on L3, the standings on
     /// Select, and the horn on R3.
     #[test]

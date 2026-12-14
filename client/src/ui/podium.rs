@@ -33,7 +33,6 @@ use crate::lobby::{CurrentLobby, Membership, PlayerProgress};
 use crate::race::{CarAssets, RaceView, spawn_car};
 use crate::screen::Screen;
 use crate::sound::horn::HORNS;
-use crate::trail::TRAILS;
 
 /// Where the camera stands while the page is shown: far above everything on a circuit, beyond
 /// the kilometer past which it sees nothing, so only the sky, which follows it, is behind the cars.
@@ -635,6 +634,10 @@ fn reward_text(
     phase: &LobbyPhase,
     progress: &PlayerProgress,
 ) -> Option<String> {
+    // Nothing of XP and levels in open testing (since v1.0.0-rc.54).
+    if rewards::OPEN_TESTING {
+        return None;
+    }
     let LobbyPhase::Results { xp, .. } = phase else {
         return None;
     };
@@ -644,7 +647,6 @@ fn reward_text(
     for reward in &progress.unlocked {
         let (kind, name) = match *reward {
             Reward::Car(index) => ("CAR", CarModel::of(index).name()),
-            Reward::Trail(index) => ("TRAIL", TRAILS[usize::from(index)].0),
             Reward::Horn(index) => ("HORN", HORNS[usize::from(index)]),
             Reward::Turbo(index) => ("TURBO", crate::turbo_fx::TURBOS[usize::from(index)].name),
             Reward::MarkColor(index) => ("MARKS", crate::skid_marks::mark_color(index).0),
@@ -762,6 +764,7 @@ mod tests {
                 min_players: 2,
                 max_players: 8,
                 bots: 0,
+                tuning: Vec::new(),
             },
             state: Some(LobbyState {
                 phase: LobbyPhase::Waiting { solo_tick: None },

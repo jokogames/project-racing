@@ -334,7 +334,7 @@ pub(crate) fn sway(
             * sway.settle(push, travel, place.rotation, load, seconds);
         // The wheels share only the turns below, not the springs.
         let mut under = Transform::default();
-        // A barrel roll (a Star Dash with the stick at rest): once round along the car's length,
+        // A barrel roll (a Dash with the stick at rest): once round along the car's length,
         // about its middle, easing in and out.
         if let Some(tuning) = tuning {
             let (share, side) = car.roll_share(tuning);
@@ -349,7 +349,7 @@ pub(crate) fn sway(
                 under = under * turn;
             }
         }
-        // Pressed onto a wall by a Star Dash: rolled a quarter turn over its edge on that side,
+        // Pressed onto a wall by a Dash: rolled a quarter turn over its edge on that side,
         // so its underside, where its wheels would be, lies flat against the wall (since
         // v1.0.0-rc1). The body's `+z` is the car's right.
         let (pressed, side) = car.press_share();

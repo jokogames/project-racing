@@ -11,9 +11,11 @@ use bevy::text::EditableText;
 use bevy::ui::InteractionDisabled;
 use bevy::ui_widgets::Activate;
 use project_racing_protocol::{
-    ClientMessage, LobbySettings, MAX_LAPS, MAX_LOBBY_NAME_CHARS, MAX_LOBBY_PLAYERS,
-    is_valid_lobby_name,
+    ClientMessage, LobbySettings, MAX_LAPS, MAX_LOBBY_NAME_CHARS, MAX_LOBBY_PLAYERS, TWEAK_RANGE,
+    Tweak, is_valid_lobby_name,
 };
+
+use project_racing_sim::car::CarTuning;
 
 use super::lobbies::BrowserSystems;
 use super::navigation::MenuInput;
@@ -38,7 +40,7 @@ impl Plugin for CreateLobbyPlugin {
             .add_systems(OnExit(Screen::Lobbies), close)
             .add_systems(
                 Update,
-                (show_dialog, update_dialog, dialog_shortcuts)
+                (show_dialog, update_dialog, show_tweaks, dialog_shortcuts)
                     .chain()
                     .after(BrowserSystems)
                     .run_if(in_state(Screen::Lobbies)),
@@ -72,7 +74,27 @@ enum Setting {
     MinPlayers,
     MaxPlayers,
     Bots,
+    /// One of the handling's main numbers, by its place in `CarTuning::TWEAKABLE` (since
+    /// v1.0.0-rc.54): the stepper counts [`TWEAK_STEP`] percent from the lowest share allowed.
+    Tweak(u8),
 }
+
+/// How far one press moves a handling number, in percent.
+const TWEAK_STEP: u16 = 5;
+
+/// The share of the server's number a tweak stepper's `value` stands for, in percent.
+fn tweak_percent(value: u8) -> u16 {
+    *TWEAK_RANGE.start() + u16::from(value) * TWEAK_STEP
+}
+
+/// The stepper value standing for 100 %, the server's own number.
+fn tweak_neutral() -> u8 {
+    ((100 - *TWEAK_RANGE.start()) / TWEAK_STEP) as u8
+}
+
+/// The text of a handling number's value, by the row it belongs to.
+#[derive(Component)]
+struct TweakText(Entity);
 
 #[derive(Component)]
 enum TrackPreview {
@@ -464,6 +486,114 @@ fn spawn_dialog(
         });
     });
 
+    // Beside it on a desk, the handling's main numbers for this lobby (since v1.0.0-rc.54, the user's
+    // word "ajoute un menu pour changer les constantes principales en mode custom/lobby").
+    let dialog_row = commands
+        .spawn(Node {
+            column_gap: px(16),
+            align_items: AlignItems::Stretch,
+            ..default()
+        })
+        .add_child(card)
+        .id();
+    if !touchscreen.0 {
+        let handling = commands
+            .spawn((
+                Node {
+                    width: px(330),
+                    flex_direction: FlexDirection::Column,
+                    padding: px(22).all(),
+                    row_gap: px(4),
+                    border: px(1).all(),
+                    border_radius: BorderRadius::all(px(theme::RADIUS)),
+                    ..default()
+                },
+                panel(),
+            ))
+            .with_children(|panel| {
+                panel.spawn((
+                    Text::new("HANDLING"),
+                    fonts.display(26.0),
+                    TextColor(theme::TEXT),
+                ));
+                panel.spawn((
+                    Text::new("This lobby's car, against the server's. 100 % changes nothing."),
+                    fonts.text(12.5, 400),
+                    TextColor(theme::TEXT_FAINT),
+                    Node {
+                        margin: UiRect::bottom(px(6)),
+                        ..default()
+                    },
+                ));
+            })
+            .id();
+        for (index, (_, label)) in CarTuning::TWEAKABLE.iter().enumerate() {
+            let row = commands
+                .spawn((
+                    Setting::Tweak(index as u8),
+                    Stepper {
+                        value: tweak_neutral(),
+                        min: 0,
+                        max: ((*TWEAK_RANGE.end() - *TWEAK_RANGE.start()) / TWEAK_STEP) as u8,
+                        wrap: false,
+                    },
+                    Selectable,
+                    Node {
+                        padding: UiRect::axes(px(10), px(1)),
+                        align_items: AlignItems::Center,
+                        column_gap: px(6),
+                        border: px(1.5).all(),
+                        border_radius: BorderRadius::all(px(theme::RADIUS_SMALL)),
+                        ..default()
+                    },
+                ))
+                .id();
+            commands.entity(row).with_children(|row_content| {
+                row_content.spawn((
+                    Text::new(*label),
+                    fonts.caption(12.5),
+                    theme::CAPTION_SPACING,
+                    TextColor(theme::TEXT_DIM),
+                    Node {
+                        flex_grow: 1.0,
+                        ..default()
+                    },
+                ));
+                row_content.spawn(step_button(fonts, row, -1)).insert(Node {
+                    width: px(26),
+                    height: px(26),
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    border: px(1.5).all(),
+                    border_radius: BorderRadius::all(px(theme::RADIUS_SMALL)),
+                    ..default()
+                });
+                row_content.spawn((
+                    TweakText(row),
+                    Text::new("100%"),
+                    fonts.text(15.0, 700),
+                    TextColor(theme::TEXT),
+                    TextLayout::justify(Justify::Center),
+                    Node {
+                        width: px(52),
+                        ..default()
+                    },
+                ));
+                row_content.spawn(step_button(fonts, row, 1)).insert(Node {
+                    width: px(26),
+                    height: px(26),
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    border: px(1.5).all(),
+                    border_radius: BorderRadius::all(px(theme::RADIUS_SMALL)),
+                    ..default()
+                });
+            });
+            commands.entity(handling).add_child(row);
+        }
+        commands.entity(dialog_row).add_child(handling);
+    }
+
     commands
         .spawn((
             DialogRoot,
@@ -482,7 +612,7 @@ fn spawn_dialog(
             },
             BackgroundColor(theme::BACKDROP),
         ))
-        .add_child(card)
+        .add_child(dialog_row)
         .with_children(|root| {
             root.spawn((
                 hint_row(),
@@ -495,6 +625,24 @@ fn spawn_dialog(
             ));
         });
     (field, offered_name)
+}
+
+/// Each handling number's share, written as a percentage, lit when it is not the server's.
+fn show_tweaks(
+    steppers: Query<&Stepper, Changed<Stepper>>,
+    mut texts: Query<(&TweakText, &mut Text, &mut TextColor)>,
+) {
+    for (tweak, mut text, mut color) in &mut texts {
+        if let Ok(stepper) = steppers.get(tweak.0) {
+            let percent = tweak_percent(stepper.value);
+            text.0 = format!("{percent}%");
+            color.set_if_neq(TextColor(if percent == 100 {
+                theme::TEXT
+            } else {
+                theme::NEON
+            }));
+        }
+    }
 }
 
 fn update_dialog(
@@ -709,6 +857,23 @@ fn confirm(
     let Some(track) = tracks.0.keys().nth(usize::from(track)) else {
         return;
     };
+    // Only the numbers moved off 100 %.
+    let tuning = steppers
+        .iter()
+        .filter_map(|(setting, stepper)| match setting {
+            Setting::Tweak(index) => Some((*index, tweak_percent(stepper.value))),
+            _ => None,
+        })
+        .filter(|(_, percent)| *percent != 100)
+        .filter_map(|(index, percent)| {
+            CarTuning::TWEAKABLE
+                .get(usize::from(index))
+                .map(|(name, _)| Tweak {
+                    name: (*name).to_owned(),
+                    percent,
+                })
+        })
+        .collect();
     let settings = LobbySettings {
         name: field.value().to_string(),
         track: track.clone(),
@@ -717,6 +882,7 @@ fn confirm(
         max_players,
         // Room is left for the player who opens it.
         bots: bots.min(max_players.saturating_sub(1)),
+        tuning,
     };
     if !settings.is_valid() {
         return;

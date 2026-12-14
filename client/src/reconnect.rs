@@ -253,6 +253,7 @@ mod tests {
             min_players: 2,
             max_players: 8,
             bots: 0,
+            tuning: Vec::new(),
         }
     }
 

@@ -437,6 +437,14 @@ struct Scheduled {
     seq: u32,
 }
 
+/// The server's handling with what the lobby's settings change in it (since v1.0.0-rc.54); the
+/// server's own if those no longer hold together with it, after a reload of `car.ron`.
+fn tweaked(tuning: &CarTuning, settings: &LobbySettings) -> CarTuning {
+    tuning
+        .tweaked(settings.tweaks())
+        .unwrap_or_else(|_| tuning.clone())
+}
+
 impl Lobby {
     fn new(
         id: LobbyId,
@@ -447,6 +455,7 @@ impl Lobby {
         kind: LobbyKind,
     ) -> Self {
         let solo_after = (kind == LobbyKind::QuickPlay).then(|| ticks(timings.quick_solo));
+        let tuning = tweaked(&tuning, &settings);
         Self {
             id,
             settings,
@@ -500,7 +509,7 @@ impl Lobby {
                 _ = ticks.tick() => {
                     // An error means the server is shutting down: keep the current tuning.
                     if tuning.has_changed().unwrap_or(false) {
-                        self.tuning = tuning.borrow_and_update().clone();
+                        self.tuning = tweaked(&tuning.borrow_and_update(), &self.settings);
                         // The players predict their cars with it: they hear of it at once.
                         self.changed = true;
                     }
@@ -622,8 +631,8 @@ impl Lobby {
             model: (seed % u32::from(rewards::FREE)) as u8,
             paint: (seed / 3 % u32::from(protocol::CAR_PAINTS)) as u8,
             neon: (seed / 7 % u32::from(protocol::CAR_NEONS)) as u8,
-            trail: (seed / 11 % u32::from(rewards::FREE)) as u8,
-            trail_color: (seed / 13 % u32::from(protocol::CAR_TRAIL_COLORS)) as u8,
+            mark_style: (seed / 11 % u32::from(protocol::CAR_MARK_STYLES)) as u8,
+            mark_glow: (seed / 13 % u32::from(protocol::CAR_MARK_GLOWS)) as u8,
             horn: (seed / 17 % u32::from(rewards::FREE)) as u8,
             turbo: (seed / 19 % u32::from(rewards::FREE)) as u8,
             mark_color: (seed / 23 % u32::from(rewards::FREE_MARK_COLORS)) as u8,
@@ -1385,6 +1394,7 @@ mod tests {
             min_players,
             max_players,
             bots: 0,
+            tuning: Vec::new(),
         }
     }
 

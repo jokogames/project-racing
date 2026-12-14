@@ -165,6 +165,12 @@ fn spawn(mut commands: Commands, fonts: Res<Fonts>, touchscreen: Res<Touchscreen
                                 width: px(pick(64.0, 44.0)),
                                 height: px(3),
                                 border_radius: BorderRadius::MAX,
+                                // No level to fill in open testing (since v1.0.0-rc.54).
+                                display: if rewards::OPEN_TESTING {
+                                    Display::None
+                                } else {
+                                    Display::Flex
+                                },
                                 ..default()
                             },
                             BackgroundColor(Color::WHITE.with_alpha(0.12)),
@@ -284,7 +290,13 @@ fn update(
         shadow.set_if_neq(glow);
     }
     let xp = progress.xp.unwrap_or(0);
-    let level = format!("LVL {}", rewards::level(xp));
+    // The game's open testing says so where the level stood (since v1.0.0-rc.54, the user's word
+    // "On cache le système de level [...] Un mode spécial du jeu en gros, open testing").
+    let level = if rewards::OPEN_TESTING {
+        "OPEN TESTING".to_owned()
+    } else {
+        format!("LVL {}", rewards::level(xp))
+    };
     for mut text in &mut levels {
         if text.0 != level {
             text.0 = level.clone();

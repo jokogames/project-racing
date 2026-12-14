@@ -5,9 +5,9 @@
 //!
 //! A browser compiles a pipeline on the page's only thread, so each one made while racing froze
 //! the race: the circuit, its city and the cars on entering a lobby (about sixty), then a turbo,
-//! a trail or a car model seen for the first time. Natively Bevy makes them off the main thread
+//! a car model seen for the first time. Natively Bevy makes them off the main thread
 //! and nothing shows. So the game now draws, once, behind a loading screen, a piece of everything
-//! a race shows -- the Hippodrome and its city, every car, a trail, every turbo skin, a jump's
+//! a race shows -- the Hippodrome and its city, every car, every turbo skin, a jump's
 //! ring, a gauge -- in front of the camera as the menu sets it, with a fog as a race has, and
 //! goes to the first screen once every pipeline is made and no new one has come for a moment.
 //! The pipelines stay in the cache for the rest of the run. See docs/web.md#shaders-compiled-mid-race.
@@ -207,7 +207,6 @@ fn advance(
     mut car_assets: Option<ResMut<CarAssets>>,
     turbo: Option<Res<crate::turbo_fx::TurboAssets>>,
     ring: Option<Res<crate::burst::RingMesh>>,
-    trail: Option<Res<crate::trail::TrailMaterial>>,
     roots: Query<Entity, With<WarmUpRoot>>,
     loose: Query<Entity, (With<WarmUpScene>, Without<ChildOf>, Without<WarmUpRoot>)>,
     mut next: ResMut<NextState<Screen>>,
@@ -255,11 +254,7 @@ fn advance(
     }
     let ready = match progress.step {
         Step::Start => {
-            quality.is_applied()
-                && car_assets.is_some()
-                && turbo.is_some()
-                && ring.is_some()
-                && trail.is_some()
+            quality.is_applied() && car_assets.is_some() && turbo.is_some() && ring.is_some()
         }
         _ => progress.quiet >= SETTLE_FRAMES,
     };
@@ -356,7 +351,7 @@ fn advance(
             }
         }
         Step::Effects => {
-            let (Some(turbo), Some(ring), Some(trail)) = (turbo, ring, trail) else {
+            let (Some(turbo), Some(ring)) = (turbo, ring) else {
                 return;
             };
             let Ok(root) = roots.single() else {
@@ -369,23 +364,6 @@ fn advance(
             let at = crate::world::position(slot, 0.0);
             let facing = crate::world::rotation_on_surface(heading, Vec2::ZERO);
             let place = Transform::from_translation(at).with_rotation(facing);
-            // A trail, as the garage draws one.
-            let color = crate::trail::TRAIL_COLORS[0].1;
-            let geometry = crate::trail::trail_geometry(
-                crate::trail::Effect::of(0),
-                color,
-                &crate::trail::preview_points(),
-                crate::trail::PREVIEW_NOW,
-                &crate::trail::flat,
-            );
-            commands.spawn((
-                WarmUpScene,
-                ChildOf(root),
-                Mesh3d(meshes.add(geometry.into_mesh())),
-                MeshMaterial3d(trail.0.clone()),
-                place,
-                NotShadowCaster,
-            ));
             // Every turbo skin, burning.
             for layers in &turbo.meshes {
                 for mesh in layers {
