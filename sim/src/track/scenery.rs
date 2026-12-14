@@ -27,6 +27,8 @@ const MIN_CLEARANCE: f32 = 4.0;
 /// A tunnel roof must stand at least this high over the road, in meters: the chase camera hangs
 /// 3.2 m over the road behind the car, and climbs a little higher where the road dives.
 const MIN_TUNNEL_CLEARANCE: f32 = 7.0;
+/// A ring leaning further than this over the road reads as falling rather than leaning.
+const MAX_RING_TILT: f32 = 45.0;
 
 /// Which side of the road a prop stands on, looking along the driving direction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, Encode, Decode)]
@@ -186,6 +188,60 @@ pub enum Prop {
         #[serde(default = "tunnel_clearance")]
         clearance: f32,
     },
+    /// A hoop of neon standing across the road, which threads through it: its sides pass outside
+    /// the walls, its top `clearance` meters over the higher of them, and its bottom half sinks into
+    /// the dark under the road. A gate in the sky, seen from far off, that frames the road beyond.
+    Ring {
+        at: f32,
+        #[serde(default = "ring_clearance")]
+        clearance: f32,
+        /// How far the hoop leans over sideways, in degrees, positive to the left: a few make a row
+        /// of rings twist like a corkscrew.
+        #[serde(default)]
+        tilt: f32,
+    },
+    /// A wood of glowing trees filling the ground beside the road, `length` meters along it and
+    /// `depth` meters out, the tallest `height` meters over the road. Like a district, it lays its
+    /// trees out itself, clear of every part of the road and of the buildings standing.
+    Grove {
+        at: f32,
+        side: Side,
+        #[serde(default = "grove_offset")]
+        offset: f32,
+        #[serde(default = "grove_length")]
+        length: f32,
+        #[serde(default = "grove_depth")]
+        depth: f32,
+        #[serde(default = "grove_height")]
+        height: f32,
+    },
+    /// A cluster of huge crystal shards leaning out of the dark, the tallest `height` meters over
+    /// the road, spread over `spread` meters along it and out from it, lit from within.
+    Crystals {
+        at: f32,
+        side: Side,
+        #[serde(default = "crystals_offset")]
+        offset: f32,
+        #[serde(default = "crystals_height")]
+        height: f32,
+        #[serde(default = "crystals_spread")]
+        spread: f32,
+    },
+    /// A wall of rock following the road for `length` meters, its broken crest up to `height`
+    /// meters over the road and `depth` meters thick, veined with glowing seams: the side of a
+    /// canyon.
+    Cliff {
+        at: f32,
+        side: Side,
+        #[serde(default = "cliff_offset")]
+        offset: f32,
+        #[serde(default = "cliff_length")]
+        length: f32,
+        #[serde(default = "cliff_height")]
+        height: f32,
+        #[serde(default = "cliff_depth")]
+        depth: f32,
+    },
 }
 
 const fn gantry_clearance() -> f32 {
@@ -304,6 +360,54 @@ const fn tunnel_clearance() -> f32 {
     9.0
 }
 
+const fn ring_clearance() -> f32 {
+    6.0
+}
+
+const fn grove_offset() -> f32 {
+    6.0
+}
+
+const fn grove_length() -> f32 {
+    120.0
+}
+
+const fn grove_depth() -> f32 {
+    60.0
+}
+
+const fn grove_height() -> f32 {
+    16.0
+}
+
+const fn crystals_offset() -> f32 {
+    8.0
+}
+
+const fn crystals_height() -> f32 {
+    30.0
+}
+
+const fn crystals_spread() -> f32 {
+    24.0
+}
+
+const fn cliff_offset() -> f32 {
+    3.0
+}
+
+const fn cliff_length() -> f32 {
+    80.0
+}
+
+const fn cliff_height() -> f32 {
+    30.0
+}
+
+const fn cliff_depth() -> f32 {
+    20.0
+}
+
 impl Prop {
     /// Distance along the lap where the prop stands, in meters from the start line.
     pub fn at(&self) -> f32 {
@@ -317,14 +421,18 @@ impl Prop {
             | Self::Tower { at, .. }
             | Self::Skyline { at, .. }
             | Self::Facade { at, .. }
-            | Self::Tunnel { at, .. } => at,
+            | Self::Tunnel { at, .. }
+            | Self::Ring { at, .. }
+            | Self::Grove { at, .. }
+            | Self::Crystals { at, .. }
+            | Self::Cliff { at, .. } => at,
         }
     }
 
     /// The side of the road the prop stands on, or `None` for a prop that spans it.
     pub fn side(&self) -> Option<Side> {
         match *self {
-            Self::Gantry { .. } | Self::Tunnel { .. } => None,
+            Self::Gantry { .. } | Self::Tunnel { .. } | Self::Ring { .. } => None,
             Self::Pylon { side, .. }
             | Self::Grandstand { side, .. }
             | Self::Billboard { side, .. }
@@ -332,7 +440,10 @@ impl Prop {
             | Self::Monolith { side, .. }
             | Self::Tower { side, .. }
             | Self::Skyline { side, .. }
-            | Self::Facade { side, .. } => Some(side),
+            | Self::Facade { side, .. }
+            | Self::Grove { side, .. }
+            | Self::Crystals { side, .. }
+            | Self::Cliff { side, .. } => Some(side),
         }
     }
 
@@ -340,7 +451,7 @@ impl Prop {
     /// road.
     pub fn offset(&self) -> Option<f32> {
         match *self {
-            Self::Gantry { .. } | Self::Tunnel { .. } => None,
+            Self::Gantry { .. } | Self::Tunnel { .. } | Self::Ring { .. } => None,
             Self::Pylon { offset, .. }
             | Self::Grandstand { offset, .. }
             | Self::Billboard { offset, .. }
@@ -348,7 +459,10 @@ impl Prop {
             | Self::Monolith { offset, .. }
             | Self::Tower { offset, .. }
             | Self::Skyline { offset, .. }
-            | Self::Facade { offset, .. } => Some(offset),
+            | Self::Facade { offset, .. }
+            | Self::Grove { offset, .. }
+            | Self::Crystals { offset, .. }
+            | Self::Cliff { offset, .. } => Some(offset),
         }
     }
 
@@ -409,6 +523,18 @@ impl Prop {
                 depth,
                 height,
                 ..
+            }
+            | Self::Grove {
+                length: along,
+                depth,
+                height,
+                ..
+            }
+            | Self::Cliff {
+                length: along,
+                depth,
+                height,
+                ..
             } => {
                 size(along)?;
                 size(depth)?;
@@ -425,6 +551,20 @@ impl Prop {
                 {
                     return Err("a tunnel roof must stand at least 7 meters over the road");
                 }
+            }
+            Self::Ring {
+                clearance, tilt, ..
+            } => {
+                if !(clearance.is_finite() && (MIN_CLEARANCE..=MAX_SIZE).contains(&clearance)) {
+                    return Err("the clearance must leave at least 4 meters over the walls");
+                }
+                if !(tilt.is_finite() && tilt.abs() <= MAX_RING_TILT) {
+                    return Err("a ring may lean at most 45 degrees");
+                }
+            }
+            Self::Crystals { height, spread, .. } => {
+                size(height)?;
+                size(spread)?;
             }
         }
         Ok(())
@@ -542,6 +682,73 @@ mod tests {
             }
         );
         assert!(prop.validate(500.0).is_ok());
+    }
+
+    #[test]
+    fn a_ring_spans_the_road_clear_of_the_walls_and_leans_a_little() {
+        let ring: Prop = ron::from_str("Ring(at: 30.0)").unwrap();
+        assert_eq!(
+            ring,
+            Prop::Ring {
+                at: 30.0,
+                clearance: ring_clearance(),
+                tilt: 0.0,
+            }
+        );
+        assert!(ring.validate(500.0).is_ok());
+        assert_eq!(ring.side(), None);
+        let leaning = |clearance, tilt| Prop::Ring {
+            at: 30.0,
+            clearance,
+            tilt,
+        };
+        assert!(leaning(6.0, -30.0).validate(500.0).is_ok());
+        assert!(leaning(6.0, 60.0).validate(500.0).is_err());
+        assert!(leaning(1.0, 0.0).validate(500.0).is_err());
+    }
+
+    #[test]
+    fn a_wood_crystals_and_a_cliff_write_only_what_they_want_different() {
+        for (text, expected) in [
+            (
+                "Grove(at: 10.0, side: Left)",
+                Prop::Grove {
+                    at: 10.0,
+                    side: Side::Left,
+                    offset: grove_offset(),
+                    length: grove_length(),
+                    depth: grove_depth(),
+                    height: grove_height(),
+                },
+            ),
+            (
+                "Crystals(at: 10.0, side: Right, height: 50.0)",
+                Prop::Crystals {
+                    at: 10.0,
+                    side: Side::Right,
+                    offset: crystals_offset(),
+                    height: 50.0,
+                    spread: crystals_spread(),
+                },
+            ),
+            (
+                "Cliff(at: 10.0, side: Left, length: 140.0)",
+                Prop::Cliff {
+                    at: 10.0,
+                    side: Side::Left,
+                    offset: cliff_offset(),
+                    length: 140.0,
+                    height: cliff_height(),
+                    depth: cliff_depth(),
+                },
+            ),
+        ] {
+            let prop: Prop = ron::from_str(text).unwrap();
+            assert_eq!(prop, expected);
+            assert!(prop.validate(500.0).is_ok(), "{text}");
+        }
+        let too_long: Prop = ron::from_str("Grove(at: 10.0, side: Left, length: 400.0)").unwrap();
+        assert!(too_long.validate(500.0).is_err());
     }
 
     #[test]

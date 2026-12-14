@@ -147,6 +147,60 @@ const TUNNEL_STRIPS: usize = 8;
 /// draw over each other.
 const TUNNEL_GAP: f32 = 0.03;
 
+/// A ring's neon tube is this thick, and the dark band behind it this thick and this far further
+/// out, in meters; it is built of this many pieces, its neon broken into dashes of this many pieces
+/// with one piece left dark between two.
+const RING_TUBE: f32 = 0.9;
+const RING_BAND: f32 = 2.2;
+const RING_BAND_OUT: f32 = 1.4;
+const RING_PIECES: usize = 60;
+const RING_DASH: usize = 4;
+/// A ring's colors, picked by where it stands: the magenta and the teal of the sky, and the road's
+/// blue.
+const RING_COLORS: [Color; 3] = [
+    Color::srgb(1.0, 0.25, 0.65),
+    Color::srgb(0.15, 0.95, 0.8),
+    NEON_BLUE,
+];
+
+/// The trees of a grove: their trunks and the dark tiers of their crowns, how far apart they stand
+/// at least and at most, in meters, and the glow that lines each tier and tips each crown, picked
+/// by weight: the green and the teal of a wood at night, and now and then a pink or a gold one.
+const TRUNK: Color = Color::srgb(0.05, 0.045, 0.05);
+const CANOPY_SHADES: [Color; 3] = [
+    Color::srgb(0.025, 0.075, 0.065),
+    Color::srgb(0.03, 0.06, 0.08),
+    Color::srgb(0.04, 0.085, 0.05),
+];
+const TREE_SPACING: (f32, f32) = (7.0, 12.0);
+const TREE_GLOWS: [(Color, u32); 4] = [
+    (Color::srgb(0.2, 1.0, 0.45), 8),
+    (Color::srgb(0.1, 0.9, 0.85), 6),
+    (Color::srgb(1.0, 0.3, 0.75), 1),
+    (Color::srgb(1.0, 0.72, 0.2), 1),
+];
+/// How many tiers a tree's crown has, and how far a tree must stand from any part of the road, in
+/// meters from the outer face of its wall.
+const TREE_TIERS: usize = 3;
+const GROVE_CLEARANCE: f32 = 3.0;
+
+/// The crystals: the dark rock they rise from, their bodies, dim and tinted, and the light that
+/// runs up their edges, one color to a cluster.
+const CRYSTAL_ROCK: Color = Color::srgb(0.06, 0.045, 0.08);
+const CRYSTAL_BODY: Color = Color::srgb(0.13, 0.07, 0.22);
+const CRYSTAL_GLOWS: [Color; 3] = [
+    Color::srgb(0.72, 0.3, 1.0),
+    Color::srgb(0.25, 0.85, 1.0),
+    Color::srgb(1.0, 0.35, 0.8),
+];
+
+/// The rock of a cliff, a little warm against the blue of the city, and the molten light in its
+/// seams; a seam runs down its face every this many meters or so.
+const ROCK: Color = Color::srgb(0.085, 0.07, 0.065);
+const ROCK_DEEP: Color = Color::srgb(0.05, 0.04, 0.04);
+const SEAM: Color = Color::srgb(1.0, 0.42, 0.08);
+const SEAM_SPACING: f32 = 14.0;
+
 /// Builds every prop of a track into the meshes the track itself is built into, and says where the
 /// city stands for what moves around it.
 pub fn build(
@@ -274,6 +328,60 @@ pub fn build(
                 length,
                 clearance,
             } => tunnel(lit, neon, track, at, length, clearance),
+            Prop::Ring {
+                at,
+                clearance,
+                tilt,
+            } => ring(lit, neon, track, at, clearance, tilt, &mut landmarks),
+            Prop::Grove {
+                at,
+                side,
+                offset,
+                length,
+                depth,
+                height,
+            } => grove(
+                lit,
+                neon,
+                track,
+                (at, side, offset),
+                Vec3::new(length, height, depth),
+                &mut standing,
+                &mut landmarks,
+            ),
+            Prop::Crystals {
+                at,
+                side,
+                offset,
+                height,
+                spread,
+            } => {
+                let frame = beside_road(track, at, side, offset);
+                crystals(
+                    lit,
+                    neon,
+                    &frame,
+                    height,
+                    spread,
+                    seed(&[at, side.sign(), offset, height, spread]),
+                );
+                landmarks.rise_to(frame.height() + height);
+            }
+            Prop::Cliff {
+                at,
+                side,
+                offset,
+                length,
+                height,
+                depth,
+            } => cliff(
+                lit,
+                neon,
+                track,
+                (at, side, offset),
+                Vec3::new(length, height, depth),
+                &mut landmarks,
+            ),
         }
     }
     landmarks
@@ -332,6 +440,24 @@ fn ground_of(track: &Track, prop: &Prop) -> Vec<[Vec2; 4]> {
             length,
             rows,
         } => swept(at, side, offset, length, rows as f32 * ROW_DEPTH),
+        Prop::Cliff {
+            at,
+            side,
+            offset,
+            length,
+            depth,
+            ..
+        } => swept(at, side, offset, length, depth),
+        Prop::Crystals {
+            at,
+            side,
+            offset,
+            height,
+            spread,
+        } => {
+            let frame = beside_road(track, at, side, offset);
+            vec![ground_footprint(&frame, Vec3::new(spread, height, spread))]
+        }
         _ => Vec::new(),
     }
 }
@@ -1465,6 +1591,363 @@ fn tunnel(
     }
 }
 
+/// A hoop of neon the road threads through, standing across it at `at`: its middle on the
+/// centerline at the road's level, its sides `clearance` meters outside the walls, so its top
+/// clears them by more than that and its bottom half sinks into the dark under the road. The neon
+/// runs round it in dashes, turned by `tilt` degrees, so a row of rings tilted a little more each
+/// seems to screw itself into the distance; a dark band runs round behind it.
+fn ring(
+    lit: &mut Geometry,
+    neon: &mut Geometry,
+    track: &Track,
+    at: f32,
+    clearance: f32,
+    tilt: f32,
+    landmarks: &mut Landmarks,
+) {
+    let point = track.point_at(at);
+    let frame = Frame::new(
+        world::position(point.position, point.height),
+        world::direction(point.direction),
+        world::direction(point.direction.perp()),
+    );
+    // Clear of the walls at the road's level, and over the higher one of a banked turn.
+    let walls = f32::max(
+        track.height_beside(&point, point.half_width),
+        track.height_beside(&point, -point.half_width),
+    ) - point.height
+        + WALL_HEIGHT;
+    let radius = (point.half_width + WALL_THICKNESS + clearance).max(walls + clearance);
+    landmarks.rise_to(point.height + radius + RING_BAND_OUT + RING_BAND);
+    let color = RING_COLORS[(seed(&[at]) % RING_COLORS.len() as u64) as usize];
+    let turn = tilt.to_radians();
+    let on_circle = |angle: f32, reach: f32| {
+        let angle = angle + turn;
+        Vec3::new(0.0, angle.sin() * reach, angle.cos() * reach)
+    };
+    for piece in 0..RING_PIECES {
+        let from = piece as f32 / RING_PIECES as f32 * std::f32::consts::TAU;
+        let to = (piece + 1) as f32 / RING_PIECES as f32 * std::f32::consts::TAU;
+        let band = radius + RING_BAND_OUT;
+        lit.bar(
+            &frame,
+            on_circle(from, band),
+            on_circle(to, band),
+            RING_BAND,
+            STRUCTURE,
+        );
+        if piece % (RING_DASH + 1) != RING_DASH {
+            neon.bar(
+                &frame,
+                on_circle(from, radius),
+                on_circle(to, radius),
+                RING_TUBE,
+                color,
+            );
+        }
+    }
+}
+
+/// A wood of glowing trees beside the road, laid out like a district: rows of trees out from the
+/// road, each kept only if it stands clear of every part of the road and of what already stands,
+/// to which it adds its own ground. `size` is the grove's length along the road, its tallest tree
+/// and its depth away from it.
+fn grove(
+    lit: &mut Geometry,
+    neon: &mut Geometry,
+    track: &Track,
+    (at, side, offset): (f32, Side, f32),
+    size: Vec3,
+    standing: &mut Vec<[Vec2; 4]>,
+    landmarks: &mut Landmarks,
+) {
+    let (length, tallest, depth) = (size.x, size.y, size.z);
+    let mut dice = Dice::new(seed(&[at, side.sign(), offset, length, depth, tallest, 7.0]));
+    let clearance = GROVE_CLEARANCE.min(offset);
+    let mut out = 0.0;
+    while out < depth {
+        let row = dice.range(TREE_SPACING.0, TREE_SPACING.1);
+        let mut along = dice.range(0.0, TREE_SPACING.0);
+        while along < length {
+            let spacing = dice.range(TREE_SPACING.0, TREE_SPACING.1);
+            // The trees grow taller away from the road, so the wood rises behind its edge.
+            let share = (0.45 + 0.55 * (out / depth.max(1.0))) * dice.range(0.7, 1.0);
+            let height = (tallest * share).max(4.0);
+            let width = (height * dice.range(0.28, 0.4)).min(spacing * 0.9);
+            let frame = beside_road(
+                track,
+                at + along + dice.range(-1.5, 1.5),
+                side,
+                offset + out + dice.range(0.0, 2.0),
+            );
+            let footprint = ground_footprint(&frame, Vec3::new(width, height, width));
+            let tree_seed = dice.next();
+            if clear_of_the_road(track, &footprint, clearance)
+                && standing.iter().all(|other| apart(&footprint, other, 0.5))
+            {
+                tree(lit, neon, &frame, width, height, tree_seed);
+                landmarks.rise_to(frame.height() + height);
+                standing.push(footprint);
+            }
+            along += spacing;
+        }
+        out += row;
+    }
+}
+
+/// One tree of a grove, `width` across and `height` tall, its frame at the middle of the face that
+/// looks at the road: a trunk out of the dark, and a crown of tiers narrowing as they rise, the
+/// lowest lined with light round its edge and the whole tipped with a point of light.
+fn tree(lit: &mut Geometry, neon: &mut Geometry, frame: &Frame, width: f32, height: f32, seed: u64) {
+    let mut dice = Dice::new(seed);
+    let half = width / 2.0;
+    let middle = Vec3::new(0.0, 0.0, half);
+    let trunk = (width * 0.07).max(0.25);
+    lit.shaded_block(
+        frame,
+        Vec3::new(-trunk, ABYSS - frame.height(), half - trunk),
+        Vec3::new(trunk, height * 0.35, half + trunk),
+        DARK,
+        TRUNK,
+    );
+    let shade = CANOPY_SHADES[dice.below(CANOPY_SHADES.len())];
+    let glow = weighted(&TREE_GLOWS, &mut dice);
+    let spin = dice.range(0.0, std::f32::consts::FRAC_PI_2);
+    let square = |radius: f32, y: f32, turn: f32| {
+        [0.0_f32, 1.0, 2.0, 3.0].map(|corner| {
+            let angle = turn + corner * std::f32::consts::FRAC_PI_2;
+            frame.point(middle + Vec3::new(angle.cos() * radius, y, angle.sin() * radius))
+        })
+    };
+    for tier in 0..TREE_TIERS {
+        let share = tier as f32 / TREE_TIERS as f32;
+        let base = height * (0.22 + 0.24 * share);
+        let top = base + height * 0.42;
+        let radius = half * (1.0 - 0.28 * share) * std::f32::consts::SQRT_2;
+        // Each tier turned an eighth of a turn from the one below, so the crown reads as faceted.
+        let turn = spin + tier as f32 * std::f32::consts::FRAC_PI_4;
+        lit.solid(
+            square(radius, base, turn),
+            square(radius * 0.08, top, turn),
+            shade,
+            shade,
+        );
+        // Only the lowest tier is lined: enough to light the wood, at a third of the triangles.
+        if tier > 0 {
+            continue;
+        }
+        let edge = square(radius * 1.02, base, turn);
+        for corner in 0..4 {
+            neon.bar(
+                &Frame::new(Vec3::ZERO, Vec3::X, Vec3::Z),
+                edge[corner],
+                edge[(corner + 1) % 4],
+                0.12,
+                glow,
+            );
+        }
+    }
+    let tip = height * (0.22 + 0.24 * (TREE_TIERS - 1) as f32 / TREE_TIERS as f32) + height * 0.42;
+    let cap = (width * 0.05).max(0.2);
+    neon.block(
+        frame,
+        middle + Vec3::new(-cap, tip - cap, -cap),
+        middle + Vec3::new(cap, tip + cap, cap),
+        glow,
+    );
+}
+
+/// One of `choices` by weight.
+fn weighted(choices: &[(Color, u32)], dice: &mut Dice) -> Color {
+    let total: u32 = choices.iter().map(|(_, weight)| weight).sum();
+    let mut roll = dice.below(total as usize) as u32;
+    for &(color, weight) in choices {
+        if roll < weight {
+            return color;
+        }
+        roll -= weight;
+    }
+    choices[0].0
+}
+
+/// A cluster of crystal shards over `spread` meters of ground beside the road, the tallest
+/// `height` meters over it: shards of four faces leaning out of a mound of dark rock, each a
+/// prism that ends in a point, their edges running with light.
+fn crystals(
+    lit: &mut Geometry,
+    neon: &mut Geometry,
+    frame: &Frame,
+    height: f32,
+    spread: f32,
+    seed: u64,
+) {
+    let mut dice = Dice::new(seed);
+    let half = spread / 2.0;
+    footing(
+        lit,
+        frame,
+        Vec2::new(-half * 0.6, spread * 0.2),
+        Vec2::new(half * 0.6, spread * 0.8),
+        CRYSTAL_ROCK,
+    );
+    lit.tapered_block(
+        frame,
+        Vec3::new(-half * 0.6, 0.0, spread * 0.2),
+        Vec3::new(half * 0.6, height * 0.08, spread * 0.8),
+        0.6,
+        CRYSTAL_ROCK,
+    );
+    let glow = CRYSTAL_GLOWS[dice.below(CRYSTAL_GLOWS.len())];
+    let world = Frame::new(Vec3::ZERO, Vec3::X, Vec3::Z);
+    let shards = 5 + dice.below(4);
+    for shard in 0..shards {
+        // The first is the tallest, standing in the middle; the others gather round it, shorter
+        // and leaning further out.
+        let (base, length, lean) = if shard == 0 {
+            (Vec3::new(0.0, 0.0, half), height, dice.range(0.0, 0.25))
+        } else {
+            (
+                Vec3::new(
+                    dice.range(-half * 0.75, half * 0.75),
+                    0.0,
+                    dice.range(spread * 0.15, spread * 0.85),
+                ),
+                height * dice.range(0.35, 0.8),
+                dice.range(0.25, 0.6),
+            )
+        };
+        // Leaning away from the middle of the cluster, and never over the road.
+        let away = Vec3::new(base.x, 0.0, (base.z - half).max(0.0) + 0.3).normalize_or(Vec3::Z);
+        let axis = (Vec3::Y + away * lean).normalize();
+        let thick = length * dice.range(0.07, 0.11);
+        let across = axis.cross(Vec3::X).normalize_or(Vec3::Z);
+        let other = axis.cross(across).normalize();
+        let spin = dice.range(0.0, std::f32::consts::FRAC_PI_2);
+        let square = |along: f32, radius: f32| {
+            [0.0_f32, 1.0, 2.0, 3.0].map(|corner| {
+                let angle = spin + corner * std::f32::consts::FRAC_PI_2;
+                frame.point(
+                    base + axis * along
+                        + (across * angle.cos() + other * angle.sin()) * radius,
+                )
+            })
+        };
+        let start = square(-2.0, thick);
+        let shoulder = square(length * 0.72, thick);
+        let tip = frame.point(base + axis * length);
+        lit.solid(start, shoulder, CRYSTAL_BODY, CRYSTAL_BODY);
+        lit.solid(shoulder, [tip; 4], CRYSTAL_BODY, CRYSTAL_BODY);
+        for corner in 0..4 {
+            neon.bar(&world, shoulder[corner], tip, 0.14, glow);
+            neon.bar(&world, start[corner], shoulder[corner], 0.1, glow);
+        }
+    }
+}
+
+/// A wall of rock following the road for `size.x` meters, `size.y` high at most over the road's
+/// level and `size.z` deep: its crest broken, rising and falling from one section to the next, its
+/// face seamed with molten light that runs down it in zigzags.
+fn cliff(
+    lit: &mut Geometry,
+    neon: &mut Geometry,
+    track: &Track,
+    (at, side, offset): (f32, Side, f32),
+    size: Vec3,
+    landmarks: &mut Landmarks,
+) {
+    let (length, height, depth) = (size.x, size.y, size.z);
+    let frames = swept_frames(track, at, side, offset, length);
+    let mut dice = Dice::new(seed(&[at, side.sign(), offset, length, height, depth]));
+    // The crest, rolled for every frame and smoothed with its neighbors, so it rises and falls in
+    // crags rather than in a saw; lower at the two ends, so the cliff rises out of the ground.
+    let rolled: Vec<f32> = frames.iter().map(|_| dice.range(0.55, 1.0)).collect();
+    let last = frames.len() - 1;
+    let crest: Vec<f32> = (0..frames.len())
+        .map(|index| {
+            let near = |step: isize| rolled[(index as isize + step).clamp(0, last as isize) as usize];
+            let smooth = (near(-1) + 2.0 * near(0) + near(1)) / 4.0;
+            let ends = (index.min(last - index) as f32 / 3.0).min(1.0);
+            height * smooth * (0.4 + 0.6 * ends)
+        })
+        .collect();
+    let back: Vec<f32> = crest.iter().map(|top| top * dice.range(0.7, 0.9)).collect();
+    for frame in &frames {
+        landmarks.rise_to(frame.height() + height);
+    }
+    swept_footing(lit, &frames, 0.0, depth, ROCK_DEEP);
+    for index in 0..last {
+        let (near, far) = (&frames[index], &frames[index + 1]);
+        let inside = near.point(Vec3::new(0.0, crest[index] * 0.4, depth / 2.0));
+        let place = |frame: &Frame, out: f32, up: f32| frame.point(Vec3::new(0.0, up, out));
+        // The face the road sees, the broken top sloping back, and the back face.
+        lit.quad_facing_away_shaded(
+            [
+                place(near, 0.0, 0.0),
+                place(far, 0.0, 0.0),
+                place(far, 0.0, crest[index + 1]),
+                place(near, 0.0, crest[index]),
+            ],
+            inside,
+            [ROCK_DEEP, ROCK_DEEP, ROCK, ROCK],
+        );
+        lit.quad_facing_away(
+            [
+                place(near, 0.0, crest[index]),
+                place(far, 0.0, crest[index + 1]),
+                place(far, depth, back[index + 1]),
+                place(near, depth, back[index]),
+            ],
+            inside,
+            ROCK,
+        );
+        lit.quad_facing_away_shaded(
+            [
+                place(near, depth, 0.0),
+                place(far, depth, 0.0),
+                place(far, depth, back[index + 1]),
+                place(near, depth, back[index]),
+            ],
+            inside,
+            [ROCK_DEEP, ROCK_DEEP, ROCK, ROCK],
+        );
+    }
+    for (frame, inward, index) in [(&frames[0], 1.0_f32, 0), (&frames[last], -1.0, last)] {
+        let inside = frame.point(Vec3::new(inward, crest[index] * 0.4, depth / 2.0));
+        lit.quad_facing_away(
+            [
+                frame.point(Vec3::new(0.0, 0.0, 0.0)),
+                frame.point(Vec3::new(0.0, 0.0, depth)),
+                frame.point(Vec3::new(0.0, back[index], depth)),
+                frame.point(Vec3::new(0.0, crest[index], 0.0)),
+            ],
+            inside,
+            ROCK,
+        );
+    }
+    // Seams of molten light down the face, each zigzagging from near the crest to the foot.
+    let seams = (length / SEAM_SPACING).floor().max(1.0) as usize;
+    for seam in 0..seams {
+        let index = ((seam as f32 + dice.range(0.25, 0.75)) / seams as f32 * last as f32) as usize;
+        let index = index.clamp(1, last.saturating_sub(1).max(1));
+        let frame = &frames[index];
+        let mut top = crest[index] * dice.range(0.6, 0.9);
+        let mut along = dice.range(-1.0, 1.0);
+        while top > 1.0 {
+            let drop = dice.range(2.0, 5.0).min(top);
+            let next = (along + dice.range(-1.4, 1.4)).clamp(-SWEEP_SECTION / 2.0, SWEEP_SECTION / 2.0);
+            neon.bar(
+                frame,
+                Vec3::new(along, top, -PROUD),
+                Vec3::new(next, top - drop, -PROUD),
+                0.22,
+                SEAM,
+            );
+            top -= drop;
+            along = next;
+        }
+    }
+}
+
 /// Which way the road bends where a marker board stands: `1` to the left, `-1` to the right, `0`
 /// where it runs straight. Read from the centerline either side of the board, so an arrow points
 /// into the turn it marks whatever the file says.
@@ -1594,6 +2077,34 @@ mod tests {
                 length: 60.0,
                 clearance: 9.0,
             },
+            Prop::Ring {
+                at: 30.0,
+                clearance: 6.0,
+                tilt: 12.0,
+            },
+            Prop::Grove {
+                at: 60.0,
+                side: Side::Right,
+                offset: 6.0,
+                length: 60.0,
+                depth: 30.0,
+                height: 16.0,
+            },
+            Prop::Crystals {
+                at: 140.0,
+                side: Side::Right,
+                offset: 8.0,
+                height: 30.0,
+                spread: 24.0,
+            },
+            Prop::Cliff {
+                at: 220.0,
+                side: Side::Right,
+                offset: 3.0,
+                length: 60.0,
+                height: 30.0,
+                depth: 20.0,
+            },
         ]
     }
 
@@ -1626,7 +2137,9 @@ mod tests {
                 let road = track.surface_at(&projection).height;
                 let clear = lateral > track.half_width()
                     // A gantry or a tunnel spans the road, well over the walls.
-                    || position.y > road + WALL_HEIGHT + 2.0;
+                    || position.y > road + WALL_HEIGHT + 2.0
+                    // A ring's lower half passes under the road, below its slab.
+                    || position.y < road - SLAB - 0.5;
                 assert!(clear, "{prop:?} reaches {lateral:.2} m from the centerline");
             }
         }

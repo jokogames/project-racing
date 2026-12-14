@@ -450,12 +450,12 @@ mod tests {
 
             for (index, prop) in loaded.description.scenery.iter().enumerate() {
                 // A gantry or a tunnel spans the road on purpose; every other prop stands beside
-                // it. A district needs no checking here: it lays its towers out clear of every part
-                // of the road itself.
+                // it. A district or a grove needs no checking here: it lays its towers or its trees
+                // out clear of every part of the road itself.
                 let Some(side) = prop.side() else {
                     continue;
                 };
-                if matches!(prop, Prop::Skyline { .. }) {
+                if matches!(prop, Prop::Skyline { .. } | Prop::Grove { .. }) {
                     continue;
                 }
                 let (from, to, depth) = footprint(prop);
@@ -490,6 +490,8 @@ mod tests {
             Prop::Billboard { width, .. } => (-width / 2.0, width / 2.0, 1.0),
             Prop::Monolith { width, .. } => (-width / 2.0, width / 2.0, width * 0.5),
             Prop::Tower { width, depth, .. } => (-width / 2.0, width / 2.0, depth),
+            Prop::Crystals { spread, .. } => (-spread / 2.0, spread / 2.0, spread),
+            Prop::Cliff { length, depth, .. } => (0.0, length, depth),
             _ => (0.0, 0.0, 3.0),
         }
     }
