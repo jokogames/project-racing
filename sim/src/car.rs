@@ -3611,7 +3611,9 @@ mod tests {
         let tuning: CarTuning = ron::from_str(include_str!("../../server/data/car.ron")).unwrap();
         let track = Track::build(&open_track()).unwrap();
         for rest in [0.0, 0.3, -0.3, -0.45] {
-            let mut car = Car::new(Vec2::ZERO, 0.0);
+            // Started off the middle, the side the drift curls away from: at the speed of
+            // v1.0.0-rc.55 its circle reached the open oval's wall from the middle.
+            let mut car = Car::new(Vec2::new(0.0, 100.0), 0.0);
             for _ in 0..ticks(12.0) {
                 car.step(ACCELERATE, &tuning, &track);
             }
@@ -3950,15 +3952,19 @@ mod tests {
         // The same version pivots the body more clearly (`drift_angle` 60, `drift_swing_acceleration`
         // 340, `drift_swing_rate` 125, `drift_kick_swing` 170): 14.9 degrees out at a tenth of a
         // second rather than 11.4, 32.1 at a quarter rather than 26.4, the path unchanged.
-        for (seconds, body, path) in [(0.1, 14.9, 4.4), (0.25, 32.1, 17.2), (0.5, 44.6, 35.1)] {
+        // Since v1.0.0-rc.55 the car is 35 % faster on the same drift radius, so the path turns
+        // that much further in the same time (47.4 degrees at half a second), and the body swings
+        // round slower (`drift_swing_rate` 110, `drift_kick_swing` 140): 12.0 degrees out at a
+        // tenth of a second, 28.5 at a quarter.
+        for (seconds, body, path) in [(0.1, 12.0, 7.3), (0.25, 28.5, 22.8), (0.5, 44.6, 47.4)] {
             let (b, p) = drift(3, seconds);
             near(&format!("tapped, body at {seconds} s"), b, body, 2.0);
             near(&format!("tapped, path at {seconds} s"), p, path, 2.0);
         }
-        near("tapped, path at 1.5 s", drift(3, 1.5).1, 105.3, 3.0);
+        near("tapped, path at 1.5 s", drift(3, 1.5).1, 142.1, 3.0);
         // Held, since v0.1.78: calmer than it was (94 degrees at 1 s), the body settling at 36
         // degrees instead of 55, no speed lost, and charging 1.7 times faster than a tap.
-        near("held, path at 1 s", drift(usize::MAX, 1.0).1, 75.9, 3.0);
+        near("held, path at 1 s", drift(usize::MAX, 1.0).1, 101.1, 3.0);
         near("held, body at 1 s", drift(usize::MAX, 1.0).0, 29.0, 2.0);
         let held_for = |hold: usize| {
             let mut car = fast();
@@ -3986,7 +3992,8 @@ mod tests {
         // Since v1.0.0-rc.37 the car turns in a little quicker (`yaw_acceleration` 480 and
         // `steering_rate` 20, docs/simulation.md#the-phone-calibrated), so a drift broken into
         // has turned 33.6 degrees by half a second rather than 31.2.
-        for (seconds, body, path) in [(0.5, 29.1, 33.6), (0.75, 44.2, 52.6)] {
+        // At the speed of v1.0.0-rc.55, 40.6 degrees by half a second, the body slower to swing.
+        for (seconds, body, path) in [(0.5, 20.9, 40.6), (0.75, 41.9, 65.8)] {
             let (b, p) = drift(0, seconds);
             near(&format!("broken into, body at {seconds} s"), b, body, 2.0);
             near(&format!("broken into, path at {seconds} s"), p, path, 2.0);
@@ -4019,7 +4026,7 @@ mod tests {
         let turned = wrap_angle(car.velocity.to_angle() - travel)
             .to_degrees()
             .abs();
-        near("let go of, path", turned, 14.5, 2.0);
+        near("let go of, path", turned, 20.8, 2.0);
 
         // Carried over through an S, the button held: the body 20 degrees past the line (45 until
         // v0.1.77, when a held drift swung out to 55 degrees; 30 until v1.0.0-rc.26, when it

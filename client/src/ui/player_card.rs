@@ -12,6 +12,7 @@ use project_racing_protocol::ranked::{PLACEMENT_GAMES, Tier};
 use project_racing_protocol::{LobbyPhase, rewards};
 
 use super::safe_area::SafeInset;
+use super::login::COMPETITION;
 use super::theme::{self, Fonts};
 use super::touch::Touchscreen;
 use crate::lobby::{CurrentLobby, Ladder, PlayerProgress};
@@ -118,9 +119,17 @@ fn spawn(mut commands: Commands, fonts: Res<Fonts>, touchscreen: Res<Touchscreen
             ))
             .with_children(|card| {
                 let gem = pick(14.0, 10.0);
+                // The rank waits with ranked play (the user's word "Il reste des références au
+                // rank", v1.0.0-rc.55): its gem, words and rule stay, hidden.
+                let rank_shown = if COMPETITION {
+                    Display::Flex
+                } else {
+                    Display::None
+                };
                 card.spawn((
                     Gem,
                     Node {
+                        display: rank_shown,
                         width: px(gem),
                         height: px(gem),
                         border: px(2).all(),
@@ -137,9 +146,14 @@ fn spawn(mut commands: Commands, fonts: Res<Fonts>, touchscreen: Res<Touchscreen
                     fonts.caption(pick(14.0, 11.0)),
                     theme::CAPTION_SPACING,
                     TextColor(theme::TEXT),
+                    Node {
+                        display: rank_shown,
+                        ..default()
+                    },
                 ));
                 card.spawn((
                     Node {
+                        display: rank_shown,
                         width: px(1.5),
                         height: px(pick(20.0, 14.0)),
                         ..default()

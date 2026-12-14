@@ -31,11 +31,14 @@ const GRAVITY: f32 = 9.81;
 /// que la voiture soit un peu bouncy": a little softer, further, and damped to 0.4, so the nose
 /// overshoots once or twice before it settles. The drift no longer pitches it (see `settle`), so
 /// this does not bring back the rocking of rc.24.
+/// Heavier since v1.0.0-rc.55, at the user's word "Les voitures doivent paraître plus lourdes [...]
+/// La voiture paraît trop fragile, un peu trop de basculement": slower, half as far (4 degrees at
+/// most) and damped to 0.65, so the nose settles with barely an overshoot.
 const PITCH: Spring = Spring {
-    frequency: 1.6,
-    damping: 0.4,
-    gain: 0.18 * PI / 180.0,
-    limit: 7.0 * PI / 180.0,
+    frequency: 1.3,
+    damping: 0.65,
+    gain: 0.09 * PI / 180.0,
+    limit: 4.0 * PI / 180.0,
 };
 /// The body rolling about the car's length, to the outside of a turn. Heavier since v0.1.44, at
 /// the user's word for more weight: slower to lean and to come back (1 Hz, 1.3 before), and
@@ -44,12 +47,13 @@ const PITCH: Spring = Spring {
 /// 0.4 the body rocked like a boat out of every turn and swung back past level. Now it leans less,
 /// 5 degrees at most, and settles without swinging back. Bouncy since v1.0.0-rc.44 (see
 /// [`PITCH`]): it leans further, 7 degrees at most, and rocks back once past level as it rights
-/// itself.
+/// itself. Heavier since v1.0.0-rc.55 (see [`PITCH`]): half the lean, 3.5 degrees at most, slower
+/// and damped to 0.7, so the body no longer tips out of a turn and back.
 const ROLL: Spring = Spring {
-    frequency: 1.5,
-    damping: 0.42,
-    gain: 0.1 * PI / 180.0,
-    limit: 7.0 * PI / 180.0,
+    frequency: 1.2,
+    damping: 0.7,
+    gain: 0.05 * PI / 180.0,
+    limit: 3.5 * PI / 180.0,
 };
 /// The body sinking toward the road when it is pressed into it, and rising when it is lightened,
 /// in meters. Stiffer than the rest: a banking transition taken off the centerline lifts the car
@@ -58,10 +62,10 @@ const ROLL: Spring = Spring {
 /// before), so the car settles onto the road rather than bobbing over it.
 /// Bouncy since v1.0.0-rc.44 (see [`PITCH`]): damped to 0.32, with room to sink 15 cm into the
 /// raised ride height ([`RIDE_HEIGHT`]), so a landing or a hit makes the body bounce two or three
-/// times on its springs.
+/// times on its springs. Damped to 0.5 since v1.0.0-rc.55 (see [`PITCH`]): one bounce, a heavy one.
 const HEAVE: Spring = Spring {
-    frequency: 2.0,
-    damping: 0.32,
+    frequency: 1.8,
+    damping: 0.5,
     gain: 0.006,
     limit: 0.15,
 };

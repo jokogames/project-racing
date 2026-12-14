@@ -36,11 +36,14 @@ const STRUCTURE: Color = Color::srgb(0.12, 0.12, 0.15);
 /// night behind its lights and the road stays the brightest surface in sight. Towers vary around
 /// the middle shade, so a district reads as many buildings rather than one.
 const CITY: Color = Color::srgb(0.07, 0.07, 0.09);
+/// Tinted since v1.0.0-rc.55, at the user's word "Colore bien davantage les bâtiments du futur":
+/// indigo, plum, teal and a deep blue rather than four grays, still dark enough to leave the road
+/// the brightest thing in sight.
 const TOWER_SHADES: [Color; 4] = [
-    Color::srgb(0.055, 0.06, 0.075),
-    CITY,
-    Color::srgb(0.085, 0.085, 0.105),
-    Color::srgb(0.06, 0.065, 0.08),
+    Color::srgb(0.08, 0.05, 0.2),
+    Color::srgb(0.16, 0.04, 0.14),
+    Color::srgb(0.03, 0.12, 0.14),
+    Color::srgb(0.05, 0.08, 0.2),
 ];
 /// The neon of the city's floors and windows: the blue of the road, dimmed, so the road's own
 /// neon stays the brightest thing in sight.
@@ -64,19 +67,24 @@ const WINDOW_PITCH: f32 = 2.6;
 const WINDOW_WIDTH: f32 = 0.42;
 const WINDOW_HEIGHT: f32 = 0.34;
 /// How many of a windowed tower's windows are lit, at least and at most.
-const WINDOWS_LIT: (f32, f32) = (0.35, 0.75);
+/// More of them since v1.0.0-rc.55 (0.35 to 0.75 before; see [`TOWER_SHADES`]).
+const WINDOWS_LIT: (f32, f32) = (0.5, 0.9);
 /// The light in the windows: the warm light of homes, the cool light of offices, and now and then
 /// a colored one. Saturated, or a lit window reads as a gray tile; dimmer than the road's neon, so
 /// the city stays behind the road and only the brightest windows bloom a little.
-const WINDOW_LIGHTS: [Color; 4] = [
-    Color::linear_rgb(0.95, 0.42, 0.08),
-    Color::linear_rgb(0.32, 0.55, 1.0),
-    Color::linear_rgb(0.04, 0.8, 0.85),
-    Color::linear_rgb(1.0, 0.06, 0.5),
+/// Six since v1.0.0-rc.55, each a tower's own tone as often as any other, and brighter (see
+/// [`TOWER_SHADES`]).
+const WINDOW_LIGHTS: [Color; 6] = [
+    Color::linear_rgb(1.4, 0.55, 0.08),
+    Color::linear_rgb(0.4, 0.65, 1.5),
+    Color::linear_rgb(0.05, 1.2, 1.1),
+    Color::linear_rgb(1.5, 0.08, 0.7),
+    Color::linear_rgb(0.75, 0.2, 1.5),
+    Color::linear_rgb(0.5, 1.4, 0.15),
 ];
-/// A windowed tower's windows are mostly in its own tone, one of the first two lights, and this
-/// share of them in any of the four.
-const WINDOWS_ODD: f32 = 0.35;
+/// A windowed tower's windows are mostly in its own tone, any of the lights, and this share of them
+/// in any other (0.35 before v1.0.0-rc.55).
+const WINDOWS_ODD: f32 = 0.55;
 /// The neon round the top of a tower: the road's blue on most of them, and on a few the magenta or
 /// the teal of the neon shapes in the sky, by weight.
 const CROWNS: [(Color, u32); 5] = [
@@ -1005,7 +1013,7 @@ fn tower(
                     Vec3::new(corner.x + outward.x, shoulder, corner.y + outward.y),
                     Vec3::new(corner.x + outward.x, height, corner.y + outward.y),
                     0.3,
-                    NEON_FAINT,
+                    lights.crown,
                 );
             }
         }
@@ -1070,7 +1078,7 @@ impl Lighting {
     fn roll(seed: u64) -> Self {
         let mut dice = Dice::new(seed ^ LIGHTS_SEED);
         let windows = (dice.range(0.0, 1.0) < WINDOWED).then(|| {
-            let tone = WINDOW_LIGHTS[dice.below(2)];
+            let tone = WINDOW_LIGHTS[dice.below(WINDOW_LIGHTS.len())];
             (tone, dice.range(WINDOWS_LIT.0, WINDOWS_LIT.1))
         });
         let total: u32 = CROWNS.iter().map(|(_, weight)| weight).sum();
@@ -1126,7 +1134,8 @@ fn storey(
         None => {
             let mut floor = bottom + spacing;
             while floor < top - spacing * 0.5 {
-                band(neon, frame, (low, high), floor, FLOOR_BAND, NEON_FAINT);
+                // In the tower's crown color since v1.0.0-rc.55 (the road's dimmed blue before).
+                band(neon, frame, (low, high), floor, FLOOR_BAND, lights.crown);
                 floor += spacing;
             }
         }

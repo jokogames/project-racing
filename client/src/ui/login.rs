@@ -1562,8 +1562,8 @@ fn update_login(
 const RANKED_LABEL: &str = "QUEUE FOR RANKED";
 
 /// Whether the first screen offers ranked, the leaderboard and the editor: not until the game has
-/// players (since v1.0.0-rc.44).
-const COMPETITION: bool = false;
+/// players (since v1.0.0-rc.44); nor does the player card show a rank (since v1.0.0-rc.55).
+pub(crate) const COMPETITION: bool = false;
 
 /// What the ranked button says to a player who has been in the queue for `seconds`.
 fn searching_label(seconds: f64) -> String {
