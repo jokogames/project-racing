@@ -11,8 +11,8 @@ use bevy::prelude::*;
 use project_racing_protocol::ranked::{PLACEMENT_GAMES, Tier};
 use project_racing_protocol::{LobbyPhase, rewards};
 
-use super::safe_area::SafeInset;
 use super::login::COMPETITION;
+use super::safe_area::SafeInset;
 use super::theme::{self, Fonts};
 use super::touch::Touchscreen;
 use crate::lobby::{CurrentLobby, Ladder, PlayerProgress};

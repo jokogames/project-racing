@@ -1059,7 +1059,11 @@ fn tower(
     }
 
     let (top_low, top_high) = roof.unwrap_or((low, high));
-    let shaft_top = if roof.is_some() { height } else { height * 0.75 };
+    let shaft_top = if roof.is_some() {
+        height
+    } else {
+        height * 0.75
+    };
     let trimmed = tower_trim(
         lit,
         neon,
@@ -1175,8 +1179,14 @@ fn tower_trim(
     for _ in 0..boxes {
         let size = Vec2::new(dice.range(1.2, 3.0), dice.range(1.2, 2.5));
         let at = Vec2::new(
-            dice.range(top_low.x + size.x / 2.0 + 0.3, top_high.x - size.x / 2.0 - 0.3),
-            dice.range(top_low.y + size.y / 2.0 + 0.3, top_high.y - size.y / 2.0 - 0.3),
+            dice.range(
+                top_low.x + size.x / 2.0 + 0.3,
+                top_high.x - size.x / 2.0 - 0.3,
+            ),
+            dice.range(
+                top_low.y + size.y / 2.0 + 0.3,
+                top_high.y - size.y / 2.0 - 0.3,
+            ),
         );
         let rise = dice.range(0.8, 2.2);
         highest = highest.max(roof + rise);
@@ -1230,7 +1240,11 @@ fn tower_trim(
         let radius = span.x.min(span.y) * 0.35;
         let corner = |i: usize| {
             let angle = i as f32 / 8.0 * std::f32::consts::TAU;
-            Vec3::new(middle.x + angle.cos() * radius, roof + 0.15, middle.y + angle.sin() * radius)
+            Vec3::new(
+                middle.x + angle.cos() * radius,
+                roof + 0.15,
+                middle.y + angle.sin() * radius,
+            )
         };
         for i in 0..8 {
             neon.bar(frame, corner(i), corner(i + 1), 0.25, lights.crown);
@@ -2193,7 +2207,10 @@ fn cliff(
             continue;
         }
         let frame = &frames[index];
-        let radius = dice.range(0.8, 2.4).min(crest[index] * 0.4).min(depth * 0.3);
+        let radius = dice
+            .range(0.8, 2.4)
+            .min(crest[index] * 0.4)
+            .min(depth * 0.3);
         if radius < 0.5 {
             continue;
         }

@@ -473,7 +473,10 @@ mod tests {
         assert_eq!(at, 1);
         assert_eq!(draft.pieces[1].kind, Kind::Turn);
         assert_eq!(draft.pieces[1].width, 40.0);
-        assert_eq!(draft.insert(RoadPrefab::Long, None).0, draft.pieces.len() - 1);
+        assert_eq!(
+            draft.insert(RoadPrefab::Long, None).0,
+            draft.pieces.len() - 1
+        );
 
         let mut turn = Piece::turn(10.0, 100.0, 30.0, 0.0);
         turn.step(Field::Angle, -1.0);

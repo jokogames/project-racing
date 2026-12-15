@@ -872,7 +872,10 @@ fn trim(g: &mut Geometry, frame: &Frame, design: &Design, livery: &Livery, detai
                         inside,
                         livery.body,
                     );
-                    let (c, d) = (point(step, outer_radius - lip), point(step + 1, outer_radius - lip));
+                    let (c, d) = (
+                        point(step, outer_radius - lip),
+                        point(step + 1, outer_radius - lip),
+                    );
                     g.quad(
                         [
                             Vec3::new(a.x, a.y, z_out),
@@ -1015,12 +1018,37 @@ fn trim(g: &mut Geometry, frame: &Frame, design: &Design, livery: &Livery, detai
         let (x0, x1) = (at.x + 0.01, at.x + 0.09);
         let rim = 0.04;
         for (y0, y1, z0, z1) in [
-            (at.y + half.y, at.y + half.y + rim, at.z - half.x - rim, at.z + half.x + rim),
-            (at.y - half.y - rim, at.y - half.y, at.z - half.x - rim, at.z + half.x + rim),
-            (at.y - half.y, at.y + half.y, at.z - half.x - rim, at.z - half.x),
-            (at.y - half.y, at.y + half.y, at.z + half.x, at.z + half.x + rim),
+            (
+                at.y + half.y,
+                at.y + half.y + rim,
+                at.z - half.x - rim,
+                at.z + half.x + rim,
+            ),
+            (
+                at.y - half.y - rim,
+                at.y - half.y,
+                at.z - half.x - rim,
+                at.z + half.x + rim,
+            ),
+            (
+                at.y - half.y,
+                at.y + half.y,
+                at.z - half.x - rim,
+                at.z - half.x,
+            ),
+            (
+                at.y - half.y,
+                at.y + half.y,
+                at.z + half.x,
+                at.z + half.x + rim,
+            ),
         ] {
-            g.block(frame, Vec3::new(x0, y0, z0), Vec3::new(x1, y1, z1), GRAPHITE);
+            g.block(
+                frame,
+                Vec3::new(x0, y0, z0),
+                Vec3::new(x1, y1, z1),
+                GRAPHITE,
+            );
         }
     }
 }
@@ -1115,8 +1143,16 @@ pub fn lights_geometry(livery: &Livery, _detail: Detail) -> Geometry {
     for side in [-1.0f32, 1.0] {
         g.bar(
             &frame,
-            Vec3::new(nose - 0.62, head_point.y, side * (head_point.x * 0.92 + 0.01)),
-            Vec3::new(nose - 0.3, head_point.y - 0.02, side * (head_point.x * 0.6 + 0.01)),
+            Vec3::new(
+                nose - 0.62,
+                head_point.y,
+                side * (head_point.x * 0.92 + 0.01),
+            ),
+            Vec3::new(
+                nose - 0.3,
+                head_point.y - 0.02,
+                side * (head_point.x * 0.6 + 0.01),
+            ),
             0.035,
             Color::LinearRgba(HEADLIGHT),
         );

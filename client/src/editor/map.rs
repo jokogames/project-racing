@@ -182,9 +182,8 @@ pub(super) fn rebuild(
             .collect()
     };
     let height = |position: Vec2| track.surface(position).height + OVER;
-    let piece = |index: usize| {
-        (index + 1 < starts.len()).then(|| along(starts[index], starts[index + 1]))
-    };
+    let piece =
+        |index: usize| (index + 1 < starts.len()).then(|| along(starts[index], starts[index + 1]));
     if let Some(Pick::Piece(index)) = editor.hover
         && editor.selected != Some(index)
         && let Some(points) = piece(index)
@@ -373,7 +372,10 @@ pub(super) fn steer_camera(
                 );
         let speed = view.distance * 0.8 * time.delta_secs();
         view.target += pan * speed;
-        let turn = axis([KeyCode::KeyE, KeyCode::KeyE], [KeyCode::KeyQ, KeyCode::KeyQ]);
+        let turn = axis(
+            [KeyCode::KeyE, KeyCode::KeyE],
+            [KeyCode::KeyQ, KeyCode::KeyQ],
+        );
         view.yaw += turn * 1.4 * time.delta_secs();
     }
 
@@ -633,7 +635,8 @@ pub(super) fn pick_and_drag(
         // The mouse holds the middle of what is dragged: out from the wall by what is left once
         // half its depth is taken off.
         let anchor = props::anchor(&track, &moved);
-        let middle_out = Vec2::new(anchor.x, -anchor.z).distance(track.point_at(moved.at()).position);
+        let middle_out =
+            Vec2::new(anchor.x, -anchor.z).distance(track.point_at(moved.at()).position);
         let offset_now = moved.offset().unwrap_or(0.0);
         let out = projection.lateral.abs() - (middle_out - offset_now);
         props::set_offset(&mut moved, out.max(0.0));
@@ -744,7 +747,14 @@ mod tests {
     }
 
     fn on_road(app: &App, at: f32) -> Vec3 {
-        let track = &app.world().resource::<Editor>().built.as_ref().ok().unwrap().track;
+        let track = &app
+            .world()
+            .resource::<Editor>()
+            .built
+            .as_ref()
+            .ok()
+            .unwrap()
+            .track;
         let point = track.point_at(at);
         world::position(point.position, point.height)
     }
@@ -840,10 +850,7 @@ mod tests {
         let moved = editor.draft.scenery[0].clone();
         assert_eq!(moved.side(), Some(Side::Right));
         assert!((moved.at() - wanted.at()).abs() < 3.0, "{moved:?}");
-        assert!(
-            (moved.offset().unwrap() - 30.0).abs() < 3.0,
-            "{moved:?}"
-        );
+        assert!((moved.offset().unwrap() - 30.0).abs() < 3.0, "{moved:?}");
         editor.undo();
         assert_eq!(editor.draft.scenery[0], before);
     }

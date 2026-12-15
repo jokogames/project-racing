@@ -278,10 +278,18 @@ fn slots(prop: &mut Prop) -> Vec<(PropField, Slot<'_>)> {
             at,
             clearance,
             depth,
-        } => vec![(F::At, R(at)), (F::Clearance, R(clearance)), (F::Depth, R(depth))],
+        } => vec![
+            (F::At, R(at)),
+            (F::Clearance, R(clearance)),
+            (F::Depth, R(depth)),
+        ],
         Prop::Pylon {
             at, offset, height, ..
-        } => vec![(F::At, R(at)), (F::Offset, R(offset)), (F::Height, R(height))],
+        } => vec![
+            (F::At, R(at)),
+            (F::Offset, R(offset)),
+            (F::Height, R(height)),
+        ],
         Prop::Grandstand {
             at,
             offset,
@@ -392,7 +400,11 @@ fn slots(prop: &mut Prop) -> Vec<(PropField, Slot<'_>)> {
             at,
             clearance,
             tilt,
-        } => vec![(F::At, R(at)), (F::Clearance, R(clearance)), (F::Tilt, R(tilt))],
+        } => vec![
+            (F::At, R(at)),
+            (F::Clearance, R(clearance)),
+            (F::Tilt, R(tilt)),
+        ],
         Prop::Crystals {
             at,
             offset,

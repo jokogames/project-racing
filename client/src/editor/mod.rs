@@ -193,9 +193,7 @@ impl Editor {
 
     /// What is selected, the scenery first.
     pub fn selection(&self) -> Option<Pick> {
-        self.prop
-            .map(Pick::Prop)
-            .or(self.selected.map(Pick::Piece))
+        self.prop.map(Pick::Prop).or(self.selected.map(Pick::Piece))
     }
 
     /// How long the circuit is round, or what is laid of it when it does not build.
@@ -504,14 +502,18 @@ mod tests {
         assert_eq!(editor.selection(), Some(Pick::Prop(0)));
         let starts = editor.draft.starts();
         let at = editor.draft.scenery[0].at();
-        assert!(at > starts[1] && at < starts[2], "{at} beside the piece selected");
+        assert!(
+            at > starts[1] && at < starts[2],
+            "{at} beside the piece selected"
+        );
         editor.duplicate_selected();
         assert_eq!(editor.draft.scenery.len(), 2);
         assert_eq!(editor.selection(), Some(Pick::Prop(1)));
         let built = editor.built.as_ref().expect("it builds");
         assert_eq!(built.closed.description.scenery.len(), 2);
         for prop in &built.closed.description.scenery {
-            prop.validate(built.track.length()).expect("the server accepts it");
+            prop.validate(built.track.length())
+                .expect("the server accepts it");
         }
         editor.delete_selected();
         assert_eq!(editor.draft.scenery.len(), 1);

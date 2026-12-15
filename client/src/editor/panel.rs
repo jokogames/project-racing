@@ -238,7 +238,14 @@ fn fill_toolbar(bar: &mut ChildSpawnerCommands, editor: &Editor, fonts: &Fonts) 
         Some(nothing),
     );
     separator(bar);
-    small(bar, fonts, Action::Frame, "FRAME ALL", ButtonKind::Quiet, None);
+    small(
+        bar,
+        fonts,
+        Action::Frame,
+        "FRAME ALL",
+        ButtonKind::Quiet,
+        None,
+    );
     bar.spawn(Node {
         flex_grow: 1.0,
         ..default()
@@ -295,7 +302,8 @@ fn fill_library(panel: &mut ChildSpawnerCommands, editor: &Editor, fonts: &Fonts
                 } else {
                     ButtonKind::Quiet
                 };
-                let mut button = row.spawn((Action::Tab(tab), button_of_size(fonts, kind, label, 13.0)));
+                let mut button =
+                    row.spawn((Action::Tab(tab), button_of_size(fonts, kind, label, 13.0)));
                 button.insert(Node {
                     flex_grow: 1.0,
                     ..row_node()
@@ -303,7 +311,9 @@ fn fill_library(panel: &mut ChildSpawnerCommands, editor: &Editor, fonts: &Fonts
             }
         });
     let hint = match editor.library {
-        Library::Road => "Laid after the piece selected. The editor closes the road back to the line.",
+        Library::Road => {
+            "Laid after the piece selected. The editor closes the road back to the line."
+        }
         Library::Decor => "Placed beside the piece selected. Drag it in the view to move it.",
     };
     panel.spawn((
@@ -331,12 +341,24 @@ fn fill_library(panel: &mut ChildSpawnerCommands, editor: &Editor, fonts: &Fonts
         .with_children(|grid| match editor.library {
             Library::Road => {
                 for prefab in RoadPrefab::ALL {
-                    tile(grid, fonts, Action::Road(prefab), prefab.name(), prefab.description());
+                    tile(
+                        grid,
+                        fonts,
+                        Action::Road(prefab),
+                        prefab.name(),
+                        prefab.description(),
+                    );
                 }
             }
             Library::Decor => {
                 for prefab in DecorPrefab::ALL {
-                    tile(grid, fonts, Action::Decor(prefab), prefab.name(), prefab.description());
+                    tile(
+                        grid,
+                        fonts,
+                        Action::Decor(prefab),
+                        prefab.name(),
+                        prefab.description(),
+                    );
                 }
             }
         });
@@ -354,25 +376,28 @@ fn fill_library(panel: &mut ChildSpawnerCommands, editor: &Editor, fonts: &Fonts
 
 /// A tile of the library: its name, and under it what it is.
 fn tile(grid: &mut ChildSpawnerCommands, fonts: &Fonts, action: Action, name: &str, what: &str) {
-    grid.spawn((action, button_of_size(fonts, ButtonKind::Secondary, name, 12.0)))
-        .insert(Node {
-            width: px((LEFT - 24.0 - 6.0) / 2.0 - 1.0),
-            min_height: px(50),
-            flex_direction: FlexDirection::Column,
-            justify_content: JustifyContent::Center,
-            align_items: AlignItems::FlexStart,
-            padding: UiRect::axes(px(8), px(5)),
-            border: px(1.5).all(),
-            border_radius: BorderRadius::all(px(theme::RADIUS_SMALL)),
-            ..default()
-        })
-        .with_children(|tile| {
-            tile.spawn((
-                Text::new(what),
-                fonts.text(10.5, 400),
-                TextColor(theme::TEXT_DIM),
-            ));
-        });
+    grid.spawn((
+        action,
+        button_of_size(fonts, ButtonKind::Secondary, name, 12.0),
+    ))
+    .insert(Node {
+        width: px((LEFT - 24.0 - 6.0) / 2.0 - 1.0),
+        min_height: px(50),
+        flex_direction: FlexDirection::Column,
+        justify_content: JustifyContent::Center,
+        align_items: AlignItems::FlexStart,
+        padding: UiRect::axes(px(8), px(5)),
+        border: px(1.5).all(),
+        border_radius: BorderRadius::all(px(theme::RADIUS_SMALL)),
+        ..default()
+    })
+    .with_children(|tile| {
+        tile.spawn((
+            Text::new(what),
+            fonts.text(10.5, 400),
+            TextColor(theme::TEXT_DIM),
+        ));
+    });
 }
 
 fn fill_inspector(panel: &mut ChildSpawnerCommands, editor: &Editor, fonts: &Fonts) {
@@ -544,12 +569,15 @@ fn outline_row(
     } else {
         ButtonKind::Quiet
     };
-    list.spawn((Action::Select(pick), button_of_size(fonts, kind, text, 12.0)))
-        .insert(Node {
-            padding: UiRect::axes(px(8), px(3)),
-            flex_shrink: 0.0,
-            ..row_node()
-        });
+    list.spawn((
+        Action::Select(pick),
+        button_of_size(fonts, kind, text, 12.0),
+    ))
+    .insert(Node {
+        padding: UiRect::axes(px(8), px(3)),
+        flex_shrink: 0.0,
+        ..row_node()
+    });
 }
 
 fn fill_status(bar: &mut ChildSpawnerCommands, editor: &Editor, fonts: &Fonts) {
@@ -621,7 +649,11 @@ fn caption(panel: &mut ChildSpawnerCommands, fonts: &Fonts, text: &str) {
 
 /// What is selected, large, and a line on it.
 fn title(panel: &mut ChildSpawnerCommands, fonts: &Fonts, name: &str, line: &str) {
-    panel.spawn((Text::new(name), fonts.text(17.0, 700), TextColor(theme::TEXT)));
+    panel.spawn((
+        Text::new(name),
+        fonts.text(17.0, 700),
+        TextColor(theme::TEXT),
+    ));
     panel.spawn((
         Text::new(line),
         fonts.text(11.5, 400),
