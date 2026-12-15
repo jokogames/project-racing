@@ -41,6 +41,7 @@ use super::theme::{self, Fonts};
 use super::touch::Touchscreen;
 use super::widgets::{ButtonKind, button, hint, panel};
 use crate::car_model::{CarModel, NEONS, PAINTS};
+use crate::i18n::tr;
 use crate::lobby::PlayerProgress;
 use crate::net::Network;
 use crate::preferences::{LookPreference, StoredPreferences};
@@ -116,7 +117,7 @@ impl Tab {
 
     fn label(self) -> &'static str {
         match self {
-            Tab::Car => "CAR",
+            Tab::Car => tr("BIKE"),
             Tab::Paint => "PAINT",
             Tab::Marks => "MARKS",
             Tab::Turbo => "TURBO",
@@ -917,7 +918,10 @@ fn show_info(
     let (line, color) = match locked {
         Some(level) => (format!("REACH LEVEL {level} TO RACE WITH IT"), theme::AMBER),
         None => match tab.0 {
-            Tab::Car => (CarModel::of(look.model).blurb().to_owned(), theme::TEXT_DIM),
+            Tab::Car => (
+                tr(CarModel::of(look.model).blurb()).to_owned(),
+                theme::TEXT_DIM,
+            ),
             Tab::Marks => (
                 "Left on the road by every drift, all race long, seen by everyone.".to_owned(),
                 theme::TEXT_DIM,

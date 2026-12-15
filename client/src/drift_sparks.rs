@@ -31,8 +31,8 @@ const PER_SIDE: usize = 12;
 /// How many of a side's sparks show at each tier, from the first.
 const SHOWN: [usize; 3] = [5, 8, PER_SIDE];
 
-/// Half the width of a car's tail, where the sparks leave it, in meters.
-const HALF_WIDTH: f32 = 1.05;
+/// Half the width of a bike's rear wheel and a little more, where the sparks leave it, in meters.
+const HALF_WIDTH: f32 = 0.35;
 
 /// Puffs of smoke on each side of a car.
 const PUFFS: usize = 8;

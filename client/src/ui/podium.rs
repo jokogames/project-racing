@@ -29,6 +29,7 @@ use super::theme::{self, Fonts};
 use super::touch::Touchscreen;
 use crate::camera::{CameraPlaced, MainCamera};
 use crate::car_model::CarModel;
+use crate::i18n::tr;
 use crate::lobby::{CurrentLobby, Membership, PlayerProgress};
 use crate::race::{CarAssets, RaceView, spawn_car};
 use crate::screen::Screen;
@@ -49,7 +50,7 @@ const FILL: f32 = 0.74;
 const LENGTH_PER_HEIGHT: f32 = 1.9;
 /// How high above its origin the middle of a car stands, in its lengths: it is centered in its
 /// slot by its middle.
-const CAR_MIDDLE: f32 = 0.12;
+const CAR_MIDDLE: f32 = 0.2;
 /// How far the cars are tipped toward the camera, so they are seen from a little above, and how
 /// fast they turn, in radians per second.
 const TILT: f32 = 0.38;
@@ -646,7 +647,7 @@ fn reward_text(
     let mut line = format!("+{} XP  ·  LEVEL {level}", gain.gained);
     for reward in &progress.unlocked {
         let (kind, name) = match *reward {
-            Reward::Car(index) => ("CAR", CarModel::of(index).name()),
+            Reward::Car(index) => (tr("BIKE"), CarModel::of(index).name()),
             Reward::Horn(index) => ("HORN", HORNS[usize::from(index)]),
             Reward::Turbo(index) => ("TURBO", crate::turbo_fx::TURBOS[usize::from(index)].name),
             Reward::MarkColor(index) => ("MARKS", crate::skid_marks::mark_color(index).0),

@@ -746,7 +746,7 @@ fn status_description(summary: &LobbySummary, elapsed: f64) -> String {
             }
         }
         LobbyStatus::Starting { remaining_ms } => format!(
-            "The cars are on the grid, the race starts in {} s. Join now to take part.",
+            "The bikes are on the grid, the race starts in {} s. Join now to take part.",
             seconds_left(remaining_ms, elapsed)
         ),
         LobbyStatus::Racing { .. } => {
