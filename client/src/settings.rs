@@ -6,8 +6,8 @@
 //! Without `--guest` or `--account` the game opens on the first screen. The other options skip
 //! screens, so the game can reach a lobby and drive with nobody at the keyboard.
 
-use project_racing_protocol::{DEFAULT_PORT, WS_PATH};
-use project_racing_sim::autopilot::Style;
+use racing_protocol::{DEFAULT_PORT, WS_PATH};
+use racing_sim::autopilot::Style;
 
 use crate::net::identity::IdentityStore;
 use crate::preferences::{DEFAULT_LAPS, DEFAULT_MIN_PLAYERS};
@@ -153,12 +153,12 @@ pub struct ScriptedLobby {
 
 const DEFAULT_VOLUME: f32 = 0.7;
 
-/// Where the game plays when nobody says otherwise: the server named by `PROJECT_RACING_SERVER` when
+/// Where the game plays when nobody says otherwise: the server named by `RACING_SERVER` when
 /// the game is built (the release workflow passes the deployed one), else this machine. No
 /// address is written in this repository (since v1.0.0-rc1, the user's word on 2026-11-24: "Les
 /// elements type nom de domaine seront a passer en parametre [...] on ne les stocke plus").
 #[cfg(not(target_arch = "wasm32"))]
-const DEFAULT_HOST: &str = match option_env!("PROJECT_RACING_SERVER") {
+const DEFAULT_HOST: &str = match option_env!("RACING_SERVER") {
     Some(host) => host,
     None => "localhost",
 };
@@ -172,7 +172,7 @@ pub fn default_host() -> String {
 
 /// The host the settings screen offers, and the game connects to, until the player names
 /// another: on the web, the one the page came from, with the page's directory, so the game
-/// served at `https://…/project-racing/` reaches its server at `wss://…/project-racing/ws`, which the
+/// served at `https://…/racing/` reaches its server at `wss://…/racing/ws`, which the
 /// reverse proxy forwards (see `docs/deploy.md`), and a deployed page needs no `?server=` at all.
 ///
 /// A page served from a development server on the local machine is the exception: there is no
@@ -193,9 +193,9 @@ pub fn default_host() -> String {
 }
 
 /// Where the server stands beside the page the game is served from: the page's directory, everything
-/// up to its last slash, so `/project-racing/index.html` and `/project-racing/` both give `/project-racing`; but a
+/// up to its last slash, so `/racing/index.html` and `/racing/` both give `/racing`; but a
 /// page in the site's `play/` (since v0.1.7, the game inside the site, docs/deploy.md) plays on the
-/// site's own server, one level up: `/play/` gives nothing, `/project-racing/play/` gives `/project-racing`.
+/// site's own server, one level up: `/play/` gives nothing, `/racing/play/` gives `/racing`.
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 pub fn game_directory(path: &str) -> String {
     let directory = path.rsplit_once('/').map_or("", |(before, _)| before);
@@ -210,7 +210,7 @@ pub fn game_directory(path: &str) -> String {
 ///
 /// - `race.example.org` is `wss://race.example.org/ws`: a host out on the network is reached over
 ///   TLS, at the path every deployment serves.
-/// - `example.org/project-racing` is `wss://example.org/project-racing/ws`: a path is the
+/// - `example.org/racing` is `wss://example.org/racing/ws`: a path is the
 ///   directory the game is served from.
 /// - `localhost`, `127.0.0.1` or an address of the local network is `ws://…:8080/ws`: a server
 ///   run by hand has no certificate and listens on its own port.
@@ -307,7 +307,7 @@ pub fn read() -> Settings {
     struct Args {
         /// The server: a host such as race.example.org, `localhost` for one run on this machine, or
         /// a whole ws:// or wss:// address. Without it, the host set in the settings, or
-        /// the one the game was built with (PROJECT_RACING_SERVER), else this machine.
+        /// the one the game was built with (RACING_SERVER), else this machine.
         #[arg(long, value_parser = server)]
         server: Option<String>,
 
@@ -505,7 +505,7 @@ pub fn read() -> Settings {
 
     // An Android app is started with no command line: every option has its default there.
     let args = if cfg!(target_os = "android") {
-        Args::parse_from(["project-racing-client"])
+        Args::parse_from(["racing-client"])
     } else {
         Args::parse()
     };
@@ -703,8 +703,8 @@ mod tests {
         assert_eq!(game_directory("/play/"), "");
         assert_eq!(game_directory("/play/index.html"), "");
         assert_eq!(game_directory("/"), "");
-        assert_eq!(game_directory("/project-racing/"), "/project-racing");
-        assert_eq!(game_directory("/project-racing/play/"), "/project-racing");
+        assert_eq!(game_directory("/racing/"), "/racing");
+        assert_eq!(game_directory("/racing/play/"), "/racing");
     }
 
     #[test]
@@ -719,12 +719,12 @@ mod tests {
         );
         // A path is the directory the game is served from.
         assert_eq!(
-            server_url("example.org/project-racing").as_deref(),
-            Some("wss://example.org/project-racing/ws")
+            server_url("example.org/racing").as_deref(),
+            Some("wss://example.org/racing/ws")
         );
         assert_eq!(
-            server_url("example.org/project-racing/ws").as_deref(),
-            Some("wss://example.org/project-racing/ws")
+            server_url("example.org/racing/ws").as_deref(),
+            Some("wss://example.org/racing/ws")
         );
         assert_eq!(
             server_url("example.org:8443").as_deref(),

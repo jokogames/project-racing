@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs a new Project Racing build on a machine that is already set up. It runs as root, from the
+# Installs a new Racing build on a machine that is already set up. It runs as root, from the
 # directory the archive was unpacked into, and is called by both deploy/deploy.ps1 and the
 # "Deploy" GitHub workflow.
 #

@@ -10,7 +10,7 @@ use std::io::ErrorKind;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
-use project_racing_protocol::rewards;
+use racing_protocol::rewards;
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 use tracing::{error, info, warn};
@@ -141,7 +141,7 @@ mod tests {
     #[test]
     fn it_is_kept_in_its_file() {
         let directory =
-            std::env::temp_dir().join(format!("project-racing-progress-{}", std::process::id()));
+            std::env::temp_dir().join(format!("racing-progress-{}", std::process::id()));
         std::fs::create_dir_all(&directory).unwrap();
         let path = directory.join("progress.ron");
         let text = format!("[(player: \"{}\", xp: 777)]", hex(&PlayerId([9; 32]).0));

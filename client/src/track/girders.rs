@@ -7,7 +7,7 @@
 //! under them: from the chase camera, a fence floating over a hole.
 
 use bevy::prelude::*;
-use project_racing_sim::track::{Track, TrackPoint};
+use racing_sim::track::{Track, TrackPoint};
 
 use super::{SLAB, WALL_DARK, WALL_HEIGHT, WALL_STRIPE, WALL_THICKNESS, beside};
 use crate::geometry::{Frame, Geometry};

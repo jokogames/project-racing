@@ -524,11 +524,11 @@ drift: {drift:?}"
     }
 
     /// What a tick of a full race costs, sixteen cars on the autopilot: run by hand with the path
-    /// of a track file in `PROJECT_RACING_BENCH_TRACK`, `--ignored --nocapture`.
+    /// of a track file in `RACING_BENCH_TRACK`, `--ignored --nocapture`.
     #[test]
     #[ignore = "a measure, run by hand"]
     fn a_full_field_costs() {
-        let Ok(path) = std::env::var("PROJECT_RACING_BENCH_TRACK") else {
+        let Ok(path) = std::env::var("RACING_BENCH_TRACK") else {
             return;
         };
         let text = std::fs::read_to_string(path).unwrap();

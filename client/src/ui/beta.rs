@@ -14,7 +14,7 @@ use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::prelude::*;
 use bevy::text::{EditableText, TextCursorStyle};
 use bevy::ui_widgets::Activate;
-use project_racing_protocol::{ClientMessage, MAX_FEEDBACK_CHARS};
+use racing_protocol::{ClientMessage, MAX_FEEDBACK_CHARS};
 
 use super::theme::{self, Fonts};
 use super::touch::Touchscreen;

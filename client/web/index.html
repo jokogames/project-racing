@@ -6,12 +6,9 @@
        canvas fills the screen notch to notch. -->
   <meta name="viewport"
         content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <title>Project Racing</title>
-  <!-- The site has one icon, at its root, which every page under it shares: the games do not
-       each carry a mark of their own. It ships with the page (favicon.png), the site serving the game
-       under it. -->
-  <link rel="icon" href="/favicon.ico?v=2" sizes="any">
-  <link rel="icon" href="/favicon.png?v=2" type="image/png">
+  <title>Racing</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="../favicon.png" type="image/png">
   <!-- Added to a phone's home screen, the game opens on its own, full screen and in landscape,
        without the browser's bars: the manifest says so to Android, the meta tags to iOS, whose
        Safari cannot put a page full screen any other way. -->
@@ -20,7 +17,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Project Racing">
+  <meta name="apple-mobile-web-app-title" content="Racing">
   <meta name="theme-color" content="#000000">
   <style>
     /* The game canvas fills the page (Window::fit_canvas_to_parent). The page is as high as what
@@ -133,13 +130,13 @@
   </script>
   <div id="loading">
     <div class="ring"></div>
-    PROJECT RACING
+    RACING
     <span>Loading. The first visit takes a while: the game is getting its graphics ready.</span>
   </div>
-  <div id="phone">PROJECT RACING IS PLAYED ON A COMPUTER<span>In a browser on a computer, or downloaded for Windows or Linux.</span><a href="../">Back to the site</a></div>
+  <div id="phone">RACING IS PLAYED ON A COMPUTER<span>In a browser on a computer, or downloaded for Windows or Linux.</span><a href="../">Back to the site</a></div>
   <div id="safe-area"></div>
   <script type="module">
-    import init from "./project-racing-client.js";
+    import init from "./racing-client.js";
 
     // Sound. A browser lets a page play sound only once someone has touched it, and the game
     // opens its audio context as it starts, before anyone has: the context waits, suspended.

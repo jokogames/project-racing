@@ -3,5 +3,5 @@
 #[cfg(target_os = "android")]
 #[bevy::prelude::bevy_main]
 fn main() {
-    project_racing_client::main();
+    racing_client::main();
 }

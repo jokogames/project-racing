@@ -20,7 +20,7 @@ use axum::response::Response;
 use axum::routing::get;
 use axum::serve::ListenerExt;
 use clap::Parser;
-use project_racing_protocol::{DEFAULT_PORT, MAX_MESSAGE_SIZE, WS_PATH};
+use racing_protocol::{DEFAULT_PORT, MAX_MESSAGE_SIZE, WS_PATH};
 use tokio::net::TcpListener;
 use tracing::{Instrument, info, info_span, warn};
 
@@ -93,7 +93,7 @@ fn listen_addr(ip: IpAddr, port: u16) -> SocketAddr {
 #[tokio::main]
 async fn main() -> Result<()> {
     // Logs at `info` unless `RUST_LOG` says otherwise, e.g. `RUST_LOG=debug`.
-    project_racing_logger::init();
+    racing_logger::init();
     let args = Args::parse();
 
     let data_dir = args.data_dir.clone().unwrap_or_else(default_data_dir);

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Project Racing: builds and runs it, in release unless told otherwise. Windows: run.ps1.
+# Racing: builds and runs it, in release unless told otherwise. Windows: run.ps1.
 #
 #   ./run.sh                                        build, start a local server, play
 #   ./run.sh --guest --lobby Test --min-players 1   straight into a race, alone
@@ -112,8 +112,8 @@ start_server() {
 profile=debug
 release_arg=()
 if $release; then profile=release; release_arg=(--release); fi
-exe=target/$profile/project-racing-client
-server_exe=target/$profile/project-racing-server
+exe=target/$profile/racing-client
+server_exe=target/$profile/racing-server
 port=8080
 
 if $check || $test; then
@@ -139,14 +139,14 @@ if $web; then
         installed=$(wasm-bindgen --version 2>/dev/null | awk '{print $2}' || true)
         [[ "$installed" == "$version" ]] ||
             die "wasm-bindgen $version is needed: cargo install wasm-bindgen-cli --version $version --locked"
-        run_cargo build --profile "$web_profile" --target wasm32-unknown-unknown -p project-racing-client
+        run_cargo build --profile "$web_profile" --target wasm32-unknown-unknown -p racing-client
         rm -rf "$site"
         mkdir -p "$site"
         cp -r client/web/. "$site/"
         # The site's shared script only exists on jokogames.com.
         sed 's|"/shared/|"https://jokogames.com/shared/|g' client/web/index.html >"$site/index.html"
-        wasm-bindgen --target web --no-typescript --out-dir "$site" --out-name project-racing-client \
-            "target/wasm32-unknown-unknown/$web_dir/project-racing-client.wasm"
+        wasm-bindgen --target web --no-typescript --out-dir "$site" --out-name racing-client \
+            "target/wasm32-unknown-unknown/$web_dir/racing-client.wasm"
     fi
     if ! $skip_build && ! $online; then
         run_cargo build ${release_arg[@]+"${release_arg[@]}"} --workspace

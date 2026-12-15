@@ -14,7 +14,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::PipelineCache;
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
 use bevy::render::{Render, RenderApp, RenderSystems};
-use project_racing_protocol::LobbyPhase;
+use racing_protocol::LobbyPhase;
 
 use crate::lobby::{CurrentLobby, LobbyList};
 use crate::net::Connection;

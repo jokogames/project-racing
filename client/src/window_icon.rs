@@ -9,7 +9,7 @@ use bevy::image::{CompressedImageFormats, ImageSampler, ImageType};
 use bevy::prelude::*;
 use bevy::winit::WINIT_WINDOWS;
 
-/// The page's home screen icon, rendered from `logo/project-racing.svg`: large enough for any size a
+/// The page's home screen icon, rendered from `logo/logo.svg`: large enough for any size a
 /// window asks for, which the system scales down.
 const ICON: &[u8] = include_bytes!("../web/icon-192.png");
 

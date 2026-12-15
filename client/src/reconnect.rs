@@ -16,7 +16,7 @@
 //! player come back before the server has noticed they had gone (see docs/lobbies.md).
 
 use bevy::prelude::*;
-use project_racing_protocol::{ClientMessage, LobbyId, LobbyPhase};
+use racing_protocol::{ClientMessage, LobbyId, LobbyPhase};
 
 use crate::lobby::{CurrentLobby, Ladder, LobbyList, LobbyUpdate, Notice};
 use crate::net::{Connection, Network};
@@ -232,7 +232,7 @@ fn rejoin(lobby: Option<LobbyId>, list: &LobbyList) -> Rejoin {
 
 #[cfg(test)]
 mod tests {
-    use project_racing_protocol::{
+    use racing_protocol::{
         CarId, LobbySettings, LobbyState, LobbyStatus, LobbySummary, RejectReason,
     };
 

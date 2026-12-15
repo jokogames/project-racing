@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Makes the film of Project Racing (docs/film.md): records two takes against a local server, writes
+# Makes the film of Racing (docs/film.md): records two takes against a local server, writes
 # the acid techno, and cuts the takes on the music's bars. Run from the repository's root, with the
 # workspace built, the server running on 127.0.0.1 from a fresh start (its quick play lobbies
 # counting from 0), and ffmpeg on the PATH or in FFMPEG.
 #
 #     bash tools/film/make-film.sh
 #
-# Out: target/film/project-racing-film.mp4. Only what the game renders is recorded (`--record`), never
+# Out: target/film/racing-film.mp4. Only what the game renders is recorded (`--record`), never
 # the screen around it.
 set -euo pipefail
 
@@ -15,7 +15,7 @@ set -euo pipefail
 SITE=${SITE:- }
 FF=${FFMPEG:-ffmpeg}
 OUT=target/film
-CLIENT=target/debug/project-racing-client.exe
+CLIENT=target/debug/racing-client.exe
 mkdir -p "$OUT"
 rm -rf "$OUT/a" "$OUT/b"
 
@@ -65,10 +65,10 @@ cd "$OUT"
 # shellcheck disable=SC2086
 "$FF" -y -loglevel error $inputs -i acid.wav -filter_complex "${filters}${concat}concat=n=$n:v=1:a=0[cat];\
 [cat]drawbox=x=0:y=ih/2-150:w=iw:h=290:color=black@0.62:t=fill:enable='gte(t,$title)',\
-drawtext=fontfile=saira.ttf:text='PROJECT RACING':fontsize=130:fontcolor=white:borderw=3:bordercolor=white:shadowcolor=0x1E9BFF:shadowx=7:shadowy=7:x=(w-text_w)/2:y=(h-text_h)/2-45:alpha='if(lt(t,$title),0,min(1,(t-$title)/0.8))',\
+drawtext=fontfile=saira.ttf:text='RACING':fontsize=130:fontcolor=white:borderw=3:bordercolor=white:shadowcolor=0x1E9BFF:shadowx=7:shadowy=7:x=(w-text_w)/2:y=(h-text_h)/2-45:alpha='if(lt(t,$title),0,min(1,(t-$title)/0.8))',\
 drawtext=fontfile=saira.ttf:text='${SITE}':fontsize=44:fontcolor=0x9FD8FF:borderw=1:bordercolor=0x9FD8FF:x=(w-text_w)/2:y=(h/2)+70:alpha='if(lt(t,$url),0,min(1,(t-$url)/0.8))',\
 fade=t=in:st=0:d=0.6,fade=t=out:st=$fade:d=2.5[v];[$n:a]atrim=0:$total,afade=t=out:st=$fade:d=2.5[a]" \
     -map "[v]" -map "[a]" -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k \
-    -movflags +faststart project-racing-film.mp4
+    -movflags +faststart racing-film.mp4
 rm -rf a b a.txt b.txt
-echo "$OUT/project-racing-film.mp4"
+echo "$OUT/racing-film.mp4"

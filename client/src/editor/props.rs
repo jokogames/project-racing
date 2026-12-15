@@ -3,8 +3,8 @@
 //! prop has as the inspector steps it, and where a prop stands in the world, to pick and mark it.
 
 use bevy::prelude::*;
-use project_racing_sim::track::Track;
-use project_racing_sim::track::scenery::{Prop, Side};
+use racing_sim::track::Track;
+use racing_sim::track::scenery::{Prop, Side};
 
 use crate::track::WALL_THICKNESS;
 use crate::world;

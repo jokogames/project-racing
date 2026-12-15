@@ -1,7 +1,7 @@
 //! Drift sparks (since v1.0.0-rc.48, the user's word "améliorer le drift encore et toujours", on
 //! the proposal of tiers in blue, orange and violet): while a car drifts, sparks spray from both
 //! rear corners of its body in the color of the tier its charge has reached
-//! (`project_racing_sim::car::DRIFT_TIERS`), so every player reads at a glance how much a drift
+//! (`racing_sim::car::DRIFT_TIERS`), so every player reads at a glance how much a drift
 //! will pay, their own and everyone else's. None before the first tier, more and bigger at each.
 //! Drawn only: the simulation never sees them.
 //!
@@ -16,8 +16,8 @@
 
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
-use project_racing_protocol::CarId;
-use project_racing_sim::car::{Car, CarTuning, drift_tier};
+use racing_protocol::CarId;
+use racing_sim::car::{Car, CarTuning, drift_tier};
 
 use crate::geometry::Geometry;
 use crate::lobby::CurrentLobby;

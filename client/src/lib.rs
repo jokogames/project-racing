@@ -70,7 +70,7 @@ pub fn main() {
     i18n::init(settings.lang.as_deref());
 
     let mut window = Window {
-        title: "Project Racing".into(),
+        title: "Racing".into(),
         // On the web, fill the page. No effect on native.
         fit_canvas_to_parent: true,
         ..default()

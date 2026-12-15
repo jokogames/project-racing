@@ -19,11 +19,11 @@ use std::collections::VecDeque;
 use std::f32::consts::PI;
 
 use bevy::prelude::*;
-use project_racing_protocol::{LobbyPhase, MAX_INPUT_LEAD, PlayerStatus};
-use project_racing_sim::TICK_SECONDS;
-use project_racing_sim::car::{Car, CarInput, CarTuning};
-use project_racing_sim::race::{self, StartGrade, StartTiming};
-use project_racing_sim::track::Track;
+use racing_protocol::{LobbyPhase, MAX_INPUT_LEAD, PlayerStatus};
+use racing_sim::TICK_SECONDS;
+use racing_sim::car::{Car, CarInput, CarTuning};
+use racing_sim::race::{self, StartGrade, StartTiming};
+use racing_sim::track::Track;
 
 use crate::latency::Latency;
 use crate::lobby::{CurrentLobby, Membership};
@@ -445,7 +445,7 @@ pub fn predict(
 
 #[cfg(test)]
 mod tests {
-    use project_racing_sim::track::TrackDescription;
+    use racing_sim::track::TrackDescription;
 
     use super::*;
 

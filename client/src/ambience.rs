@@ -9,7 +9,7 @@ use bevy::light::GlobalAmbientLight;
 use bevy::pbr::{DistanceFog, FogFalloff};
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
-use project_racing_sim::track::Theme;
+use racing_sim::track::Theme;
 
 use crate::camera::{self, CameraPlaced, MainCamera};
 use crate::sky::Sky;

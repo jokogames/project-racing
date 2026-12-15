@@ -23,10 +23,10 @@ use std::collections::HashMap;
 use bevy::color::LinearRgba;
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
-use project_racing_protocol::{
+use racing_protocol::{
     CAR_MARK_COLORS, CAR_MARK_GLOWS, CAR_MARK_STYLES, CarId, CarLook, LobbyPhase,
 };
-use project_racing_sim::car::Car;
+use racing_sim::car::Car;
 
 use crate::geometry::Geometry;
 use crate::lobby::CurrentLobby;

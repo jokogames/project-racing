@@ -17,8 +17,8 @@ use std::sync::Arc;
 
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
-use project_racing_sim::track::scenery::Prop;
-use project_racing_sim::track::{Theme, Track, TrackPoint};
+use racing_sim::track::scenery::Prop;
+use racing_sim::track::{Theme, Track, TrackPoint};
 
 use crate::city::{self, Landmarks};
 use crate::geometry::Geometry;
@@ -30,7 +30,7 @@ use crate::world;
 
 /// How high the walls stand over the road edge, and how thick they are, in meters. The scenery
 /// stands beyond them.
-pub use project_racing_sim::car::WALL_HEIGHT;
+pub use racing_sim::car::WALL_HEIGHT;
 pub const WALL_THICKNESS: f32 = 0.6;
 /// How thick the road is under its surface, in meters: it floats in the dark as a slab, its walls
 /// running down past its edges to the underside, however high the relief carries it.

@@ -8,11 +8,9 @@
 //! editor closes it with the shortest way back to the line (`editing::closing`), the width coming
 //! back to the first piece's and the road down to the line's height on the way.
 
-use project_racing_sim::track::editing;
-use project_racing_sim::track::scenery::Prop;
-use project_racing_sim::track::{
-    Elevation, MAX_WIDTH, MIN_WIDTH, Segment, TrackDescription, Widening,
-};
+use racing_sim::track::editing;
+use racing_sim::track::scenery::Prop;
+use racing_sim::track::{Elevation, MAX_WIDTH, MIN_WIDTH, Segment, TrackDescription, Widening};
 use serde::{Deserialize, Serialize};
 
 /// What a piece of road is.
@@ -454,7 +452,7 @@ impl RoadPrefab {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use project_racing_sim::track::{MIN_CLEARANCE, Track, TrackError};
+    use racing_sim::track::{MIN_CLEARANCE, Track, TrackError};
 
     /// The first circuit builds, closed by the editor.
     #[test]

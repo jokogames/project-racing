@@ -14,7 +14,7 @@ use bevy::prelude::*;
 use bevy::ui::InteractionDisabled;
 use bevy::ui_widgets::Activate;
 use bevy::window::PrimaryWindow;
-use project_racing_sim::track::scenery::Side;
+use racing_sim::track::scenery::Side;
 
 use super::model::{Draft, Field, Kind, RoadPrefab};
 use super::props::{self, DecorPrefab, PropField};

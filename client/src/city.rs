@@ -16,7 +16,7 @@ use std::f32::consts::TAU;
 
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
-use project_racing_sim::track::Track;
+use racing_sim::track::Track;
 
 use crate::dice::Dice;
 use crate::geometry::Geometry;
@@ -553,7 +553,7 @@ fn blink_beacons(
 
 #[cfg(test)]
 mod tests {
-    use project_racing_sim::track::{Elevation, Segment, TrackDescription};
+    use racing_sim::track::{Elevation, Segment, TrackDescription};
 
     use super::*;
 

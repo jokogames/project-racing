@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Builds Project Racing and puts it online, in one run: the game server for Linux, the web client for
+# Builds Racing and puts it online, in one run: the game server for Linux, the web client for
 # the browser, then the upload and the install. deploy.ps1 for Linux and macOS (since
 # v1.0.0-rc.29), doing the same in the same order. The machine must already be set up -- the
 # project-racing user, the service, the Apache wiring (docs/deploy.md). This only replaces the build.
 #
 #   ./deploy/deploy.sh --server root@host                  the usual run: the machine is always
 #                                                          named, never written here
-#   ./deploy/deploy.sh --server root@host --game-only --web-path /project-racing
-#                                                          the game alone, its page at /project-racing/
+#   ./deploy/deploy.sh --server root@host --game-only --web-path /racing
+#                                                          the game alone, its page at /racing/
 #   ./deploy/deploy.sh --server root@host --skip-build     upload what was built last time
 #   ./deploy/deploy.sh --server root@host --upload-only    stop once the archive is on the machine
 #   ./deploy/deploy.sh --build-only [--game-only]          build and pack, upload nothing
@@ -82,10 +82,10 @@ if ! $skip_build; then
     # Both builds name a single crate, which is what the project otherwise avoids: each one has a
     # target of its own, with a cache of its own, so neither disturbs the native build.
     say "building the game server for Linux"
-    cargo build --locked --release -p project-racing-server --target x86_64-unknown-linux-musl
+    cargo build --locked --release -p racing-server --target x86_64-unknown-linux-musl
     say "building the web client"
     # The `web` profile: built for size, since the module is downloaded before the first frame.
-    cargo build --locked --profile web -p project-racing-client --target wasm32-unknown-unknown
+    cargo build --locked --profile web -p racing-client --target wasm32-unknown-unknown
 fi
 
 say "staging what goes to the machine"
@@ -95,7 +95,8 @@ rm -rf "$stage"
 if $game_only; then game="$stage/web"; else game="$stage/web/play"; fi
 mkdir -p "$stage/web" "$game"
 cp deploy/install.sh "$stage/"
-cp target/x86_64-unknown-linux-musl/release/project-racing-server "$stage/"
+# Under the name the machine was set up with (deploy/install.sh).
+cp target/x86_64-unknown-linux-musl/release/racing-server "$stage/project-racing-server"
 cp -r server/data "$stage/data"
 if ! $game_only; then
     mkdir -p "$stage/web/downloads"
@@ -106,24 +107,24 @@ cp -r client/web/. "$game/"
 # folder beside it, its README and the license. The Linux one is the static binary the machine
 # runs; the Windows one needs a Windows build, made by deploy.ps1 only.
 if ! $game_only; then
-    package="$stage/package/project-racing-server"
+    package="$stage/package/racing-server"
     mkdir -p "$package"
-    install -m 755 target/x86_64-unknown-linux-musl/release/project-racing-server "$package/"
+    install -m 755 target/x86_64-unknown-linux-musl/release/racing-server "$package/"
     cp -r server/data "$package/data"
     cp LICENSE "$package/"
     cp deploy/server-readme.txt "$package/README.txt"
     say "packing the Linux server"
-    tar -czf "$stage/web/downloads/project-racing-server-linux-x86_64.tar.gz" -C "$stage/package" \
-        --owner=0 --group=0 project-racing-server
+    tar -czf "$stage/web/downloads/racing-server-linux-x86_64.tar.gz" -C "$stage/package" \
+        --owner=0 --group=0 racing-server
     rm -rf "$stage/package"
     warn "the Windows game server is not built here: download.html's link to it will answer 404"
 fi
 
 say "generating the JavaScript bindings"
-wasm-bindgen --target web --no-typescript --out-dir "$game" --out-name project-racing-client \
-    target/wasm32-unknown-unknown/web/project-racing-client.wasm
+wasm-bindgen --target web --no-typescript --out-dir "$game" --out-name racing-client \
+    target/wasm32-unknown-unknown/web/racing-client.wasm
 # Shrinks the module further. Not having it is no reason to stop, but the download is longer.
-module="$game/project-racing-client_bg.wasm"
+module="$game/racing-client_bg.wasm"
 if have wasm-opt; then
     before=$(stat -c %s "$module")
     # The profile strips the section that says which WebAssembly features the module uses, so they
@@ -148,29 +149,29 @@ if $build_only; then
 fi
 
 say "uploading to $server"
-scp -i "$key" -o BatchMode=yes "$archive" "$server:/tmp/project-racing-deploy.tar.gz"
+scp -i "$key" -o BatchMode=yes "$archive" "$server:/tmp/racing-deploy.tar.gz"
 if $upload_only; then
     say "uploaded, not installed"
-    echo "    /tmp/project-racing-deploy.tar.gz is on $server: unpack it and run install.sh from inside it"
+    echo "    /tmp/racing-deploy.tar.gz is on $server: unpack it and run install.sh from inside it"
     exit 0
 fi
 
 say "installing"
 ssh -i "$key" -o BatchMode=yes "$server" 'set -e
-rm -rf /tmp/project-racing-deploy
-mkdir -p /tmp/project-racing-deploy
-tar -xzf /tmp/project-racing-deploy.tar.gz -C /tmp/project-racing-deploy
-cd /tmp/project-racing-deploy
+rm -rf /tmp/racing-deploy
+mkdir -p /tmp/racing-deploy
+tar -xzf /tmp/racing-deploy.tar.gz -C /tmp/racing-deploy
+cd /tmp/racing-deploy
 sh install.sh
-rm -rf /tmp/project-racing-deploy /tmp/project-racing-deploy.tar.gz'
+rm -rf /tmp/racing-deploy /tmp/racing-deploy.tar.gz'
 
 # The page is fetched back, so a deployment that cannot be played does not pass for a good one.
 host="${server##*@}"
 url="https://$host$web_path/"
 say "checking $url"
-if $game_only; then module_url="${url}project-racing-client_bg.wasm"; else module_url="${url}play/project-racing-client_bg.wasm"; fi
+if $game_only; then module_url="${url}racing-client_bg.wasm"; else module_url="${url}play/racing-client_bg.wasm"; fi
 page=$(curl -s -o /dev/null -w '%{http_code}' "$url")
 served=$(curl -s -I -o /dev/null -w '%{http_code} (%{content_type})' "$module_url")
 echo "    page $page, game module $served"
 [[ "$page" == 200 && "$served" == 200* ]] || die "the page or its module did not answer 200"
-printf '\033[32mProject Racing is live at %s\033[0m\n' "$url"
+printf '\033[32mRacing is live at %s\033[0m\n' "$url"

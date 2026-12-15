@@ -5,9 +5,9 @@ members = ["android", "client", "logger", "protocol", "server", "sim"]
 [workspace.dependencies]
 anyhow = "1.0.104"
 bitcode = { version = "0.6.9", features = ["glam"] }
-project-racing-logger = { path = "logger" }
-project-racing-protocol = { path = "protocol" }
-project-racing-sim = { path = "sim" }
+racing-logger = { path = "logger" }
+racing-protocol = { path = "protocol" }
+racing-sim = { path = "sim" }
 getrandom = "0.4.3"
 # Must stay the version Bevy uses, so `Vec2` is the same type on the client. The pin lives here
 # and nowhere else: four crates now speak this type, and a second pin is a mismatch waiting to

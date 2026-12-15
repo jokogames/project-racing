@@ -32,15 +32,15 @@ env:
   CARGO_TERM_COLOR: always
   # The game and the server: their binaries (the release's file names start with them) and what
   # cargo builds each with.
-  APP: project-racing-client
-  FILES: project-racing
-  SERVER: project-racing-server
-  GAME_ARGS: -p project-racing-client
-  SERVER_ARGS: -p project-racing-server
+  APP: racing-client
+  FILES: racing
+  SERVER: racing-server
+  GAME_ARGS: -p racing-client
+  SERVER_ARGS: -p racing-server
   PACK_ID: StarRacer
-  PACK_TITLE: Project Racing
+  PACK_TITLE: Racing
   # Built into the game: the server it plays on.
-  PROJECT_RACING_SERVER: ${{ vars.GAME_SERVER }}
+  RACING_SERVER: ${{ vars.GAME_SERVER }}
   # Pinned to the velopack crate of Cargo.toml.
   VPK_VERSION: 1.3.39-g8d2844f
 
@@ -90,13 +90,13 @@ jobs:
 
       - name: Clippy (server)
         if: env.SERVER != ''
-        run: cargo clippy --locked $SERVER_ARGS -p project-racing-sim -p project-racing-protocol -p project-racing-logger --all-targets
+        run: cargo clippy --locked $SERVER_ARGS -p racing-sim -p racing-protocol -p racing-logger --all-targets
 
       - name: Clippy (browser)
         run: cargo clippy --locked --target wasm32-unknown-unknown $GAME_ARGS
 
       - name: Tests
-        run: cargo test --locked -p project-racing-server -p project-racing-protocol -p project-racing-sim -p project-racing-logger
+        run: cargo test --locked -p racing-server -p racing-protocol -p racing-sim -p racing-logger
 
   build-windows:
     name: Build Windows
@@ -141,7 +141,7 @@ jobs:
           cp "target/release/$APP.exe" pack/
           "$USERPROFILE/.dotnet/tools/vpk" pack --packId "$PACK_ID" --packVersion "$VERSION" \
             --packTitle "$PACK_TITLE" --packAuthors "Joko Games" \
-            --icon logo/project-racing.ico --splashImage logo/project-racing.png \
+            --icon logo/icon.ico --splashImage logo/icon-512.png \
             --packDir pack --mainExe "$APP.exe" --outputDir velopack
           ls -l velopack
 
@@ -205,7 +205,7 @@ jobs:
           mkdir -p pack dist
           cp "target/release/$APP" pack/
           vpk pack --packId "$PACK_ID" --packVersion "$VERSION" \
-            --packTitle "$PACK_TITLE" --packAuthors "Joko Games" --channel linux-x64 \
+            --packTitle "$PACK_TITLE" --packAuthors "Joko Games" --channel linux-x64 --icon logo/icon-512.png \
             --packDir pack --mainExe "$APP" --outputDir velopack
           ls -l velopack
 
@@ -262,7 +262,7 @@ jobs:
           mkdir -p pack dist
           cp "target/release/$APP" pack/
           vpk pack --packId "$PACK_ID" --packVersion "$VERSION" \
-            --packTitle "$PACK_TITLE" --packAuthors "Joko Games" --channel osx-arm64 \
+            --packTitle "$PACK_TITLE" --packAuthors "Joko Games" --channel osx-arm64 --icon logo/icon.icns \
             --packDir pack --mainExe "$APP" --outputDir velopack
           ls -l velopack
 
@@ -376,6 +376,7 @@ jobs:
       cancel-in-progress: false
     env:
       HOST: ${{ vars.DEPLOY_HOST }}
+      # The name the machine was set up with, which its user, service and old address keep.
       NAME: project-racing
       WEB_PATH: /racing
     steps:
@@ -417,8 +418,8 @@ jobs:
           cp -r site/. target/deploy/web/
           cp client/web/* target/deploy/web/play/
           wasm-bindgen --target web --no-typescript --out-dir target/deploy/web/play \
-            --out-name "$NAME-client" "target/wasm32-unknown-unknown/web/$NAME-client.wasm"
-          module="target/deploy/web/play/${NAME}-client_bg.wasm"
+            --out-name "racing-client" "target/wasm32-unknown-unknown/web/racing-client.wasm"
+          module="target/deploy/web/play/racing-client_bg.wasm"
           features="--enable-bulk-memory --enable-sign-ext --enable-nontrapping-float-to-int"
           features="$features --enable-mutable-globals --enable-reference-types --enable-multivalue"
           if command -v wasm-opt >/dev/null && wasm-opt -Oz $features "$module" -o "$module.opt"; then
@@ -454,7 +455,7 @@ jobs:
         run: |
           url="https://$HOST$WEB_PATH/"
           page=$(curl -fsS -o /dev/null -w '%{http_code}' "$url")
-          type=$(curl -fsSI "${url}play/${NAME}-client_bg.wasm" | tr -d '\r' | awk -F': ' 'tolower($1) == "content-type" { print $2 }')
+          type=$(curl -fsSI "${url}play/racing-client_bg.wasm" | tr -d '\r' | awk -F': ' 'tolower($1) == "content-type" { print $2 }')
           # 404 means nothing proxies the WebSocket; the game server answers 400 to a plain request.
           ws=$(curl -s -o /dev/null -w '%{http_code}' "${url}ws")
           old=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "https://$HOST/$NAME/play/")
@@ -464,4 +465,4 @@ jobs:
           [ "$ws" != 404 ] || { echo "::error::$WEB_PATH/ws is not proxied to the game server"; exit 1; }
           [ "$old" = "301 ${url}play/" ] || { echo "::error::/$NAME/play/ does not redirect to ${url}play/"; exit 1; }
           [ "$old_ws" != 404 ] || { echo "::error::/$NAME/ws no longer reaches the game server"; exit 1; }
-          echo "Project Racing ${GITHUB_REF_NAME#v} is live at $url" >> "$GITHUB_STEP_SUMMARY"
+          echo "Racing ${GITHUB_REF_NAME#v} is live at $url" >> "$GITHUB_STEP_SUMMARY"

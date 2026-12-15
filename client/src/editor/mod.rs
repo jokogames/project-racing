@@ -18,8 +18,8 @@ pub mod props;
 use std::sync::Arc;
 
 use bevy::prelude::*;
-use project_racing_protocol::ClientMessage;
-use project_racing_sim::track::Track;
+use racing_protocol::ClientMessage;
+use racing_sim::track::Track;
 
 use self::model::{Closed, Draft};
 use crate::lobby::{Tracks, join_error_text};
@@ -261,9 +261,9 @@ impl Editor {
         let length = self.length();
         // Every other one on the right, so a few in a row do not stack up on one side.
         let side = if self.draft.scenery.len() % 2 == 0 {
-            project_racing_sim::track::scenery::Side::Left
+            racing_sim::track::scenery::Side::Left
         } else {
-            project_racing_sim::track::scenery::Side::Right
+            racing_sim::track::scenery::Side::Right
         };
         self.draft
             .scenery
@@ -412,7 +412,7 @@ pub fn try_draft(
 }
 
 fn forget_try(mut tracks: ResMut<Tracks>) {
-    tracks.0.remove(project_racing_protocol::TRY_TRACK);
+    tracks.0.remove(racing_protocol::TRY_TRACK);
 }
 
 /// `--editor-prop N`: that piece of scenery selected and framed, over the SCENERY tab.

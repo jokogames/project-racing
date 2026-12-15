@@ -6,5 +6,5 @@
 //! (`android/`) can start the very same one.
 
 fn main() {
-    project_racing_client::main();
+    racing_client::main();
 }

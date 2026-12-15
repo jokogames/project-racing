@@ -14,7 +14,7 @@
 
 use bevy::input::mouse::AccumulatedMouseMotion;
 use bevy::prelude::*;
-use project_racing_sim::car::Car;
+use racing_sim::car::Car;
 
 use crate::camera::{FollowCar, MainCamera};
 use crate::race::{RaceUpdate, RaceView, Spectated};

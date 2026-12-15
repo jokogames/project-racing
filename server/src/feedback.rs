@@ -14,9 +14,7 @@ use std::process::Stdio;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use project_racing_protocol::{
-    FEEDBACK_EVERY_SECONDS, MAX_FEEDBACK_CHARS, MAX_FEEDBACK_CONTEXT_CHARS,
-};
+use racing_protocol::{FEEDBACK_EVERY_SECONDS, MAX_FEEDBACK_CHARS, MAX_FEEDBACK_CONTEXT_CHARS};
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 use tracing::{info, warn};
@@ -92,7 +90,7 @@ impl Desk {
 
         // Mailed on in the background: the player is answered at once.
         let login = places.login.clone();
-        let subject = format!("[Project Racing beta] Feedback from {}", self.from);
+        let subject = format!("[Racing beta] Feedback from {}", self.from);
         tokio::spawn(async move {
             match mail(&login, &subject, &entry).await {
                 Ok(true) => info!("feedback mailed"),
@@ -161,7 +159,7 @@ async fn mail(login: &std::path::Path, subject: &str, body: &str) -> anyhow::Res
         anyhow::bail!("{} names no machine or no login", login.display());
     };
     let message = format!(
-        "From: Project Racing <{sender}>\r\nTo: {sender}\r\nSubject: {subject}\r\n\
+        "From: Racing <{sender}>\r\nTo: {sender}\r\nSubject: {subject}\r\n\
          MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\
          Content-Transfer-Encoding: 8bit\r\n\r\n{}",
         body.replace("\r\n", "\n").replace('\n', "\r\n")
@@ -217,8 +215,7 @@ mod tests {
 
     #[tokio::test]
     async fn feedback_is_kept_and_limited() {
-        let dir =
-            std::env::temp_dir().join(format!("project-racing-feedback-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("racing-feedback-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let log = dir.join("feedback.log");
         let _ = std::fs::remove_file(&log);

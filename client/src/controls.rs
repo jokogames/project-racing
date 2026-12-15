@@ -33,9 +33,9 @@ use std::time::Duration;
 use bevy::input::gamepad::{GamepadRumbleIntensity, GamepadRumbleRequest};
 use bevy::platform::time::Instant;
 use bevy::prelude::*;
-use project_racing_protocol::{ClientMessage, LobbyPhase};
-use project_racing_sim::autopilot;
-use project_racing_sim::car::{CarInput, Reset};
+use racing_protocol::{ClientMessage, LobbyPhase};
+use racing_sim::autopilot;
+use racing_sim::car::{CarInput, Reset};
 
 use crate::bindings::{Action, Bindings};
 use crate::latency::Latency;
@@ -307,8 +307,8 @@ fn honk(
                 .is_some_and(|button| gamepad.just_pressed(button))
         });
     let now = time.elapsed_secs();
-    let spaced = now - *last
-        >= project_racing_protocol::HONK_EVERY_TICKS as f32 / project_racing_sim::TICK_RATE as f32;
+    let spaced =
+        now - *last >= racing_protocol::HONK_EVERY_TICKS as f32 / racing_sim::TICK_RATE as f32;
     if pressed && spaced {
         *last = now;
         own.0 = true;
@@ -486,8 +486,8 @@ fn rumble(
             matches!(
                 membership.own_status(),
                 Some(
-                    project_racing_protocol::PlayerStatus::Finished { .. }
-                        | project_racing_protocol::PlayerStatus::Retired
+                    racing_protocol::PlayerStatus::Finished { .. }
+                        | racing_protocol::PlayerStatus::Retired
                 )
             )
         });

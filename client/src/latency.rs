@@ -28,8 +28,8 @@ use std::time::Duration;
 
 use bevy::platform::time::Instant;
 use bevy::prelude::*;
-use project_racing_protocol::ClientMessage;
-use project_racing_sim::TICK_SECONDS;
+use racing_protocol::ClientMessage;
+use racing_sim::TICK_SECONDS;
 
 use crate::lobby::CurrentLobby;
 use crate::net::{Connection, NetEvent, Network};

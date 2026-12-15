@@ -1,6 +1,6 @@
 {
-  "name": "Project Racing",
-  "short_name": "Project Racing",
+  "name": "Racing",
+  "short_name": "Racing",
   "description": "Online arcade racing, alpha.",
   "start_url": "./",
   "scope": "./",

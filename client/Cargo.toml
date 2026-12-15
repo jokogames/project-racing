@@ -1,5 +1,5 @@
 [package]
-name = "project-racing-client"
+name = "racing-client"
 version = "1.0.0-rc.59"
 edition = "2024"
 license = "Unlicense"
@@ -56,8 +56,8 @@ bevy = { version = "0.19.1", default-features = false, features = [
     # Sound, with no decoder: every sound is synthesized (docs/sound.md).
     "bevy_audio",
 ] }
-project-racing-protocol.workspace = true
-project-racing-sim.workspace = true
+racing-protocol.workspace = true
+racing-sim.workspace = true
 # The player's language: the system's natively, the browser's on the web (`js`), see `i18n.rs`.
 sys-locale = { version = "0.3.2", features = ["js"] }
 futures-util = "0.3.34"

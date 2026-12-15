@@ -14,10 +14,10 @@ use bevy::diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin};
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::prelude::*;
 use bevy::ui_widgets::Activate;
-use project_racing_protocol::{CarId, LobbyPhase, PlayerStatus};
-use project_racing_sim::TICK_RATE;
-use project_racing_sim::car::ASTRAY_SECONDS;
-use project_racing_sim::race::{self, RaceStanding, StartGrade};
+use racing_protocol::{CarId, LobbyPhase, PlayerStatus};
+use racing_sim::TICK_RATE;
+use racing_sim::car::ASTRAY_SECONDS;
+use racing_sim::race::{self, RaceStanding, StartGrade};
 
 use super::gauges::{Drift, Gauges, update_gauges};
 use super::navigation::MenuInput;
@@ -37,7 +37,7 @@ use crate::track::CurrentTrack;
 use crate::world;
 
 /// Rows of the standings: the most players a lobby holds.
-const ROWS: usize = project_racing_protocol::MAX_LOBBY_PLAYERS as usize;
+const ROWS: usize = racing_protocol::MAX_LOBBY_PLAYERS as usize;
 /// How long the start lights stay after the start, in seconds.
 const GO_SECONDS: f64 = 1.0;
 /// How long a start light pops when it lights up, in seconds.
@@ -92,7 +92,7 @@ pub(super) enum Kind {
 }
 
 impl Kind {
-    pub(super) fn of(player: &project_racing_protocol::LobbyPlayer) -> Self {
+    pub(super) fn of(player: &racing_protocol::LobbyPlayer) -> Self {
         if player.bot {
             Self::Bot
         } else if player.guest {

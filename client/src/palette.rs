@@ -13,7 +13,7 @@
 use std::cell::Cell;
 
 use bevy::prelude::*;
-use project_racing_sim::track::Track;
+use racing_sim::track::Track;
 
 use crate::track::NEON_BLUE;
 

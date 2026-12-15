@@ -16,7 +16,7 @@ import com.google.androidgamesdk.GameActivity;
  */
 public class MainActivity extends GameActivity {
     static {
-        System.loadLibrary("project_racing_android");
+        System.loadLibrary("racing_android");
     }
 
     @Override

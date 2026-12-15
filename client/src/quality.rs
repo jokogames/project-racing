@@ -536,10 +536,7 @@ fn adapt(
     let racing = *screen.get() == Screen::Lobby
         && current.0.as_ref().is_some_and(|membership| {
             membership.state.as_ref().is_some_and(|state| {
-                matches!(
-                    state.phase,
-                    project_racing_protocol::LobbyPhase::Racing { .. }
-                )
+                matches!(state.phase, racing_protocol::LobbyPhase::Racing { .. })
             })
         });
     // A step decided during a race, now that it is over.

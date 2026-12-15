@@ -10,7 +10,7 @@
 //! over itself, and the scenery keeps to the outside of the walls.
 
 use bevy::prelude::*;
-use project_racing_sim::track::{Track, TrackPoint};
+use racing_sim::track::{Track, TrackPoint};
 
 use super::{SLAB, WALL_THICKNESS, for_each_road_segment};
 use crate::geometry::Geometry;
@@ -165,7 +165,7 @@ pub(super) fn keel_lines(neon: &mut Geometry, track: &Track) {
 
 #[cfg(test)]
 mod tests {
-    use project_racing_sim::track::{Elevation, Segment, TrackDescription};
+    use racing_sim::track::{Elevation, Segment, TrackDescription};
 
     use super::*;
 

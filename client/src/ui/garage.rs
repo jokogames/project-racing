@@ -29,8 +29,8 @@ use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 use bevy::ui::auto_directional_navigation::AutoDirectionalNavigation;
 use bevy::ui_widgets::{Activate, Button};
-use project_racing_protocol::rewards::{self, Reward};
-use project_racing_protocol::{
+use racing_protocol::rewards::{self, Reward};
+use racing_protocol::{
     CAR_HORNS, CAR_MARK_COLORS, CAR_MARK_GLOWS, CAR_MARK_STYLES, CAR_MODELS, CAR_NEONS, CAR_PAINTS,
     CAR_TURBOS, CarLook,
 };

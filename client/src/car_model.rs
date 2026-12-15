@@ -28,7 +28,7 @@ use std::f32::consts::TAU;
 
 use bevy::color::LinearRgba;
 use bevy::prelude::*;
-use project_racing_protocol::CarLook;
+use racing_protocol::CarLook;
 
 use crate::geometry::{Frame, Geometry};
 use crate::quality::Detail;
@@ -1487,7 +1487,7 @@ mod tests {
     /// The lists match what the wire allows, and every look on it draws.
     #[test]
     fn every_look_on_the_wire_draws() {
-        use project_racing_protocol::{CAR_MODELS, CAR_NEONS, CAR_PAINTS};
+        use racing_protocol::{CAR_MODELS, CAR_NEONS, CAR_PAINTS};
         assert_eq!(CarModel::ALL.len(), usize::from(CAR_MODELS));
         assert_eq!(PAINTS.len(), usize::from(CAR_PAINTS));
         assert_eq!(NEONS.len(), usize::from(CAR_NEONS));

@@ -13,8 +13,8 @@ use std::collections::HashMap;
 use bevy::color::LinearRgba;
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
-use project_racing_protocol::{CarId, CarLook};
-use project_racing_sim::car::Car;
+use racing_protocol::{CarId, CarLook};
+use racing_sim::car::Car;
 
 use crate::camera::MainCamera;
 use crate::car_model::NEONS;
@@ -237,7 +237,7 @@ fn shed_rings(
 
 /// Where a car's rings start: on the road under it, or just under its hull in the air, and the
 /// road's up there.
-fn under(car: &Car, track: &project_racing_sim::track::Track) -> (Vec3, Vec3) {
+fn under(car: &Car, track: &racing_sim::track::Track) -> (Vec3, Vec3) {
     let surface = track.surface_near(car.position, car.road);
     let up = world::rotation_on_surface(car.heading, surface.gradient) * Vec3::Y;
     let at = world::position(car.position, surface.height) + up * (car.altitude.max(0.0) + 0.08);

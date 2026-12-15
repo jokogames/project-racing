@@ -11,7 +11,7 @@ use std::f32::consts::PI;
 
 use bevy::color::LinearRgba;
 use bevy::prelude::*;
-use project_racing_sim::track::Track;
+use racing_sim::track::Track;
 
 use super::{
     MARKING, MARKING_HEIGHT, SLAB, WALL_DARK, WALL_STRIPE, for_each_road_segment, on_road,
@@ -349,7 +349,7 @@ pub(super) fn checkpoints(neon: &mut Geometry, glow: &mut Geometry, track: &Trac
         let b = track.point_at(gate + CHECKPOINT_LINE / 2.0);
         let strips = 8;
         for strip in 0..strips {
-            let share = |s: f32, point: &project_racing_sim::track::TrackPoint| {
+            let share = |s: f32, point: &racing_sim::track::TrackPoint| {
                 -point.half_width + 2.0 * point.half_width * s / strips as f32
             };
             let (r, l) = (strip as f32, strip as f32 + 1.0);
@@ -435,7 +435,7 @@ pub(super) fn wall_light(glow: &mut Geometry, track: &Track) {
 
 #[cfg(test)]
 pub(super) mod tests {
-    use project_racing_sim::track::{Segment, TrackDescription};
+    use racing_sim::track::{Segment, TrackDescription};
 
     use super::*;
 
@@ -476,7 +476,7 @@ pub(super) mod tests {
 
     /// The oval with a gap of 10 m 60 m past the line, and a checkpoint at 150 m.
     pub(in crate::track) fn gapped_oval() -> Track {
-        use project_racing_sim::track::Gap;
+        use racing_sim::track::Gap;
         let mut description = TrackDescription {
             name: "Gapped".into(),
             width: 16.0,

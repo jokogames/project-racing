@@ -8,8 +8,8 @@
 //! who the player is.
 
 use bevy::prelude::*;
-use project_racing_protocol::ranked::{PLACEMENT_GAMES, Tier};
-use project_racing_protocol::{LobbyPhase, rewards};
+use racing_protocol::ranked::{PLACEMENT_GAMES, Tier};
+use racing_protocol::{LobbyPhase, rewards};
 
 use super::login::COMPETITION;
 use super::safe_area::SafeInset;
@@ -326,7 +326,7 @@ fn update(
 
 #[cfg(test)]
 mod tests {
-    use project_racing_protocol::ranked::RankedProfile;
+    use racing_protocol::ranked::RankedProfile;
 
     use super::*;
 

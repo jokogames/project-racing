@@ -10,12 +10,12 @@ use bevy::prelude::*;
 use bevy::text::EditableText;
 use bevy::ui::InteractionDisabled;
 use bevy::ui_widgets::Activate;
-use project_racing_protocol::{
+use racing_protocol::{
     ClientMessage, LobbySettings, MAX_LAPS, MAX_LOBBY_NAME_CHARS, MAX_LOBBY_PLAYERS, TWEAK_RANGE,
     Tweak, is_valid_lobby_name,
 };
 
-use project_racing_sim::car::CarTuning;
+use racing_sim::car::CarTuning;
 
 use super::lobbies::BrowserSystems;
 use super::navigation::MenuInput;

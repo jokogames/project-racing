@@ -1,4 +1,4 @@
-# Project Racing: builds and runs it, in release unless told otherwise. Linux and macOS: run.sh.
+# Racing: builds and runs it, in release unless told otherwise. Linux and macOS: run.sh.
 #
 #   ./run.ps1                                        build, start a local server, play
 #   ./run.ps1 --guest --lobby Test --min-players 1   straight into a race, alone
@@ -134,8 +134,8 @@ function Start-Server {
 
 $profileDir = if ($release) { 'release' } else { 'debug' }
 $releaseArg = @(if ($release) { '--release' })
-$exe = "target/$profileDir/project-racing-client.exe"
-$serverExe = "target/$profileDir/project-racing-server.exe"
+$exe = "target/$profileDir/racing-client.exe"
+$serverExe = "target/$profileDir/racing-server.exe"
 $port = 8080
 
 $oldJobs = $env:CARGO_BUILD_JOBS
@@ -171,15 +171,15 @@ try {
             if ($installed -ne $version) {
                 throw "wasm-bindgen $version is needed: cargo install wasm-bindgen-cli --version $version --locked"
             }
-            Invoke-Cargo build --profile $webProfile --target wasm32-unknown-unknown -p project-racing-client
+            Invoke-Cargo build --profile $webProfile --target wasm32-unknown-unknown -p racing-client
             if (Test-Path $site) { Remove-Item -Recurse -Force $site }
             New-Item -ItemType Directory $site | Out-Null
             Copy-Item -Recurse 'client/web/*' $site
             # The site's shared script only exists on jokogames.com.
             $page = [IO.File]::ReadAllText("$site/index.html").Replace('"/shared/', '"https://jokogames.com/shared/')
             [IO.File]::WriteAllText("$site/index.html", $page)
-            wasm-bindgen --target web --no-typescript --out-dir $site --out-name project-racing-client `
-                "target/wasm32-unknown-unknown/$webDir/project-racing-client.wasm"
+            wasm-bindgen --target web --no-typescript --out-dir $site --out-name racing-client `
+                "target/wasm32-unknown-unknown/$webDir/racing-client.wasm"
             if ($LASTEXITCODE -ne 0) { throw 'wasm-bindgen failed' }
         }
         if (-not ($skipBuild -or $online)) { Invoke-Cargo build @releaseArg --workspace }

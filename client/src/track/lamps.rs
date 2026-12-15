@@ -6,7 +6,7 @@
 //! between two props was a dark corridor. Worked out from the road alone, every circuit has them.
 
 use bevy::prelude::*;
-use project_racing_sim::track::Track;
+use racing_sim::track::Track;
 
 use super::{WALL_THICKNESS, beside};
 use crate::geometry::{Frame, Geometry};

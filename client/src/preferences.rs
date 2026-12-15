@@ -12,7 +12,7 @@
 //! what a lobby allows, falls back to the default rather than reaching the server.
 
 use bevy::prelude::*;
-use project_racing_protocol::{
+use racing_protocol::{
     CarLook, LobbySettings, MAX_LAPS, MAX_LOBBY_PLAYERS, is_valid_lobby_name, is_valid_nickname,
 };
 use serde::{Deserialize, Serialize};

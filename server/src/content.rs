@@ -16,9 +16,9 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result, bail};
-use project_racing_protocol::{MAX_TRACK_ITEMS, MAX_TRACK_LENGTH, PublishError};
-use project_racing_sim::car::CarTuning;
-use project_racing_sim::track::{Track, TrackDescription};
+use racing_protocol::{MAX_TRACK_ITEMS, MAX_TRACK_LENGTH, PublishError};
+use racing_sim::car::CarTuning;
+use racing_sim::track::{Track, TrackDescription};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
@@ -262,7 +262,7 @@ pub struct Author {
 /// characters than letters and digits a dash, after [`USER_TRACK_PREFIX`]. `None` for a name that
 /// is not a valid one for a lobby, or holds no letter or digit.
 pub fn user_track_key(name: &str) -> Option<String> {
-    if !project_racing_protocol::is_valid_lobby_name(name) {
+    if !racing_protocol::is_valid_lobby_name(name) {
         return None;
     }
     let mut slug = String::new();
@@ -319,9 +319,9 @@ fn read_ron<T: DeserializeOwned>(path: &Path) -> Result<T> {
 
 #[cfg(test)]
 mod tests {
-    use project_racing_sim::autopilot::{self, Style};
-    use project_racing_sim::track::Theme;
-    use project_racing_sim::track::scenery::Prop;
+    use racing_sim::autopilot::{self, Style};
+    use racing_sim::track::Theme;
+    use racing_sim::track::scenery::Prop;
 
     use super::*;
 
@@ -338,8 +338,7 @@ mod tests {
             Some("user-ada-s-loop")
         );
         assert_eq!(user_track_key("--"), None);
-        let dir =
-            std::env::temp_dir().join(format!("project-racing-user-tracks-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("racing-user-tracks-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let kept = UserTracks::kept_in(dir.clone());
         assert!(kept.load().is_empty(), "no directory is no track");
@@ -363,8 +362,8 @@ mod tests {
     /// without a wall or a fall.
     #[test]
     fn hopping_down_the_bunny_straight_is_measured() {
-        use project_racing_sim::TICK_SECONDS;
-        use project_racing_sim::car::{Car, CarInput};
+        use racing_sim::TICK_SECONDS;
+        use racing_sim::car::{Car, CarInput};
 
         let tracks = load_tracks(&data_dir()).unwrap();
         let track = &tracks["bunny"].track;

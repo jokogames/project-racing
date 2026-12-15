@@ -3,7 +3,7 @@
 use bevy::input_focus::{FocusCause, InputFocus};
 use bevy::prelude::*;
 use bevy::ui_widgets::Activate;
-use project_racing_protocol::ranked::{LeaderboardEntry, Tier};
+use racing_protocol::ranked::{LeaderboardEntry, Tier};
 
 use super::navigation::MenuInput;
 use super::theme::{self, Fonts};

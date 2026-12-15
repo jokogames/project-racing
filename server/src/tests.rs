@@ -11,15 +11,15 @@ use std::path::Path;
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
-use project_racing_protocol::auth::{self, SigningKey};
-use project_racing_protocol::ranked::{QueueStatus, RankedProfile};
-use project_racing_protocol::{
+use racing_protocol::auth::{self, SigningKey};
+use racing_protocol::ranked::{QueueStatus, RankedProfile};
+use racing_protocol::{
     self as protocol, CarId, CarLook, ClientMessage, Identity, JoinError, LobbyId, LobbyPhase,
     LobbySettings, LobbyState, LobbyStatus, LobbySummary, Login, OnlinePlayer, PROTOCOL_VERSION,
     PlayerStatus, Presence, PublishError, RejectReason, ServerMessage, Snapshot, TrackInfo,
     WS_PATH,
 };
-use project_racing_sim::car::{Car, CarInput};
+use racing_sim::car::{Car, CarInput};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 use tokio::time::timeout;
@@ -63,7 +63,7 @@ async fn start_server_with(timings: Timings) -> String {
     let addr = listener.local_addr().unwrap();
     // Feedback kept in a file of this server's own, never mailed.
     let feedback = crate::feedback::Feedback::new(
-        std::env::temp_dir().join(format!("project-racing-test-feedback-{}.log", addr.port())),
+        std::env::temp_dir().join(format!("racing-test-feedback-{}.log", addr.port())),
         Path::new("no-mail-login").to_path_buf(),
     );
     tokio::spawn(async move {
@@ -817,7 +817,7 @@ async fn a_chosen_look_is_seen_in_the_lobby() {
     // Out of range brought back in, and what a new player has not unlocked put back to the free one
     // (everything open in open testing, since v1.0.0-rc.54).
     assert!(
-        seen.contains(&project_racing_protocol::rewards::shown(wild, 0)),
+        seen.contains(&racing_protocol::rewards::shown(wild, 0)),
         "{seen:?}"
     );
 }
@@ -1164,7 +1164,7 @@ async fn matched_within(socket: &mut Client, limit: Duration) -> bool {
 }
 
 /// A circuit from the level editor: the oval of the tests, renamed.
-fn drafted(name: &str, tracks: &[TrackInfo]) -> project_racing_sim::track::TrackDescription {
+fn drafted(name: &str, tracks: &[TrackInfo]) -> racing_sim::track::TrackDescription {
     let mut description = tracks[0].description.clone();
     description.name = name.into();
     description
@@ -1191,13 +1191,13 @@ async fn circuits_from_the_editor_are_tried_and_published() {
         _ => None,
     })
     .await;
-    assert_eq!(tried.track, project_racing_protocol::TRY_TRACK);
+    assert_eq!(tried.track, racing_protocol::TRY_TRACK);
     assert_eq!(tried.max_players, 1);
     let lobbies = next_lobbies(&mut watcher).await;
     assert!(
         lobbies
             .iter()
-            .all(|lobby| lobby.settings.track != project_racing_protocol::TRY_TRACK)
+            .all(|lobby| lobby.settings.track != racing_protocol::TRY_TRACK)
     );
     // A circuit that does not build is refused.
     send(&mut guest, &ClientMessage::LeaveLobby).await;

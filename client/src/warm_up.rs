@@ -20,8 +20,8 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{CachedPipelineState, PipelineCache};
 use bevy::render::{Render, RenderApp, RenderSystems};
 use bevy::ui_render::ui_material::MaterialNode;
-use project_racing_protocol::{CAR_MODELS, CarLook};
-use project_racing_sim::track::{Track, TrackDescription};
+use racing_protocol::{CAR_MODELS, CarLook};
+use racing_sim::track::{Track, TrackDescription};
 
 use crate::i18n::tr;
 use crate::quality::Quality;
@@ -170,7 +170,7 @@ fn spawn_screen(
         ))
         .with_children(|screen| {
             screen.spawn((
-                Text::new("PROJECT RACING"),
+                Text::new("RACING"),
                 fonts.display(64.0),
                 TextColor(theme::TEXT),
                 theme::TEXT_SHADOW,

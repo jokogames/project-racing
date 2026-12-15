@@ -19,10 +19,10 @@ use std::f32::consts::PI;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 use bevy::ui::{ComputedNode, UiGlobalTransform};
-use project_racing_protocol::ranked::Tier;
-use project_racing_protocol::rewards::{self, Reward};
-use project_racing_protocol::{CarId, CarLook, LobbyPhase, RaceResult, RatingChange};
-use project_racing_sim::TICK_RATE;
+use racing_protocol::ranked::Tier;
+use racing_protocol::rewards::{self, Reward};
+use racing_protocol::{CarId, CarLook, LobbyPhase, RaceResult, RatingChange};
+use racing_sim::TICK_RATE;
 
 use super::hud::{Kind, name_color, ordinal, race_time};
 use super::theme::{self, Fonts};
@@ -727,8 +727,8 @@ fn place_cars(
 
 #[cfg(test)]
 mod tests {
-    use project_racing_protocol::{LobbyId, LobbyPlayer, LobbySettings, LobbyState, PlayerStatus};
-    use project_racing_sim::car::CarTuning;
+    use racing_protocol::{LobbyId, LobbyPlayer, LobbySettings, LobbyState, PlayerStatus};
+    use racing_sim::car::CarTuning;
 
     use super::*;
 

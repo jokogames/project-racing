@@ -13,12 +13,12 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use project_racing_protocol::ranked::{LeaderboardEntry, RankedProfile};
-use project_racing_protocol::{
+use racing_protocol::ranked::{LeaderboardEntry, RankedProfile};
+use racing_protocol::{
     JoinError, LobbyId, LobbySettings, OnlinePlayer, Presence, PublishError, TRY_TRACK, TrackInfo,
 };
-use project_racing_sim::car::CarTuning;
-use project_racing_sim::track::TrackDescription;
+use racing_sim::car::CarTuning;
+use racing_sim::track::TrackDescription;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::{self, MissedTickBehavior};
 use tracing::{error, info};

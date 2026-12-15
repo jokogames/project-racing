@@ -13,7 +13,7 @@
 
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
-use project_racing_protocol::{CAR_TURBOS, CarId};
+use racing_protocol::{CAR_TURBOS, CarId};
 
 use crate::geometry::Geometry;
 use crate::race::RaceView;
@@ -344,7 +344,7 @@ mod tests {
         names.sort();
         names.dedup();
         assert_eq!(names.len(), TURBOS.len());
-        let free = project_racing_protocol::rewards::FREE as usize;
+        let free = racing_protocol::rewards::FREE as usize;
         assert!(TURBOS[..free].iter().all(|skin| skin.layers.len() == 1));
         assert!(TURBOS[free..].iter().all(|skin| skin.layers.len() == 2));
     }

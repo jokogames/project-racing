@@ -7,7 +7,7 @@
 //! machine.
 
 use anyhow::{Context, Result};
-use project_racing_protocol::auth::{self, SigningKey};
+use racing_protocol::auth::{self, SigningKey};
 
 pub use platform::IdentityStore;
 
@@ -174,7 +174,7 @@ mod tests {
     /// The store keeps the same key across runs, and a slot holds what was last written in it.
     #[test]
     fn a_store_remembers_its_key_and_its_slots() {
-        let dir = std::env::temp_dir().join(format!("project-racing-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("racing-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let store = IdentityStore::in_dir(dir.clone());
 

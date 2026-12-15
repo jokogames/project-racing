@@ -14,7 +14,7 @@ use bevy::image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerD
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
-use project_racing_sim::track::Track;
+use racing_sim::track::Track;
 
 use super::{
     MARKING, MARKING_HEIGHT, SLAB, WALL_HEIGHT, WALL_THICKNESS, beside, girders, markings, on_road,

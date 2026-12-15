@@ -20,9 +20,9 @@ use bevy::post_process::bloom::{Bloom, BloomCompositeMode, BloomPrefilter};
 use bevy::post_process::effect_stack::ChromaticAberration;
 use bevy::post_process::motion_blur::MotionBlur;
 use bevy::prelude::*;
-use project_racing_protocol::PlayerStatus;
-use project_racing_sim::car::Car;
-use project_racing_sim::track::Track;
+use racing_protocol::PlayerStatus;
+use racing_sim::car::Car;
+use racing_sim::track::Track;
 
 use crate::lobby::CurrentLobby;
 use crate::race::{RaceUpdate, RaceView, shortest_angle};
@@ -776,7 +776,7 @@ mod tests {
         assert_eq!(super::rumble(1.0, 1.0), 0.0);
         assert!(super::rumble(1.0, 1.0) < 0.06);
     }
-    use project_racing_sim::track::{Elevation, Segment, TrackDescription};
+    use racing_sim::track::{Elevation, Segment, TrackDescription};
 
     use crate::track::Roof;
 

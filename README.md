@@ -1,11 +1,6 @@
-# Project Racing
+# Racing
 
-[![Build server](https://github.com/jokogames/project-racing/actions/workflows/build-server.yml/badge.svg)](https://github.com/jokogames/project-racing/actions/workflows/build-server.yml)
-[![Test server](https://github.com/jokogames/project-racing/actions/workflows/test-server.yml/badge.svg)](https://github.com/jokogames/project-racing/actions/workflows/test-server.yml)
-[![Build client (native)](https://github.com/jokogames/project-racing/actions/workflows/build-client-native.yml/badge.svg)](https://github.com/jokogames/project-racing/actions/workflows/build-client-native.yml)
-[![Build client (wasm)](https://github.com/jokogames/project-racing/actions/workflows/build-client-wasm.yml/badge.svg)](https://github.com/jokogames/project-racing/actions/workflows/build-client-wasm.yml)
-[![Deploy](https://github.com/jokogames/project-racing/actions/workflows/deploy.yml/badge.svg)](https://github.com/jokogames/project-racing/actions/workflows/deploy.yml)
-[![Release](https://github.com/jokogames/project-racing/actions/workflows/release.yml/badge.svg)](https://github.com/jokogames/project-racing/actions/workflows/release.yml)
+[![CI](https://github.com/jokogames/racing/actions/workflows/ci.yml/badge.svg)](https://github.com/jokogames/racing/actions/workflows/ci.yml)
 
 An online multiplayer racing game written in Rust with [Bevy](https://bevy.org). A game by **Joko Games**.
 The graphics are deliberately geometric.
@@ -17,15 +12,15 @@ The graphics are deliberately geometric.
 
 The game is online on its site, in the browser, where the client for Windows (an installer that
 keeps it up to date), Linux and macOS is also offered, from the
-[releases](https://github.com/jokogames/project-racing/releases) (see [docs/releases.md](docs/releases.md)).
+[releases](https://github.com/jokogames/racing/releases) (see [docs/releases.md](docs/releases.md)).
 Or build it and play it against a local server (below).
 
 ## Running locally
 
 ```sh
 cargo build --workspace
-target/debug/project-racing-server
-target/debug/project-racing-client --server 127.0.0.1
+target/debug/racing-server
+target/debug/racing-client --server 127.0.0.1
 ```
 
 Without `--server`, the client plays on the deployed server, `<domain>`.

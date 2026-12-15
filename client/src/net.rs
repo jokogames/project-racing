@@ -15,9 +15,9 @@ use anyhow::Result;
 use bevy::platform::time::Instant;
 use bevy::prelude::*;
 use futures_util::{SinkExt, StreamExt};
-use project_racing_protocol::auth;
-use project_racing_protocol::ranked::{LeaderboardEntry, QueueStatus, RankedProfile};
-use project_racing_protocol::{
+use racing_protocol::auth;
+use racing_protocol::ranked::{LeaderboardEntry, QueueStatus, RankedProfile};
+use racing_protocol::{
     self as protocol, CarId, CarLook, ClientMessage, Identity, JoinError, LobbyId, LobbySettings,
     LobbyState, LobbySummary, Login, OnlinePlayer, PROTOCOL_VERSION, PublishError, RejectReason,
     ServerMessage, Snapshot, TrackInfo,

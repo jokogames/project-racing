@@ -1,5 +1,5 @@
 [package]
-name = "project-racing-logger"
+name = "racing-logger"
 version = "1.0.0-rc.59"
 edition = "2024"
 license = "Unlicense"

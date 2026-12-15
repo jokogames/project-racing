@@ -6,9 +6,9 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use axum::extract::ws::{Message, WebSocket};
-use project_racing_protocol::auth::{self, PublicKey};
-use project_racing_protocol::ranked::QueueStatus;
-use project_racing_protocol::{
+use racing_protocol::auth::{self, PublicKey};
+use racing_protocol::ranked::QueueStatus;
+use racing_protocol::{
     self as protocol, CarLook, ClientMessage, Identity, JoinError, Login, PROTOCOL_VERSION,
     PublishError, RejectReason, ServerMessage, is_valid_nickname, is_valid_password, names,
     rewards,

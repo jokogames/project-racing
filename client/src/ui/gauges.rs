@@ -64,7 +64,7 @@ const THRUST_ARC: (f32, f32) = STACK_ARC;
 const TURBO_ARC: (f32, f32) = STACK_ARC;
 /// Between two charges of the turbo meter, as a share of a charge.
 const TURBO_GAP: f32 = 0.12;
-const TURBO_CHARGES: f32 = project_racing_sim::car::TURBO_CHARGES as f32;
+const TURBO_CHARGES: f32 = racing_sim::car::TURBO_CHARGES as f32;
 
 /// The circle's center, as a share of the screen's width and height: a little under the middle,
 /// where the chase camera holds the car.
@@ -86,7 +86,7 @@ pub enum Drift {
     /// Charging, not yet enough to pay a boost.
     Charging,
     /// Charged enough: ending it now pays this many seconds of boost, at this tier (0 before the
-    /// first; see `project_racing_sim::car::DRIFT_TIERS`).
+    /// first; see `racing_sim::car::DRIFT_TIERS`).
     Ready(f32, u8),
     /// Charged as far as it goes.
     Full(f32),
@@ -154,7 +154,7 @@ impl ArcMaterial {
 
 impl UiMaterial for ArcMaterial {
     fn fragment_shader() -> ShaderRef {
-        "embedded://project_racing_client/ui/arc.wgsl".into()
+        "embedded://racing_client/ui/arc.wgsl".into()
     }
 }
 
