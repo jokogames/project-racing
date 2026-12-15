@@ -55,6 +55,7 @@ fn oval_of_width(
         gaps: Vec::new(),
         checkpoints: Vec::new(),
         breaches: Vec::new(),
+        theme: Default::default(),
     }
 }
 

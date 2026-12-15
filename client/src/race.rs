@@ -126,7 +126,10 @@ struct ShownLook(CarLook);
 pub struct CarAssets {
     /// Per look and per level of detail: a car spawned after the level changes is built at the new
     /// one, while those already on the road keep theirs until they are spawned again.
-    liveries: HashMap<(CarLook, Detail), LiveryAssets>,
+    liveries: HashMap<(CarLook, Detail, bool), LiveryAssets>,
+    /// Whether every car is drawn as the test mule, in its own paint: on a circuit of the test
+    /// hall.
+    pub mule: bool,
     /// The level cars are built at now, kept in step with the graphics level ([`follow_detail`]).
     detail: Detail,
     /// One thruster's flame, scaled to each nozzle.
@@ -154,21 +157,28 @@ struct LiveryAssets {
 }
 
 impl CarAssets {
+    /// How a look is built here: the garage's car, or the mule in its paint.
+    fn built(&self, look: CarLook) -> Livery {
+        let mut livery = Livery::of(look);
+        if self.mule {
+            livery.model = car_model::CarModel::Mule;
+        }
+        livery
+    }
+
     fn livery(&mut self, look: CarLook, meshes: &mut Assets<Mesh>) -> LiveryAssets {
         let look = look.checked();
         let detail = self.detail;
+        let livery = self.built(look);
         self.liveries
-            .entry((look, detail))
-            .or_insert_with(|| {
-                let livery = Livery::of(look);
-                LiveryAssets {
-                    hull: meshes.add(car_model::hull_geometry(&livery, detail).into_mesh()),
-                    lights: meshes.add(car_model::lights_geometry(&livery, detail).into_mesh()),
-                    wheels: meshes.add(car_model::wheels_geometry(&livery, detail).into_mesh()),
-                    wheel_lights: meshes
-                        .add(car_model::wheel_lights_geometry(&livery, detail).into_mesh()),
-                    under_glow: meshes.add(car_model::under_glow_geometry(&livery).into_mesh()),
-                }
+            .entry((look, detail, self.mule))
+            .or_insert_with(|| LiveryAssets {
+                hull: meshes.add(car_model::hull_geometry(&livery, detail).into_mesh()),
+                lights: meshes.add(car_model::lights_geometry(&livery, detail).into_mesh()),
+                wheels: meshes.add(car_model::wheels_geometry(&livery, detail).into_mesh()),
+                wheel_lights: meshes
+                    .add(car_model::wheel_lights_geometry(&livery, detail).into_mesh()),
+                under_glow: meshes.add(car_model::under_glow_geometry(&livery).into_mesh()),
             })
             .clone()
     }
@@ -191,6 +201,7 @@ fn create_car_assets(
 ) {
     commands.insert_resource(CarAssets {
         liveries: HashMap::new(),
+        mule: false,
         detail: Detail::STANDARD,
         flame: meshes.add(car_model::flame_geometry().into_mesh()),
         shadow: meshes.add(car_model::shadow_geometry().into_mesh()),
@@ -231,7 +242,7 @@ pub fn spawn_car(
     root: impl Bundle,
 ) -> Entity {
     let livery = assets.livery(look, meshes);
-    let model = Livery::of(look).model;
+    let model = assets.built(look).model;
     // The body rides its suspension a little above the wheels (since v1.0.0-rc.44); in a race
     // weight.rs sways it on its springs from there.
     let body = commands

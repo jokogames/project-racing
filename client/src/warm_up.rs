@@ -204,6 +204,7 @@ fn advance(
     time: Res<Time<Real>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
     mut car_assets: Option<ResMut<CarAssets>>,
     turbo: Option<Res<crate::turbo_fx::TurboAssets>>,
     ring: Option<Res<crate::burst::RingMesh>>,
@@ -377,6 +378,16 @@ fn advance(
                     ));
                 }
             }
+            // A textured surface of the test hall.
+            let (mesh, material) =
+                crate::track::lab::sample(&mut meshes, &mut materials, &mut images);
+            commands.spawn((
+                WarmUpScene,
+                ChildOf(root),
+                Mesh3d(mesh),
+                MeshMaterial3d(material),
+                place,
+            ));
             // A drift mark.
             let mark = crate::skid_marks::geometry(
                 &[[

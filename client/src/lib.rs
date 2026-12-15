@@ -1,3 +1,4 @@
+mod ambience;
 mod bindings;
 mod burst;
 mod camera;
@@ -159,6 +160,7 @@ pub fn main() {
             fixed: settings.safe_area,
         },
     ));
+    app.add_plugins(ambience::AmbiencePlugin);
     app.add_plugins(turbo_fx::TurboFxPlugin);
     app.add_plugins(drift_sparks::DriftSparksPlugin);
     app.add_plugins(warm_up::WarmUpPlugin);

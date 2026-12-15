@@ -465,6 +465,7 @@ pub(super) mod tests {
             gaps: Vec::new(),
             checkpoints: Vec::new(),
             breaches: Vec::new(),
+            theme: Default::default(),
         })
         .unwrap()
     }
@@ -504,6 +505,7 @@ pub(super) mod tests {
             gaps: Vec::new(),
             checkpoints: vec![150.0],
             breaches: Vec::new(),
+            theme: Default::default(),
         };
         description.gaps = vec![Gap {
             at: 60.0,
@@ -518,7 +520,7 @@ pub(super) mod tests {
     fn the_road_stops_at_a_gap_and_a_checkpoint_is_drawn_across_it() {
         let track = gapped_oval();
         let mut lit = Geometry::default();
-        super::super::road(&mut lit, &track);
+        super::super::road(&mut lit, &track, super::super::ROAD);
         super::super::underside(&mut lit, &track);
         edge_lines(&mut lit, &track);
         for position in lit.positions() {

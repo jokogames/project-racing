@@ -1,0 +1,16 @@
+// Bunny Hop: the test hall's first circuit, two straights of 2 km and 80 m wide, to see what
+// hopping down a road does to a car. The road is painted with its own distances: a tick every 10 m,
+// a line every 50, a number every 100.
+(
+    name: "Bunny Hop",
+    theme: Lab,
+    width: 80.0,
+    segments: [
+        Straight(length: 1850.0),
+        Turn(angle: 180.0, radius: 110.0, transition: 60.0, banking: 12.0),
+        Straight(length: 2000.0),
+        Turn(angle: 180.0, radius: 110.0, transition: 60.0, banking: 12.0),
+        Straight(length: 150.0),
+    ],
+    checkpoints: [950.0, 2350.0, 3350.0],
+)

@@ -105,6 +105,21 @@ pub struct TrackDescription {
     /// Stretches where one of the two walls is missing (see [`Breach`]).
     #[serde(default)]
     pub breaches: Vec<Breach>,
+    /// What the circuit is made of and where it stands (see [`Theme`]). The simulation ignores it.
+    #[serde(default)]
+    pub theme: Theme,
+}
+
+/// The look of a circuit (since v1.0.0-rc.59): the same road, drawn in another world. Only the
+/// client reads it, so a circuit drives the same whatever its theme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize, Encode, Decode)]
+pub enum Theme {
+    /// A road of neon through a city at night, under the stars.
+    #[default]
+    Night,
+    /// A gridded road through a bright test hall, which dresses itself from the road alone: the
+    /// scenery the file lists is not drawn there.
+    Lab,
 }
 
 /// A gap: a stretch where the road is missing, from wall to wall. The walls carry on over it, as

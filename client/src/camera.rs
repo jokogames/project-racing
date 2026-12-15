@@ -159,11 +159,11 @@ pub(crate) const BLOOM: Bloom = Bloom {
 };
 /// The haze of a race: deep indigo, thickening as the square of the distance, so the road ahead
 /// stays sharp and the city across the gaps fades into the night.
-const HAZE: Color = Color::srgb(0.05, 0.05, 0.11);
-const HAZE_DENSITY: f32 = 0.0016;
+pub(crate) const HAZE: Color = Color::srgb(0.05, 0.05, 0.11);
+pub(crate) const HAZE_DENSITY: f32 = 0.0016;
 /// Moonlight, a cool white, and the deep blue the surfaces it does not reach are left in.
-const MOONLIGHT: Color = Color::srgb(0.78, 0.85, 1.0);
-const NIGHT_AMBIENT: Color = Color::srgb(0.5, 0.58, 1.0);
+pub(crate) const MOONLIGHT: Color = Color::srgb(0.78, 0.85, 1.0);
+pub(crate) const NIGHT_AMBIENT: Color = Color::srgb(0.5, 0.58, 1.0);
 
 pub struct CameraPlugin;
 
@@ -860,6 +860,7 @@ mod tests {
             gaps: Vec::new(),
             checkpoints: Vec::new(),
             breaches: Vec::new(),
+            theme: Default::default(),
         })
         .unwrap()
     }

@@ -320,6 +320,7 @@ fn read_ron<T: DeserializeOwned>(path: &Path) -> Result<T> {
 #[cfg(test)]
 mod tests {
     use project_racing_sim::autopilot::{self, Style};
+    use project_racing_sim::track::Theme;
     use project_racing_sim::track::scenery::Prop;
 
     use super::*;
@@ -357,6 +358,62 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    /// What hopping down the bunny straight does to the shipped car, against driving flat: written
+    /// down here so a change of the rules in the air shows. Hops chain the length of the straight
+    /// without a wall or a fall.
+    #[test]
+    fn hopping_down_the_bunny_straight_is_measured() {
+        use project_racing_sim::TICK_SECONDS;
+        use project_racing_sim::car::{Car, CarInput};
+
+        let tracks = load_tracks(&data_dir()).unwrap();
+        let track = &tracks["bunny"].track;
+        let tuning = load_car_tuning(&data_dir().join(CAR_TUNING_FILE), &tracks).unwrap();
+        // Ten seconds from a speed: how fast it ends, how far it went, how many hops.
+        let run = |from: f32, hopping: bool, weave: f32| {
+            let mut car = Car::on_grid(track, 0);
+            let start = track.point_at(50.0);
+            car.position = start.position;
+            car.velocity = start.direction * from;
+            car.heading = start.direction.to_angle();
+            let (mut hops, mut side, mut landed) = (0, 1.0f32, true);
+            for _ in 0..(10.0 / TICK_SECONDS) as usize {
+                // Pressed on the first tick back on the road, the perfect hop.
+                let jump = hopping && !car.is_airborne() && landed;
+                landed = !jump;
+                if jump {
+                    hops += 1;
+                    side = -side;
+                }
+                car.step(
+                    CarInput::new(true, side * weave).with_jump(jump),
+                    &tuning,
+                    track,
+                );
+                assert_eq!(car.respawns, 0);
+            }
+            (
+                car.velocity.length(),
+                car.position.distance(start.position),
+                hops,
+            )
+        };
+        for from in [tuning.top_speed, tuning.turbo_top_speed] {
+            let (flat, _, _) = run(from, false, 0.0);
+            for (hopping, weave) in [(false, 0.0), (true, 0.0), (true, 0.3)] {
+                let (speed, far, hops) = run(from, hopping, weave);
+                println!(
+                    "from {from:.0} m/s, hopping {hopping}, weave {weave}: {speed:.1} m/s, {far:.0} m, {hops} hops"
+                );
+                assert!(!hopping || hops > 15, "{hops} hops");
+                // Hopping straight on gains nothing and costs nothing; weaving costs a little.
+                if weave == 0.0 {
+                    assert!((speed - flat).abs() < 0.5, "{speed} against {flat}");
+                }
+            }
+        }
+    }
+
     /// Every shipped track loads, and the autopilot laps it with the shipped car: drifting without
     /// touching a wall and faster than gripping, and cleanly in some style when a few ticks late, gripping without a fall. A
     /// track or tuning edit that makes a circuit undrivable, or drifting pointless, fails here.
@@ -368,6 +425,8 @@ mod tests {
             // Driving from the live car, like the server, and a few ticks late, like a client.
             let mut lap_times = Vec::new();
             let mut clean_while_late = false;
+            // The test hall's circuits are for trying one thing, not for drifting.
+            let drifting_pays = loaded.description.theme != Theme::Lab;
             for style in [Style::Grip, Style::Drift] {
                 for delay_ticks in [0, 6] {
                     let report =
@@ -398,7 +457,7 @@ mod tests {
                     } else {
                         clean_while_late |= report.wall_ticks == 0;
                     }
-                    if style == Style::Drift {
+                    if style == Style::Drift && drifting_pays {
                         assert!(report.boost_ticks > 0, "{context}: {report:?}");
                     }
                 }
@@ -413,7 +472,10 @@ mod tests {
             let [grip, drift] = lap_times[..] else {
                 unreachable!();
             };
-            assert!(drift < grip, "{key}: drifting {drift} s, gripping {grip} s");
+            assert!(
+                drift < grip || !drifting_pays,
+                "{key}: drifting {drift} s, gripping {grip} s"
+            );
         }
     }
 

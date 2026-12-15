@@ -76,7 +76,7 @@ impl Plugin for SkyPlugin {
 
 /// The sky's center, which goes wherever the camera goes.
 #[derive(Component)]
-struct Sky;
+pub struct Sky;
 
 /// What of the sky the menus leave out: the clouds of light, the galaxy, the stars' flares and
 /// the neon shapes (since v1.0.0-rc.44, the user's word on the first screen: "Simplifie le fond, il

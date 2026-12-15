@@ -33,6 +33,8 @@ use project_racing_protocol::CarLook;
 use crate::geometry::{Frame, Geometry};
 use crate::quality::Detail;
 
+mod mule;
+
 /// The cars, in the order the garage offers them and the wire numbers them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CarModel {
@@ -42,6 +44,8 @@ pub enum CarModel {
     Phantom,
     Titan,
     Nova,
+    /// The test hall's car, which everyone is drawn in there: not the garage's nor the wire's.
+    Mule,
 }
 
 impl CarModel {
@@ -70,6 +74,7 @@ impl CarModel {
             Self::Phantom => "PHANTOM",
             Self::Titan => "TITAN",
             Self::Nova => "NOVA",
+            Self::Mule => "MULE",
         }
     }
 
@@ -82,6 +87,7 @@ impl CarModel {
             Self::Phantom => "The lowest of all, twin fins at its tail.",
             Self::Titan => "High on huge wheels, a light bar on its roof.",
             Self::Nova => "An open-wheel racer with two wings.",
+            Self::Mule => "The test hall's own car.",
         }
     }
 
@@ -93,6 +99,7 @@ impl CarModel {
             Self::Phantom => &PHANTOM,
             Self::Titan => &TITAN,
             Self::Nova => &NOVA,
+            Self::Mule => &mule::MULE,
         }
     }
 }
@@ -766,6 +773,9 @@ fn wing(geometry: &mut Geometry, frame: &Frame, wing: &Wing, livery: &Livery, bo
 /// Everything of a car's body that takes the light: body, cabin, wings and fins. The wheels are
 /// apart ([`wheels_geometry`]): the body rides on its suspension above them (see weight.rs).
 pub fn hull_geometry(livery: &Livery, detail: Detail) -> Geometry {
+    if livery.model == CarModel::Mule {
+        return mule::hull(livery, detail);
+    }
     let design = livery.model.design();
     let mut geometry = Geometry::default();
     let frame = Frame::new(Vec3::ZERO, Vec3::X, Vec3::Z);
@@ -1056,6 +1066,9 @@ fn trim(g: &mut Geometry, frame: &Frame, design: &Design, livery: &Livery, detai
 /// The four hover-wheels, apart from the body: they stay on the road while the body rides its
 /// suspension above them (since v1.0.0-rc.44, see weight.rs).
 pub fn wheels_geometry(livery: &Livery, detail: Detail) -> Geometry {
+    if livery.model == CarModel::Mule {
+        return mule::wheels(detail);
+    }
     let mut geometry = Geometry::default();
     for axle in &livery.model.design().axles {
         wheels(&mut geometry, axle, detail.wheel_sides);
@@ -1121,7 +1134,10 @@ fn widest_line(sections: &[Section], side: f32, skip: usize) -> Vec<Vec3> {
 /// The parts of the body that shine by themselves: the thrusters' insides, the neon line along
 /// each flank and the light bar, drawn unlit and brighter than white. The wheels' rings are apart
 /// ([`wheel_lights_geometry`]).
-pub fn lights_geometry(livery: &Livery, _detail: Detail) -> Geometry {
+pub fn lights_geometry(livery: &Livery, detail: Detail) -> Geometry {
+    if livery.model == CarModel::Mule {
+        return mule::lights(livery, detail);
+    }
     let design = livery.model.design();
     let mut geometry = Geometry::default();
     let frame = Frame::new(Vec3::ZERO, Vec3::X, Vec3::Z);

@@ -8,6 +8,7 @@
 //! whatever the light.
 
 mod girders;
+pub mod lab;
 mod lamps;
 mod markings;
 mod piers;
@@ -17,7 +18,7 @@ use std::sync::Arc;
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
 use project_racing_sim::track::scenery::Prop;
-use project_racing_sim::track::{Track, TrackPoint};
+use project_racing_sim::track::{Theme, Track, TrackPoint};
 
 use crate::city::{self, Landmarks};
 use crate::geometry::Geometry;
@@ -76,6 +77,10 @@ impl Plugin for TrackPlugin {
 #[derive(Resource)]
 pub struct CurrentTrack(pub Arc<Track>);
 
+/// The world the lobby's circuit stands in (see `ambience.rs`).
+#[derive(Resource)]
+pub struct CurrentTheme(pub Theme);
+
 /// The roofs over the circuit: its tunnels, which no camera may rise through.
 #[derive(Resource, Default)]
 pub struct Roofs(pub Vec<Roof>);
@@ -123,6 +128,7 @@ impl Roofs {
 #[derive(Component, Clone)]
 struct TrackScene;
 
+#[allow(clippy::too_many_arguments)]
 fn spawn_track(
     mut commands: Commands,
     current: Res<CurrentLobby>,
@@ -130,6 +136,8 @@ fn spawn_track(
     quality: Res<Quality>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
+    mut cars: ResMut<crate::race::CarAssets>,
 ) {
     let Some(membership) = &current.0 else {
         return;
@@ -139,6 +147,29 @@ fn spawn_track(
         return;
     };
     let track = Arc::clone(&entry.track);
+    let theme = entry.description.theme;
+    commands.insert_resource(CurrentTheme(theme));
+    // In the test hall every driver is drawn in the test mule.
+    cars.mule = theme == Theme::Lab;
+    if theme == Theme::Lab {
+        let triangles = lab::spawn(
+            &mut commands,
+            &mut meshes,
+            &mut materials,
+            &mut images,
+            &track,
+            TrackScene,
+        );
+        info!(
+            name = track.name(),
+            length = %format_args!("{:.1} m", track.length()),
+            triangles,
+            "test hall built"
+        );
+        commands.insert_resource(CurrentTrack(track));
+        commands.insert_resource(Roofs::default());
+        return;
+    }
     let (triangles, landmarks) = spawn_scene(
         &mut commands,
         &mut meshes,
@@ -238,11 +269,17 @@ pub fn spawn_scene(
     (triangles, landmarks)
 }
 
-fn remove_track(mut commands: Commands, scenes: Query<Entity, With<TrackScene>>) {
+fn remove_track(
+    mut commands: Commands,
+    mut cars: ResMut<crate::race::CarAssets>,
+    scenes: Query<Entity, With<TrackScene>>,
+) {
+    cars.mule = false;
     for scene in &scenes {
         commands.entity(scene).despawn();
     }
     commands.remove_resource::<CurrentTrack>();
+    commands.remove_resource::<CurrentTheme>();
     commands.remove_resource::<Roofs>();
 }
 
@@ -265,9 +302,15 @@ fn track_meshes(track: &Track, props: &[Prop], detail: Detail) -> TrackMeshes {
     let mut lit = Geometry::default();
     let mut neon = Geometry::default();
     let mut glow = Geometry::default();
-    road(&mut lit, track);
+    road(&mut lit, track, ROAD);
     underside(&mut lit, track);
-    walls(&mut lit, &mut neon, track);
+    walls(&mut lit, &mut neon, track, |distance| {
+        if (distance / WALL_STRIPE) as usize % 2 == 0 {
+            (false, WALL_DARK)
+        } else {
+            (true, crate::palette::zone_neon(track, distance))
+        }
+    });
     center_dashes(&mut neon, track);
     start_line(&mut lit, track);
     markings::kerbs(&mut lit, track);
@@ -303,7 +346,7 @@ fn track_meshes(track: &Track, props: &[Prop], detail: Detail) -> TrackMeshes {
 
 /// The road surface, in strips across it. Each strip is a share of the half width rather than a
 /// number of meters, so the surface follows the walls in and out through a bottleneck.
-fn road(geometry: &mut Geometry, track: &Track) {
+fn road(geometry: &mut Geometry, track: &Track, color: Color) {
     for_each_road_segment(track, |a, b, _| {
         let strips = road_strips();
         for index in 0..strips {
@@ -315,7 +358,7 @@ fn road(geometry: &mut Geometry, track: &Track) {
                 on_road(track, b, right * b.half_width, 0.0),
                 on_road(track, b, left * b.half_width, 0.0),
             ];
-            geometry.quad_facing_up(corners, ROAD);
+            geometry.quad_facing_up(corners, color);
         }
     });
 }
@@ -341,10 +384,16 @@ fn underside(geometry: &mut Geometry, track: &Track) {
     });
 }
 
-/// Walls striped dark gray and the neon of their zone (see `palette.rs`). They stand on the road edge, and their outer face goes
-/// down past it to the underside of the road, so the raised edge of a banked turn looks solid from
+/// The walls, `paint` giving at each distance whether they glow and their color: striped dark gray
+/// and the neon of their zone at night (see `palette.rs`). They stand on the road edge, and their
+/// outer face goes down past it to the underside of the road, so the raised edge of a banked turn looks solid from
 /// outside.
-fn walls(lit: &mut Geometry, neon: &mut Geometry, track: &Track) {
+fn walls(
+    lit: &mut Geometry,
+    neon: &mut Geometry,
+    track: &Track,
+    paint: impl Fn(f32) -> (bool, Color),
+) {
     for side in [1.0, -1.0] {
         for_each_segment(track, |a, b, distance| {
             // A breach: the wall is missing, and nothing holds a car in. Over a gap it goes on as
@@ -353,11 +402,8 @@ fn walls(lit: &mut Geometry, neon: &mut Geometry, track: &Track) {
             if track.breached(middle, side) || track.in_gap(middle) {
                 return;
             }
-            let (geometry, color) = if (distance / WALL_STRIPE) as usize % 2 == 0 {
-                (&mut *lit, WALL_DARK)
-            } else {
-                (&mut *neon, crate::palette::zone_neon(track, distance))
-            };
+            let (glows, color) = paint(distance);
+            let geometry = if glows { &mut *neon } else { &mut *lit };
             // The road edge, which a bottleneck brings in toward the centerline.
             let inner = |point: TrackPoint| side * point.half_width;
             let outer = |point: TrackPoint| side * (point.half_width + WALL_THICKNESS);

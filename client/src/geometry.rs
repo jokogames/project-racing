@@ -257,6 +257,44 @@ impl Geometry {
         }
     }
 
+    /// A smooth surface `f` draws over `u` and `v`, both 0 to 1, cut in `across` by `around` quads,
+    /// each vertex lit along the surface's own slope there, so no facet shows; `color` is asked of
+    /// each vertex's place. It faces the way `u` crossed with `v` points: for a closed shape, `u`
+    /// along `x` and `v` round from `z` toward `y`.
+    pub fn surface(
+        &mut self,
+        across: usize,
+        around: usize,
+        f: impl Fn(f32, f32) -> Vec3,
+        color: impl Fn(Vec3) -> Color,
+    ) {
+        const STEP: f32 = 2e-3;
+        let base = self.positions.len() as u32;
+        for row in 0..=across {
+            let u = row as f32 / across as f32;
+            // At a pole the rings close to a point: the slope is read a little way in.
+            let inner = u.clamp(2.0 * STEP, 1.0 - 2.0 * STEP);
+            for column in 0..=around {
+                let v = column as f32 / around as f32;
+                let at = f(u, v);
+                let along_u = f(inner + STEP, v) - f(inner - STEP, v);
+                let along_v = f(inner, v + STEP) - f(inner, v - STEP);
+                let normal = along_u.cross(along_v).normalize_or(Vec3::Y);
+                self.positions.push(at.to_array());
+                self.normals.push(normal.to_array());
+                self.colors.push(color(at).to_linear().to_f32_array());
+            }
+        }
+        let width = around as u32 + 1;
+        for row in 0..across as u32 {
+            for column in 0..around as u32 {
+                let a = base + row * width + column;
+                let (b, c, d) = (a + 1, a + width + 1, a + width);
+                self.indices.extend([a, d, c, a, c, b]);
+            }
+        }
+    }
+
     /// Every vertex color built so far, in linear space, for tests that check how a shape is lit.
     #[cfg(test)]
     pub fn colors(&self) -> impl Iterator<Item = [f32; 4]> {
@@ -272,6 +310,34 @@ impl Geometry {
     #[cfg(test)]
     pub fn positions(&self) -> impl Iterator<Item = Vec3> {
         self.positions.iter().map(|position| Vec3::from(*position))
+    }
+
+    #[cfg(test)]
+    pub fn normals(&self) -> impl Iterator<Item = Vec3> {
+        self.normals.iter().map(|normal| Vec3::from(*normal))
+    }
+
+    /// The mesh with a texture laid over it, a tile every `tile` meters of the world, from above
+    /// on what faces up or down and from the side on what stands, so a grid reads true everywhere.
+    pub fn into_tiled_mesh(self, tile: f32) -> Mesh {
+        let places: Vec<[f32; 2]> = self
+            .positions
+            .iter()
+            .zip(&self.normals)
+            .map(|([x, y, z], normal)| {
+                let [nx, ny, nz] = normal.map(f32::abs);
+                let (u, v) = if ny >= nx && ny >= nz {
+                    (*x, *z)
+                } else if nx >= nz {
+                    (*z, -*y)
+                } else {
+                    (*x, -*y)
+                };
+                [u / tile, v / tile]
+            })
+            .collect();
+        self.into_mesh()
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, places)
     }
 
     pub fn into_mesh(self) -> Mesh {
