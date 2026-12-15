@@ -85,6 +85,8 @@ pub struct Editor {
     pub library: Library,
     /// The camera should frame the whole circuit again.
     pub reframe: bool,
+    /// The view is to frame what is selected.
+    pub frame_selected: bool,
     history: Vec<Draft>,
     future: Vec<Draft>,
     /// The draft as it stood after the last change, what an undo goes back past.
@@ -129,6 +131,7 @@ impl Editor {
             panel_dirty: true,
             scene_dirty: true,
             reframe: true,
+            frame_selected: false,
         };
         editor.build();
         editor
@@ -414,6 +417,7 @@ fn forget_try(mut tracks: ResMut<Tracks>) {
     tracks.0.remove(project_racing_protocol::TRY_TRACK);
 }
 
+/// `--editor-prop N`: that piece of scenery selected and framed, over the SCENERY tab.
 /// `--editor-try`: TRY pressed once, as soon as the draft builds.
 fn scripted_try(
     mut script: ResMut<crate::settings::Script>,
@@ -423,6 +427,13 @@ fn scripted_try(
     mut images: ResMut<Assets<Image>>,
     mut after: ResMut<AfterLobby>,
 ) {
+    if let Some(index) = script.editor_prop.take()
+        && index < editor.draft.scenery.len()
+    {
+        editor.library = Library::Decor;
+        editor.select(Some(Pick::Prop(index)));
+        editor.frame_selected = true;
+    }
     if script.editor_try && editor.built.is_ok() {
         script.editor_try = false;
         try_draft(&mut editor, &network, &mut tracks, &mut images, &mut after);
@@ -430,7 +441,7 @@ fn scripted_try(
 }
 
 /// The usual keys: Ctrl+Z undoes, Ctrl+Y or Ctrl+Shift+Z redoes, Delete or Backspace removes
-/// what is selected, Ctrl+D duplicates it, Tab flips a piece of scenery to the other side.
+/// what is selected, Ctrl+D duplicates it, X takes a piece of scenery to the other side of the road.
 fn shortcuts(keys: Res<ButtonInput<KeyCode>>, mut editor: ResMut<Editor>) {
     let control = keys.any_pressed([KeyCode::ControlLeft, KeyCode::ControlRight]);
     let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
@@ -446,7 +457,7 @@ fn shortcuts(keys: Res<ButtonInput<KeyCode>>, mut editor: ResMut<Editor>) {
         editor.duplicate_selected();
     } else if keys.any_just_pressed([KeyCode::Delete, KeyCode::Backspace]) {
         editor.delete_selected();
-    } else if keys.just_pressed(KeyCode::Tab)
+    } else if keys.just_pressed(KeyCode::KeyX)
         && let Some(index) = editor.prop
         && let Some(prop) = editor.draft.scenery.get_mut(index)
     {

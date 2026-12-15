@@ -65,23 +65,29 @@ const FIELD_OF_VIEW: f32 = 50.0 * std::f32::consts::PI / 180.0;
 const PICK_RADIUS: f32 = 26.0;
 /// How tall a marker's mast stands, in meters.
 const MAST: f32 = 30.0;
+/// How far toward the eye the markers are drawn, in steps of depth: enough that a building they
+/// stand inside never hides them.
+const THROUGH: f32 = 1.0e8;
 
 /// The part of the window the view takes: between the library and the inspector, under the
-/// toolbar and over the status bar.
-pub(super) fn viewport(window: Vec2) -> Rect {
+/// toolbar and over the status bar, the panels being drawn `scale` times their size.
+fn viewport(window: Vec2, scale: f32) -> Rect {
+    let (left, top) = (panel::LEFT * scale, panel::TOP * scale);
     Rect::new(
-        panel::LEFT,
-        panel::TOP,
-        (window.x - panel::RIGHT).max(panel::LEFT + 100.0),
-        (window.y - panel::BOTTOM).max(panel::TOP + 100.0),
+        left,
+        top,
+        (window.x - panel::RIGHT * scale).max(left + 100.0),
+        (window.y - panel::BOTTOM * scale).max(top + 100.0),
     )
 }
 
 /// The mouse, if it is over the view.
-fn cursor_in_view(windows: &Query<&Window, With<PrimaryWindow>>) -> Option<Vec2> {
+fn cursor_in_view(windows: &Query<&Window, With<PrimaryWindow>>, scale: &UiScale) -> Option<Vec2> {
     let window = windows.single().ok()?;
     let cursor = window.cursor_position()?;
-    viewport(window.size()).contains(cursor).then_some(cursor)
+    viewport(window.size(), scale.0)
+        .contains(cursor)
+        .then_some(cursor)
 }
 
 /// Builds the circuit's scene again when the draft changed: the race's road, walls, markings and
@@ -96,6 +102,7 @@ pub(super) fn rebuild(
     scenes: Query<Entity, With<EditorScene>>,
     overlays: Query<Entity, With<Overlay>>,
     mut glow: Local<Option<Handle<StandardMaterial>>>,
+    mut through: Local<Option<Handle<StandardMaterial>>>,
 ) {
     if !editor.scene_dirty && !editor.overlay_dirty {
         return;
@@ -104,6 +111,15 @@ pub(super) fn rebuild(
         .get_or_insert_with(|| {
             materials.add(StandardMaterial {
                 unlit: true,
+                ..default()
+            })
+        })
+        .clone();
+    let through = through
+        .get_or_insert_with(|| {
+            materials.add(StandardMaterial {
+                unlit: true,
+                depth_bias: THROUGH,
                 ..default()
             })
         })
@@ -190,6 +206,7 @@ pub(super) fn rebuild(
             CLOSING,
         );
     }
+    let mut markers = Geometry::default();
     for (index, prop) in editor.draft.scenery.iter().enumerate() {
         let (color, size) = if editor.prop == Some(index) {
             (MARKER_SELECTED, 1.6)
@@ -198,7 +215,16 @@ pub(super) fn rebuild(
         } else {
             (MARKER, 1.0)
         };
-        marker(&mut over, track, prop, color, size);
+        marker(&mut markers, track, prop, color, size);
+    }
+    if !editor.draft.scenery.is_empty() {
+        commands.spawn((
+            EditorScene,
+            Overlay,
+            Mesh3d(meshes.add(markers.into_mesh())),
+            MeshMaterial3d(through),
+            NotShadowCaster,
+        ));
     }
     commands.spawn((
         EditorScene,
@@ -268,6 +294,7 @@ pub(super) fn steer_camera(
     view: Option<ResMut<View>>,
     mut editor: ResMut<Editor>,
     windows: Query<&Window, With<PrimaryWindow>>,
+    scale: Res<UiScale>,
     buttons: Res<ButtonInput<MouseButton>>,
     keys: Res<ButtonInput<KeyCode>>,
     motion: Res<AccumulatedMouseMotion>,
@@ -293,7 +320,7 @@ pub(super) fn steer_camera(
         .as_ref()
         .ok()
         .filter(|_| editor.reframe)
-        .map(|built| bounds(&built.track));
+        .map(|built| bounds(&built.track, &editor.draft.scenery));
     if let Some((low, high)) = framed {
         editor.reframe = false;
         let size = (high - low).length();
@@ -301,10 +328,12 @@ pub(super) fn steer_camera(
         view.distance = (size * 1.25).clamp(150.0, 8000.0);
         view.pitch = 0.85;
     }
-    if !control && keys.just_pressed(KeyCode::KeyF) {
+    if std::mem::take(&mut editor.bypass_change_detection().frame_selected)
+        || (!control && keys.just_pressed(KeyCode::KeyF))
+    {
         frame_selection(&mut view, &editor);
     }
-    let in_view = cursor_in_view(&windows).is_some();
+    let in_view = cursor_in_view(&windows, &scale).is_some();
     if in_view && scroll.delta.y != 0.0 {
         let notches = match scroll.unit {
             MouseScrollUnit::Line => scroll.delta.y,
@@ -358,7 +387,7 @@ pub(super) fn steer_camera(
     let window = windows
         .single()
         .map_or(Vec2::new(1366.0, 768.0), Window::size);
-    let area = viewport(window);
+    let area = viewport(window, scale.0);
     for (camera, mut transform, mut projection) in &mut cameras {
         // An editor sees the whole circuit: no distance to fade out.
         commands.entity(camera).remove::<DistanceFog>();
@@ -369,8 +398,8 @@ pub(super) fn steer_camera(
         let half_width = half_height * window.x / window.y.max(1.0);
         let across = (area.center().x - window.x / 2.0) / (window.x / 2.0);
         let down = (area.center().y - window.y / 2.0) / (window.y / 2.0);
-        placed.rotate_local_y(-(across * half_width).atan());
-        placed.rotate_local_x(-(down * half_height).atan());
+        placed.rotate_local_y((across * half_width).atan());
+        placed.rotate_local_x((down * half_height).atan());
         transform.set_if_neq(placed);
         if let Projection::Perspective(perspective) = projection.as_mut() {
             perspective.fov = FIELD_OF_VIEW;
@@ -405,12 +434,21 @@ fn frame_selection(view: &mut View, editor: &Editor) {
     }
 }
 
-/// The corners of the plane the circuit covers.
-fn bounds(track: &Track) -> (Vec2, Vec2) {
-    track.points().iter().fold(
-        (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY)),
-        |(low, high), point| (low.min(point.position), high.max(point.position)),
-    )
+/// The corners of the plane the circuit and its scenery cover.
+fn bounds(track: &Track, scenery: &[Prop]) -> (Vec2, Vec2) {
+    let scenery = scenery.iter().map(|prop| {
+        let at = props::anchor(track, prop);
+        Vec2::new(at.x, -at.z)
+    });
+    track
+        .points()
+        .iter()
+        .map(|point| point.position)
+        .chain(scenery)
+        .fold(
+            (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY)),
+            |(low, high), point| (low.min(point), high.max(point)),
+        )
 }
 
 /// What is under `cursor`: the nearest marker of scenery near enough on the screen, else the piece
@@ -430,13 +468,14 @@ fn under(
         .enumerate()
         .filter_map(|(index, prop)| {
             let at = props::anchor(track, prop);
-            // The ring on the ground or the mast's head, whichever is nearer the mouse.
-            [at, at + Vec3::Y * MAST]
-                .into_iter()
-                .filter_map(|point| camera.world_to_viewport(transform, point).ok())
-                .map(|screen| screen.distance(cursor))
-                .min_by(f32::total_cmp)
-                .map(|distance| (index, distance))
+            // Anywhere up it, from its ring on the ground to its top or its mast's head.
+            let top = at + Vec3::Y * props::height(prop).max(MAST);
+            let foot = camera.world_to_viewport(transform, at).ok()?;
+            let head = camera.world_to_viewport(transform, top).ok()?;
+            let up = head - foot;
+            let share = (cursor - foot).dot(up) / up.length_squared().max(1e-3);
+            let nearest = foot + up * share.clamp(0.0, 1.0);
+            Some((index, nearest.distance(cursor)))
         })
         .filter(|(_, distance)| *distance < PICK_RADIUS)
         .min_by(|a, b| a.1.total_cmp(&b.1));
@@ -481,6 +520,7 @@ fn road_hit(track: &Track, ray: Ray3d) -> Option<f32> {
 pub(super) fn hover(
     mut editor: ResMut<Editor>,
     windows: Query<&Window, With<PrimaryWindow>>,
+    scale: Res<UiScale>,
     cameras: Query<(&Camera, &GlobalTransform), With<MainCamera>>,
     buttons: Res<ButtonInput<MouseButton>>,
     drag: Option<Res<Drag>>,
@@ -491,7 +531,7 @@ pub(super) fn hover(
     {
         return;
     }
-    let found = cursor_in_view(&windows).and_then(|cursor| {
+    let found = cursor_in_view(&windows, &scale).and_then(|cursor| {
         let (camera, transform) = cameras.single().ok()?;
         under(cursor, &editor, camera, transform)
     });
@@ -510,6 +550,7 @@ pub(super) fn pick_and_drag(
     drag: Option<ResMut<Drag>>,
     buttons: Res<ButtonInput<MouseButton>>,
     windows: Query<&Window, With<PrimaryWindow>>,
+    scale: Res<UiScale>,
     cameras: Query<(&Camera, &GlobalTransform), With<MainCamera>>,
 ) {
     let Some(mut drag) = drag else {
@@ -518,7 +559,7 @@ pub(super) fn pick_and_drag(
     };
     let cursor = windows.single().ok().and_then(Window::cursor_position);
     if buttons.just_pressed(MouseButton::Left)
-        && let Some(cursor) = cursor_in_view(&windows)
+        && let Some(cursor) = cursor_in_view(&windows, &scale)
     {
         let picked = editor.hover;
         editor.select(picked);
@@ -601,5 +642,209 @@ pub(super) fn pick_and_drag(
         editor.draft.scenery[index] = moved;
         editor.overlay_dirty = true;
         editor.panel_dirty = true;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::camera::{CameraProjection, ComputedCameraValues, RenderTargetInfo};
+    use bevy::window::WindowResolution;
+
+    use super::*;
+    use crate::editor::model::Draft;
+    use crate::editor::props::DecorPrefab;
+
+    const WINDOW: UVec2 = UVec2::new(1366, 768);
+
+    /// The editor over its first circuit with a tower selected nowhere, its view and its mouse run
+    /// as in the game, the scene left out.
+    fn view_of_a_tower() -> App {
+        let mut editor = Editor::new(Draft::starter());
+        editor
+            .draft
+            .scenery
+            .push(DecorPrefab::Tower.place(150.0, Side::Left));
+        editor.changed();
+        editor.select(None);
+        let mut app = App::new();
+        app.insert_resource(editor)
+            .insert_resource(UiScale(WINDOW.y as f32 / 720.0))
+            .init_resource::<ButtonInput<MouseButton>>()
+            .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<AccumulatedMouseMotion>()
+            .init_resource::<AccumulatedMouseScroll>()
+            .init_resource::<Time>()
+            .add_systems(Update, (steer_camera, place, hover, pick_and_drag).chain());
+        app.world_mut().spawn((
+            Window {
+                resolution: WindowResolution::new(WINDOW.x, WINDOW.y),
+                ..default()
+            },
+            PrimaryWindow,
+        ));
+        let projection = PerspectiveProjection {
+            fov: FIELD_OF_VIEW,
+            aspect_ratio: WINDOW.x as f32 / WINDOW.y as f32,
+            ..default()
+        };
+        app.world_mut().spawn((
+            MainCamera,
+            Camera {
+                computed: ComputedCameraValues {
+                    clip_from_view: projection.get_clip_from_view(),
+                    target_info: Some(RenderTargetInfo {
+                        physical_size: WINDOW,
+                        scale_factor: 1.0,
+                    }),
+                    ..default()
+                },
+                ..default()
+            },
+            Projection::Perspective(projection),
+            Transform::default(),
+            GlobalTransform::default(),
+        ));
+        for _ in 0..3 {
+            app.update();
+        }
+        app
+    }
+
+    /// The camera's place in the world, which Bevy works out after the update.
+    fn place(mut cameras: Query<(&Transform, &mut GlobalTransform)>) {
+        for (local, mut global) in &mut cameras {
+            *global = GlobalTransform::from(*local);
+        }
+    }
+
+    fn screen(app: &mut App, point: Vec3) -> Vec2 {
+        let world = app.world_mut();
+        let (camera, transform) = world
+            .query::<(&Camera, &GlobalTransform)>()
+            .single(world)
+            .unwrap();
+        camera.world_to_viewport(transform, point).unwrap()
+    }
+
+    fn mouse(app: &mut App, at: Vec2) {
+        let world = app.world_mut();
+        world
+            .query::<&mut Window>()
+            .single_mut(world)
+            .unwrap()
+            .set_cursor_position(Some(at));
+    }
+
+    /// One frame with the left button pressed, held or let go.
+    fn frame(app: &mut App, button: fn(&mut ButtonInput<MouseButton>)) {
+        let mut buttons = app.world_mut().resource_mut::<ButtonInput<MouseButton>>();
+        buttons.clear();
+        button(&mut buttons);
+        app.update();
+    }
+
+    fn on_road(app: &App, at: f32) -> Vec3 {
+        let track = &app.world().resource::<Editor>().built.as_ref().ok().unwrap().track;
+        let point = track.point_at(at);
+        world::position(point.position, point.height)
+    }
+
+    /// The whole circuit shows between the panels, about their middle.
+    #[test]
+    fn the_circuit_is_framed_between_the_panels() {
+        let mut app = view_of_a_tower();
+        let area = viewport(WINDOW.as_vec2(), WINDOW.y as f32 / 720.0);
+        let target = app.world().resource::<View>().target;
+        let middle = screen(&mut app, target);
+        assert!(middle.distance(area.center()) < 5.0, "{middle} in {area:?}");
+        let length = app.world().resource::<Editor>().length();
+        for step in 0..40 {
+            let point = on_road(&app, length * step as f32 / 40.0);
+            let shown = screen(&mut app, point);
+            assert!(area.contains(shown), "{shown} in {area:?}");
+        }
+    }
+
+    /// A click on the road selects the piece under the mouse; one over a panel does nothing.
+    #[test]
+    fn a_click_selects_the_road() {
+        let mut app = view_of_a_tower();
+        let starts = app.world().resource::<Editor>().draft.starts();
+        let point = on_road(&app, (starts[1] + starts[2]) / 2.0);
+        let at = screen(&mut app, point);
+        mouse(&mut app, at);
+        frame(&mut app, |_| ());
+        frame(&mut app, |buttons| buttons.press(MouseButton::Left));
+        frame(&mut app, |buttons| buttons.release(MouseButton::Left));
+        let selection = |app: &App| app.world().resource::<Editor>().selection();
+        assert_eq!(selection(&app), Some(Pick::Piece(1)));
+        // Just inside the library as it is drawn, larger than its own size.
+        mouse(&mut app, Vec2::new(panel::LEFT + 8.0, 400.0));
+        frame(&mut app, |_| ());
+        frame(&mut app, |buttons| buttons.press(MouseButton::Left));
+        assert_eq!(selection(&app), Some(Pick::Piece(1)), "a panel's click");
+    }
+
+    /// A click high on a tower selects it, over its marker's head.
+    #[test]
+    fn a_click_on_a_tower_selects_it() {
+        let mut app = view_of_a_tower();
+        let (anchor, tall) = {
+            let editor = app.world().resource::<Editor>();
+            let track = &editor.built.as_ref().ok().unwrap().track;
+            let prop = &editor.draft.scenery[0];
+            (props::anchor(track, prop), props::height(prop))
+        };
+        assert!(tall > MAST);
+        let at = screen(&mut app, anchor + Vec3::Y * tall);
+        mouse(&mut app, at);
+        frame(&mut app, |_| ());
+        frame(&mut app, |buttons| buttons.press(MouseButton::Left));
+        assert_eq!(
+            app.world().resource::<Editor>().selection(),
+            Some(Pick::Prop(0))
+        );
+    }
+
+    /// A tower held and moved goes where the mouse lets it go, over the road to its other side,
+    /// as one change to undo.
+    #[test]
+    fn scenery_is_dragged() {
+        let mut app = view_of_a_tower();
+        let (before, anchor, wanted, goal) = {
+            let editor = app.world().resource::<Editor>();
+            let track = &editor.built.as_ref().ok().unwrap().track;
+            let before = editor.draft.scenery[0].clone();
+            let mut wanted = before.clone();
+            props::set_at(&mut wanted, 220.0);
+            props::set_side(&mut wanted, Side::Right);
+            props::set_offset(&mut wanted, 30.0);
+            let goal = props::anchor(track, &wanted);
+            (before.clone(), props::anchor(track, &before), wanted, goal)
+        };
+        let from = screen(&mut app, anchor);
+        let to = screen(&mut app, goal);
+        mouse(&mut app, from);
+        frame(&mut app, |_| ());
+        frame(&mut app, |buttons| buttons.press(MouseButton::Left));
+        assert_eq!(
+            app.world().resource::<Editor>().selection(),
+            Some(Pick::Prop(0))
+        );
+        for step in 1..=8 {
+            mouse(&mut app, from.lerp(to, step as f32 / 8.0));
+            frame(&mut app, |_| ());
+        }
+        frame(&mut app, |buttons| buttons.release(MouseButton::Left));
+        let mut editor = app.world_mut().resource_mut::<Editor>();
+        let moved = editor.draft.scenery[0].clone();
+        assert_eq!(moved.side(), Some(Side::Right));
+        assert!((moved.at() - wanted.at()).abs() < 3.0, "{moved:?}");
+        assert!(
+            (moved.offset().unwrap() - 30.0).abs() < 3.0,
+            "{moved:?}"
+        );
+        editor.undo();
+        assert_eq!(editor.draft.scenery[0], before);
     }
 }

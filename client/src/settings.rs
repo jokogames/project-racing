@@ -74,6 +74,8 @@ pub struct Script {
     pub editor: bool,
     /// In the editor, press TRY once the draft builds.
     pub editor_try: bool,
+    /// In the editor, select and frame this piece of the draft's scenery, counted from 0.
+    pub editor_prop: Option<usize>,
     /// Let the autopilot drive, in this style.
     pub autopilot: Option<Style>,
     /// With the autopilot, also press the jump every `JUMP_EVERY` seconds and hold it this long:
@@ -414,6 +416,10 @@ pub fn read() -> Settings {
         #[arg(long, requires = "editor")]
         editor_try: bool,
 
+        /// In the editor, select and frame this piece of the draft's scenery, counted from 0.
+        #[arg(long, requires = "editor")]
+        editor_prop: Option<usize>,
+
         /// Player identity directory. Useful to run several clients on the same machine.
         #[arg(long)]
         identity: Option<PathBuf>,
@@ -534,6 +540,7 @@ pub fn read() -> Settings {
             garage_tab: args.garage_tab,
             editor: args.editor,
             editor_try: args.editor_try,
+            editor_prop: args.editor_prop,
             autopilot: autopilot_style(args.autopilot, args.autopilot_drift),
             jump: args.jump,
             dash: args.dash,
@@ -623,6 +630,7 @@ pub fn read() -> Settings {
             garage_tab: get("garage_tab"),
             editor: has("editor"),
             editor_try: has("editor_try"),
+            editor_prop: get("editor_prop").and_then(|value| value.parse().ok()),
             autopilot: autopilot_style(has("autopilot"), has("autopilot_drift")),
             jump: get("jump").and_then(|value| value.parse().ok()),
             dash: get("dash").and_then(|value| value.parse().ok()),

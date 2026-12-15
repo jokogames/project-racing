@@ -489,6 +489,14 @@ pub fn set_offset(prop: &mut Prop, offset: f32) {
     set(prop, PropField::Offset, offset, f32::MAX);
 }
 
+/// How tall `prop` is, 0 for what has no height of its own.
+pub fn height(prop: &Prop) -> f32 {
+    fields(prop)
+        .into_iter()
+        .find(|(field, _)| *field == PropField::Height)
+        .map_or(0.0, |(_, value)| value)
+}
+
 /// Where `prop` stands in the world, on the road's level: the middle of its ground beside the road,
 /// or the road's middle for what spans it. What the editor picks it by and marks.
 pub fn anchor(track: &Track, prop: &Prop) -> Vec3 {

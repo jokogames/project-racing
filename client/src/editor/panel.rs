@@ -522,7 +522,7 @@ fn fill_inspector(panel: &mut ChildSpawnerCommands, editor: &Editor, fonts: &Fon
                     fonts,
                     Pick::Prop(index),
                     format!(
-                        "◆  {} at {:.0} m{side}",
+                        "{} at {:.0} m{side}",
                         DecorPrefab::of(prop).name(),
                         prop.at()
                     ),
@@ -573,7 +573,7 @@ fn fill_status(bar: &mut ChildSpawnerCommands, editor: &Editor, fonts: &Fonts) {
     bar.spawn((
         Text::new(
             "Click select · drag scenery · right drag orbit · middle drag pan · wheel zoom · \
-             WASD move · F frame · Del · Ctrl+D · Ctrl+Z",
+             WASD move · F frame · X side · Del · Ctrl+D · Ctrl+Z",
         ),
         fonts.text(11.0, 400),
         TextColor(theme::TEXT_FAINT),
