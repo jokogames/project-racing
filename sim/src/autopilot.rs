@@ -46,6 +46,10 @@ const DRIFT_PRESS_STEER: f32 = 0.5;
 /// through the inside of a hairpin.
 const DRIFT_LOOK_AHEAD_TIME: f32 = 0.3;
 
+/// How long the drifting autopilot keeps the drift button down into a turn that asks for it, in
+/// seconds: the button brakes, so it slows into the turn and lets go.
+const DRIFT_BRAKE_TIME: f32 = 0.2;
+
 /// The drifting autopilot fires its turbo where the centerline turns by less than
 /// [`TURBO_STRAIGHT`] radians all along the next stretch, looked at every
 /// [`TURBO_LOOK_AHEAD_STEP`] meters.
@@ -59,8 +63,7 @@ pub enum Style {
     /// but it never tightens a drift, and a drift ends as soon as it straightens.
     #[default]
     Grip,
-    /// Taps the drift button into the turns, and holds it only where the stick alone cannot turn
-    /// tightly enough, since holding costs speed. Straightening out of the turn ends the drift,
+    /// Taps the drift button into the turns, and holds it a moment to brake into the tight ones. Straightening out of the turn ends the drift,
     /// which pays its boost. It fires the turbo its drifts fill where the road runs straight.
     Drift,
 }
@@ -200,7 +203,7 @@ fn pursue(personality: &Personality, car: &Car, track: &Track, look_ahead_time: 
 ///
 /// Drifting decides from the road ahead: a tap of the button with the stick into a turn that is
 /// coming throws the car into a drift, the pursuit then steers the drift's curve, and the button
-/// is held only while the pursuit asks for more than full lock into the drift. Coming out of the
+/// stays down a moment, braking, where the turn is tight. Coming out of the
 /// turn, the stick straightens, the body comes back into line and the drift pays its boost.
 pub fn drive_in_style(style: Style, car: &Car, track: &Track) -> CarInput {
     drive_in_style_as(style, &Personality::default(), car, track)
@@ -263,8 +266,11 @@ fn drift_through_turns(personality: &Personality, car: &Car, track: &Track) -> C
         // Once down, it stays down a little past where it went down (since v1.0.0-rc6): a stick
         // wavering at the threshold would let the button go and press it again, and every new
         // press in a drift is now a jolt the autopilot does not mean.
+        // Since v1.0.0-rc.60 the button brakes hard: held from the press that threw the drift, for
+        // DRIFT_BRAKE_TIME at most, and never pressed again in the same drift.
         let into = steer * f32::from(car.drift);
-        let holding = into > 1.0 || (car.drift_button && into > 0.7) || car.kick != 0.0;
+        let braking = car.drift_button && into > 0.7 && car.drift_held < DRIFT_BRAKE_TIME;
+        let holding = braking || car.kick != 0.0;
         return CarInput::new(true, steer).with_drift(holding);
     }
     let input = drive_as(personality, car, track);

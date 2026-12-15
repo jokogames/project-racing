@@ -444,8 +444,8 @@ pub struct CarTuning {
     /// What holding the drift button multiplies the drift radius by, from 0 to 1: the button
     /// tightens the turn beyond what the stick alone gives.
     pub drift_button_tighten: f32,
-    /// Deceleration while the drift button is held in a drift, in m/s², from the moment it is
-    /// pressed. Tightening costs speed; a drift that holds nothing costs none.
+    /// Deceleration while the drift button is held on the road, in a drift or not, in m/s², from
+    /// the moment it is pressed. A drift that holds nothing costs none.
     pub drift_button_drag: f32,
     /// How much more holding the button drags for every second it is held, in m/s² per second: a
     /// drift tightened for long brakes harder and harder, so the button has to be let go of.
@@ -584,13 +584,14 @@ impl CarTuning {
     /// word "Pour les core mechanics, je vais essayer d'affiner de mon côté, donc ajoute un menu pour
     /// changer les constantes principales en mode custom/lobby"): each by its name in `car.ron` and
     /// the name a menu shows.
-    pub const TWEAKABLE: [(&'static str, &'static str); 12] = [
+    pub const TWEAKABLE: [(&'static str, &'static str); 13] = [
         ("top_speed", "TOP SPEED"),
         ("acceleration", "ACCELERATION"),
         ("grip", "GRIP"),
         ("steering_rate", "STEERING"),
         ("yaw_acceleration", "TURN-IN"),
         ("downforce", "DOWNFORCE"),
+        ("drift_button_drag", "DRIFT BRAKING"),
         ("drift_angle", "DRIFT ANGLE"),
         ("drift_kick_swing", "DRIFT KICK"),
         ("drift_tap_yaw", "DRIFT TAP"),
@@ -607,6 +608,7 @@ impl CarTuning {
             "steering_rate" => &mut self.steering_rate,
             "yaw_acceleration" => &mut self.yaw_acceleration,
             "downforce" => &mut self.downforce,
+            "drift_button_drag" => &mut self.drift_button_drag,
             "drift_angle" => &mut self.drift_angle,
             "drift_kick_swing" => &mut self.drift_kick_swing,
             "drift_tap_yaw" => &mut self.drift_tap_yaw,
@@ -1696,9 +1698,10 @@ impl Car {
             };
             move_towards(forward_speed, 0.0, held_back + coasting)
         };
-        if self.is_drifting() && input.drift && !self.is_airborne() {
-            // A drift costs nothing; tightening it with the button does, and the longer the
-            // button is held, the harder it brakes.
+        if input.drift && !self.is_airborne() {
+            // The drift button brakes, hard, for as long as it is held and whether or not it has
+            // the bike in a drift yet (since v1.0.0-rc.60): a turn is slowed into, then boosted
+            // out of.
             let drag = tuning.drift_button_drag + tuning.drift_button_drag_ramp * self.drift_held;
             move_towards(forward_speed, 0.0, drag * dt)
         } else {
@@ -3964,8 +3967,10 @@ mod tests {
         near("tapped, path at 1.5 s", drift(3, 1.5).1, 142.1, 3.0);
         // Held, since v0.1.78: calmer than it was (94 degrees at 1 s), the body settling at 36
         // degrees instead of 55, no speed lost, and charging 1.7 times faster than a tap.
-        near("held, path at 1 s", drift(usize::MAX, 1.0).1, 101.1, 3.0);
-        near("held, body at 1 s", drift(usize::MAX, 1.0).0, 29.0, 2.0);
+        // Since v1.0.0-rc.60 the button brakes: the path turns 84.8 degrees in that second rather
+        // than 101.1, and the body, less held by the road at that speed, stands 33.5 out.
+        near("held, path at 1 s", drift(usize::MAX, 1.0).1, 84.8, 3.0);
+        near("held, body at 1 s", drift(usize::MAX, 1.0).0, 33.5, 2.0);
         let held_for = |hold: usize| {
             let mut car = fast();
             let speed = car.velocity.length();
@@ -3979,10 +3984,9 @@ mod tests {
             (car.velocity.length() - speed, car.drift_charge)
         };
         let ((held_lost, held_charge), (_, tapped_charge)) = (held_for(usize::MAX), held_for(3));
-        assert!(
-            held_lost > -0.5,
-            "held, the drift lost {held_lost} m/s in a second"
-        );
+        // Since v1.0.0-rc.60 the button brakes hard, at the user's word "vraiment grosse perte de
+        // vitesse sur touche de drift": held a second from top speed, 93 km/h gone.
+        near("held, speed lost in a second", -held_lost, 26.0, 1.5);
         near(
             "held, charge against a tap's",
             held_charge / tapped_charge,

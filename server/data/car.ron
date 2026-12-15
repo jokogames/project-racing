@@ -140,8 +140,14 @@
     // stays held: a drift costs nothing, tightening it does, harder and harder.
     // 1.5 and 0.5 until v0.1.77: holding braked, so it cost speed and paid nothing. Now it costs
     // nothing for its first seconds and only a little after.
-    drift_button_drag: 0.0,
-    drift_button_drag_ramp: 0.25,
+    // 0 and 0.25 until v1.0.0-rc.59. Since v1.0.0-rc.60 the button brakes, hard, in a drift or not,
+    // the user's word "ce qui me dérange surtout [...] c'est le manque de ralentissement quand on
+    // appuie sur la touche de drift. C'est pour ca entre autres qu'on "tourne trop" [...] vraiment
+    // grosse perte de vitesse sur touche de drift": against the engine, half a second held takes
+    // 311 km/h down to 260 and a second to 217; let go, the drift's boost gives it back. 20 for a
+    // lighter brake, 45 for a brutal one.
+    drift_button_drag: 32.0,
+    drift_button_drag_ramp: 0.0,
     // Since v0.1.78, the user's word "forcer le drift [...] doit etre une mechanic centrale pour
     // faire du boost/vitesse": held, a drift charges this many times faster, and its body swings
     // out to this share of drift_angle, under control rather than thrown across.
