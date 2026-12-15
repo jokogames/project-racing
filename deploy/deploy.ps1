@@ -99,7 +99,7 @@ if (-not $SkipBuild) {
         # The `web` profile: built for size, since the module is downloaded before the first frame.
         cargo build --locked --profile web -p project-racing-client --target wasm32-unknown-unknown
     }
-    # The whole workspace, as run-release.ps1 builds it, so the two share one release cache. Only
+    # The whole workspace, as run.ps1 builds it, so the two share one release cache. Only
     # the Windows server is taken from it: since v1.0.0-rc6 the Windows game is offered as the
     # installer of the latest GitHub release (docs/installer.md), not from this site.
     if (-not $GameOnly) {

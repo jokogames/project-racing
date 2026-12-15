@@ -34,7 +34,7 @@ A debug build is enough to play: the dev profile optimizes every dependency, Bev
 
 Building the whole workspace at once keeps a single set of dependency features: building the crates one by one recompiles part of Bevy each time.
 
-On Windows, `./run.ps1` (on Linux and macOS, `./run.sh`) builds everything, starts the server in the background (its log goes to `target/server.log`), runs the client, and stops the server when the client closes. Arguments go to the client. `./run-release.ps1` (`./run-release.sh`) does the same with a release build (`target/release`, every crate fully optimized), long the first time. It points the client at that server; run on its own, the client plays on `<domain>`, the deployed server, unless told `--server 127.0.0.1` (or another host, also in SETTINGS on the first screen; see [docs/protocol.md](docs/protocol.md#the-servers-address)).
+On Windows, `./run.ps1` (on Linux and macOS, `./run.sh`) builds everything, starts the server in the background (its log goes to `target/server.log`), runs the client, and stops the server when the client closes. The build is a release one (every crate fully optimized), long the first time; `-Debug` (`--debug`) makes it a debug one, `-Test` runs the tests, `-Web` plays in the browser, and `-Help` lists the other options. Arguments the script does not know go to the client. It points the client at that server; run on its own, the client plays on `<domain>`, the deployed server, unless told `--server 127.0.0.1` (or another host, also in SETTINGS on the first screen; see [docs/protocol.md](docs/protocol.md#the-servers-address)).
 
 Run both from the repository root: the server loads its tracks and car tuning from `server/data` (see [Game data](docs/architecture.md#game-data)). It listens in plain text on `127.0.0.1:8080`; in production, a reverse proxy terminates TLS and forwards WebSocket connections to it.
 
@@ -57,17 +57,11 @@ There is no brake: the game is full speed all the time. **Tap the drift button w
 
 The car handling is tuned in `server/data/car.ron`. The server reloads it within a second of every save, so you can keep driving while adjusting it.
 
-Useful client options (`--help` for all of them): `--guest` (or `--account <name> --password <password>`, with `--create` the first time) to skip the first screen, `--lobby <name>` to enter a lobby (created with `--track`, `--laps` and `--min-players` if it does not exist), `--identity <dir>` to run several clients on one machine, `--autopilot` (or `--autopilot-drift`) to let the car drive itself (`--jump <seconds>` has it jump every four seconds too), and `--capture <file.png>` with `--capture-delay <seconds>` to take a screenshot and exit. The game is quiet by default: `--log info` (or `?log=info` in the browser) makes it say what it is doing. For example, a race alone: `--guest --lobby Test --min-players 1`.
+Useful client options (`./run.ps1 -GameHelp` for all of them): `--guest` (or `--account <name> --password <password>`, with `--create` the first time) to skip the first screen, `--lobby <name>` to enter a lobby (created with `--track`, `--laps` and `--min-players` if it does not exist), `--identity <dir>` to run several clients on one machine, `--autopilot` (or `--autopilot-drift`) to let the car drive itself (`--jump <seconds>` has it jump every four seconds too), and `--capture <file.png>` with `--capture-delay <seconds>` to take a screenshot and exit. The game is quiet by default: `--log info` (or `?log=info` in the browser) makes it say what it is doing. For example, a race alone: `--guest --lobby Test --min-players 1`.
 
 ## In a browser
 
-The client also runs in the browser (WebGL2). With the server running and `cargo install wasm-server-runner` done:
-
-```sh
-cargo run --release -p project-racing-client --target wasm32-unknown-unknown
-```
-
-then open <http://127.0.0.1:1334>. Settings go in the page address, for example `?guest`. Tools, deployment builds and `wasm-opt` are described in [docs/web.md](docs/web.md).
+The client also runs in the browser (WebGL2). `./run.ps1 -Web` (`./run.sh --web`) builds it, starts the server and opens <http://localhost:8000/>; it needs Python and `wasm-bindgen` at the version of `Cargo.lock`. Settings go in the page address, for example `?guest`. Tools, deployment builds and `wasm-opt` are described in [docs/web.md](docs/web.md).
 
 ## Documentation
 
