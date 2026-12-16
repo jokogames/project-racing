@@ -134,6 +134,24 @@ fn send_input(
                 // `--dash`: a press halfway between the jumps, the stick to its side for it.
                 let every = crate::settings::JUMP_EVERY;
                 match script.dash {
+                    // `--weave`: 0.7 s of drift to a side, then 0.8 s the autopilot's, spending it.
+                    _ if script.weave
+                        && car.velocity.length() > 60.0
+                        && time.elapsed_secs() % 1.5 < 0.7 =>
+                    {
+                        let right = time.elapsed_secs() % 3.0 < 1.5;
+                        CarInput::new(true, if right { 0.6 } else { -0.6 }).with_drift(true)
+                    }
+                    // `--bunny-hop`, as the server's `bunny_hops_on_one_wheel_gather_speed` does.
+                    _ if script.bunny_hop && car.is_airborne() => CarInput::new(true, 0.9)
+                        .with_drift(true)
+                        .with_air_roll(true, 0.3)
+                        .with_dash(!car.dodged && car.airtime > 0.03),
+                    _ if script.bunny_hop && (car.wheel > 0.0 || !car.is_drifting()) => {
+                        CarInput::new(true, 0.0)
+                            .with_drift(car.wheel > 0.0)
+                            .with_jump(!car.jump_button)
+                    }
                     Some(side) if (time.elapsed_secs() + every / 2.0) % every < 0.1 => {
                         CarInput::new(input.accelerate, side)
                             .with_drift(input.drift)
@@ -177,6 +195,9 @@ pub struct HeldActions {
     pub reset: Reset,
     pub rear_view: bool,
     pub standings: bool,
+    /// Where the right stick pushes the camera round the car, right and up positive, from -1 to 1
+    /// (since v1.0.0-rc.64; see `camera.rs`).
+    pub orbit: Vec2,
     /// How long each held action has been held, in seconds, and whether giving up was sent.
     held: [f32; 3],
     gave_up: bool,
@@ -188,6 +209,7 @@ impl Default for HeldActions {
             reset: Reset::None,
             rear_view: false,
             standings: true,
+            orbit: Vec2::ZERO,
             held: [0.0; 3],
             gave_up: false,
         }
@@ -212,6 +234,7 @@ impl HeldActions {
 /// Escape, which are not bindable (see `ui/hud.rs`).
 #[allow(clippy::too_many_arguments)]
 fn held_actions(
+    script: Res<Script>,
     view: Res<RaceView>,
     leave_dialog: Res<LeaveDialog>,
     gamepads: Query<&Gamepad>,
@@ -241,6 +264,24 @@ fn held_actions(
     }
     let driving = !leave_dialog.open && view.own_car.is_some();
     held.rear_view = driving && down(Action::RearView);
+    held.orbit = if driving {
+        let pushed =
+            gamepads
+                .iter()
+                .map(|pad| pad.right_stick())
+                .fold(Vec2::ZERO, |most, stick| {
+                    if stick.length() > most.length() {
+                        stick
+                    } else {
+                        most
+                    }
+                });
+        let stick = script.orbit.map_or(pushed, |side| Vec2::new(side, 0.0));
+        // Nothing in the stick's dead zone, then growing from its edge.
+        stick.normalize_or_zero() * stick_steering(stick.length())
+    } else {
+        Vec2::ZERO
+    };
     let seconds = time.delta_secs();
     for (index, action) in [Action::ResetAsPassed, Action::ResetStanding, Action::GiveUp]
         .into_iter()

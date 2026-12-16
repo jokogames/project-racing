@@ -118,6 +118,12 @@ pub fn tuning() -> CarTuning {
         air_roll_grip: 10.0,
         air_roll_dive: 30.0,
         air_roll_lift: 35.0,
+        air_roll_tilt: 35.0,
+        air_roll_nose: 18.0,
+        dodge_speed: 10.0,
+        dodge_top_speed: 70.0,
+        landing_loss: 0.5,
+        wheel_time: 0.25,
         drift_exit_share: 0.35,
         drift_kick_time: 0.3,
         // No pivot unless a test asks for one: the swing's own gathering is tested without it.

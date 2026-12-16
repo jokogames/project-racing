@@ -427,6 +427,13 @@ pub fn predict(
         predictor, glide, ..
     } = &mut *prediction;
     if let Some((tick, car)) = newest {
+        // Predicted up to this frame first: what would be shown without the snapshot. Sampled
+        // before that (until v1.0.0-rc.63), the tick this frame shows was often not there yet and
+        // the car was taken as standing on the one before, up to a tick's way behind: every
+        // frame then "corrected" a difference that was not there, the car trailing its place by
+        // meters and thrown back to it once past `SNAP_DISTANCE` (the user's word "Il y a des
+        // a-coups d'image").
+        predictor.advance(timeline.floor() as u32, mode, tuning, &track.0);
         let before = predictor.sample(shown_at);
         if let Some(error) = predictor.reconcile(tick, car, mode, own_grade, tuning, &track.0) {
             latency.corrected(error);

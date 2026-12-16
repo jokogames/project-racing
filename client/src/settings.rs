@@ -84,6 +84,12 @@ pub struct Script {
     /// With the autopilot, also press the Dash every `JUMP_EVERY` seconds, halfway between
     /// the jumps, with the stick to this side (1 right, -1 left, 0 at rest).
     pub dash: Option<f32>,
+    /// With an autopilot, chain bunny hops: jump, dodge, land on the front right wheel, jump again.
+    pub bunny_hop: bool,
+    /// With an autopilot, drift one way then the other on the button, taking the boost between.
+    pub weave: bool,
+    /// The right stick held to a side, from -1 to 1, to look at the orbiting camera.
+    pub orbit: Option<f32>,
     /// Leave the lobby this many times, each `round_seconds` after entering it, and press QUICK
     /// PLAY again on the first screen, as a player would: for long unattended runs and films.
     pub rounds: u32,
@@ -469,6 +475,18 @@ pub fn read() -> Settings {
         #[arg(long, allow_hyphen_values = true)]
         dash: Option<f32>,
 
+        /// With an autopilot, chain bunny hops down the straights: jump, dodge, land on one wheel.
+        #[arg(long)]
+        bunny_hop: bool,
+
+        /// With an autopilot, drift one way then the other down the straight, for the gauges.
+        #[arg(long)]
+        weave: bool,
+
+        /// Hold the right stick to a side (-1 to 1), to look at the orbiting camera.
+        #[arg(long, allow_hyphen_values = true)]
+        orbit: Option<f32>,
+
         /// How loud the game is, from 0 (silent) to 1.
         #[arg(long, default_value_t = DEFAULT_VOLUME)]
         volume: f32,
@@ -544,6 +562,9 @@ pub fn read() -> Settings {
             autopilot: autopilot_style(args.autopilot, args.autopilot_drift),
             jump: args.jump,
             dash: args.dash,
+            bunny_hop: args.bunny_hop,
+            weave: args.weave,
+            orbit: args.orbit,
             rounds: args.rounds,
             round_seconds: args.round_seconds,
             rounds_left: 0,
@@ -634,6 +655,9 @@ pub fn read() -> Settings {
             autopilot: autopilot_style(has("autopilot"), has("autopilot_drift")),
             jump: get("jump").and_then(|value| value.parse().ok()),
             dash: get("dash").and_then(|value| value.parse().ok()),
+            bunny_hop: has("bunny_hop"),
+            weave: has("weave"),
+            orbit: get("orbit").and_then(|value| value.parse().ok()),
             rounds: 0,
             round_seconds: 30.0,
             rounds_left: 0,

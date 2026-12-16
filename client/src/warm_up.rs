@@ -27,7 +27,7 @@ use crate::i18n::tr;
 use crate::quality::Quality;
 use crate::race::CarAssets;
 use crate::screen::Screen;
-use crate::ui::gauges::ArcMaterial;
+use crate::ui::gauges::{ArcMaterial, BarMaterial};
 use crate::ui::theme::{self, Fonts};
 
 /// The circuit drawn: an oval at night, so the road, walls, scenery and city of the circuits the
@@ -150,6 +150,7 @@ fn spawn_screen(
     mut commands: Commands,
     fonts: Res<Fonts>,
     mut arcs: ResMut<Assets<ArcMaterial>>,
+    mut bars: ResMut<Assets<BarMaterial>>,
     mut progress: ResMut<Progress>,
 ) {
     *progress = Progress::default();
@@ -176,7 +177,17 @@ fn spawn_screen(
                 TextColor(theme::TEXT),
                 theme::TEXT_SHADOW,
             ));
-            // The ring is the gauges' own material, so its pipeline is made here too.
+            // An unlit gauge in the corner, so the gauges' pipeline is made here too.
+            screen.spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    bottom: Val::Px(0.0),
+                    width: Val::Px(2.0),
+                    height: Val::Px(2.0),
+                    ..default()
+                },
+                MaterialNode(bars.add(BarMaterial::new(4.0, true, 1.0))),
+            ));
             screen.spawn((
                 LoadingRing,
                 Node {

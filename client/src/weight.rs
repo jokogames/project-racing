@@ -34,11 +34,13 @@ const GRAVITY: f32 = 9.81;
 /// Heavier since v1.0.0-rc.55, at the user's word "Les voitures doivent paraître plus lourdes [...]
 /// La voiture paraît trop fragile, un peu trop de basculement": slower, half as far (4 degrees at
 /// most) and damped to 0.65, so the nose settles with barely an overshoot.
+/// Firm since v1.0.0-rc.64, at the user's word "La voiture gigote un peu trop, on doit la sentir
+/// plus "ferme" sur elle même": twice as quick, hardly overshooting, and half as far again.
 const PITCH: Spring = Spring {
-    frequency: 1.3,
-    damping: 0.65,
-    gain: 0.09 * PI / 180.0,
-    limit: 4.0 * PI / 180.0,
+    frequency: 2.6,
+    damping: 0.95,
+    gain: 0.045 * PI / 180.0,
+    limit: 2.0 * PI / 180.0,
 };
 /// The body rolling about the car's length, to the outside of a turn. Heavier since v0.1.44, at
 /// the user's word for more weight: slower to lean and to come back (1 Hz, 1.3 before), and
@@ -49,11 +51,12 @@ const PITCH: Spring = Spring {
 /// [`PITCH`]): it leans further, 7 degrees at most, and rocks back once past level as it rights
 /// itself. Heavier since v1.0.0-rc.55 (see [`PITCH`]): half the lean, 3.5 degrees at most, slower
 /// and damped to 0.7, so the body no longer tips out of a turn and back.
+/// Firm since v1.0.0-rc.64 (see [`PITCH`]).
 const ROLL: Spring = Spring {
-    frequency: 1.2,
-    damping: 0.7,
-    gain: 0.05 * PI / 180.0,
-    limit: 3.5 * PI / 180.0,
+    frequency: 2.6,
+    damping: 0.95,
+    gain: 0.025 * PI / 180.0,
+    limit: 1.8 * PI / 180.0,
 };
 /// The body sinking toward the road when it is pressed into it, and rising when it is lightened,
 /// in meters. Stiffer than the rest: a banking transition taken off the centerline lifts the car
@@ -63,11 +66,12 @@ const ROLL: Spring = Spring {
 /// Bouncy since v1.0.0-rc.44 (see [`PITCH`]): damped to 0.32, with room to sink 15 cm into the
 /// raised ride height ([`RIDE_HEIGHT`]), so a landing or a hit makes the body bounce two or three
 /// times on its springs. Damped to 0.5 since v1.0.0-rc.55 (see [`PITCH`]): one bounce, a heavy one.
+/// Firm since v1.0.0-rc.64 (see [`PITCH`]): it sinks and comes back, without a bounce.
 const HEAVE: Spring = Spring {
-    frequency: 1.8,
-    damping: 0.5,
-    gain: 0.006,
-    limit: 0.15,
+    frequency: 3.2,
+    damping: 0.9,
+    gain: 0.003,
+    limit: 0.08,
 };
 /// How high the body rides over its wheels, in meters, beyond where it was drawn: the car stands
 /// on its suspension (since v1.0.0-rc.44, the user's word "tu peux lever légèrement les voitures
@@ -75,7 +79,7 @@ const HEAVE: Spring = Spring {
 pub const RIDE_HEIGHT: f32 = 0.15;
 /// How fast a hit sends the body down onto its springs, in m/s per m/s of speed lost at once:
 /// every jolt shakes it up and down as well as about.
-const HIT_BOUNCE: f32 = 0.08;
+const HIT_BOUNCE: f32 = 0.05;
 /// How hard the road's hold (`Car::load`) presses the body onto its springs, in m/s² per unit of
 /// hold beyond the car's weight: at top speed, the shipped hold of 0.35 sinks the body 5 cm
 /// (since v1.0.0-rc.26, the user's word "Il faut qu'il y ait une force d'adhérence avec la
@@ -293,6 +297,9 @@ impl Oscillator {
 /// How high over the road a barrel roll turns the car about, in meters: about the middle of its
 /// body.
 const ROLL_AXIS_HEIGHT: f32 = 0.6;
+/// Where the wheels stand, in meters ahead of the car's middle and out from it.
+const WHEEL_AHEAD: f32 = 1.5;
+const WHEEL_OUT: f32 = 1.0;
 
 /// The edge a car pressed onto a wall rolls over: low on its side, about where its hull's
 /// widest point meets the road, so the underside comes to lie against the wall.
@@ -367,6 +374,26 @@ pub(crate) fn sway(
                 under = under * turn;
             }
         }
+        // Tilted by an Air Roll, and standing on the one wheel it lands on: turned about its
+        // middle, and raised so its lowest wheel touches the road rather than goes through it.
+        if car.tilt != 0.0 || car.nose != 0.0 {
+            let axis = Vec3::Y * ROLL_AXIS_HEIGHT;
+            let turned = Quat::from_rotation_x(car.tilt) * Quat::from_rotation_z(-car.nose);
+            let lowest = [
+                Vec3::new(WHEEL_AHEAD, 0.0, WHEEL_OUT),
+                Vec3::new(WHEEL_AHEAD, 0.0, -WHEEL_OUT),
+                Vec3::new(-WHEEL_AHEAD, 0.0, WHEEL_OUT),
+                Vec3::new(-WHEEL_AHEAD, 0.0, -WHEEL_OUT),
+            ]
+            .map(|wheel| (turned * (wheel - axis) + axis).y)
+            .into_iter()
+            .fold(0.0, f32::min);
+            let turn = Transform::from_translation(axis + Vec3::Y * -lowest)
+                * Transform::from_rotation(turned)
+                * Transform::from_translation(-axis);
+            body = turn * body;
+            under = turn * under;
+        }
         // Pressed onto a wall by a Dash: rolled a quarter turn over its edge on that side,
         // so its underside, where its wheels would be, lies flat against the wall (since
         // v1.0.0-rc1). The body's `+z` is the car's right.
@@ -422,7 +449,7 @@ mod tests {
         };
         let straight = tilt(0.0);
         let swung = tilt(55.0);
-        assert!(straight.z < -0.02, "no lean: {straight}");
+        assert!(straight.z < -0.01, "no lean: {straight}");
         assert!(
             (swung - straight).length() < 1e-3,
             "{swung} against {straight}"
@@ -460,7 +487,7 @@ mod tests {
     fn a_turn_rolls_the_body_to_the_outside() {
         let (_, body) = pushed(Vec3::Z * 30.0, 30.0, 2.0);
         let top = body.rotation * Vec3::Y;
-        assert!(top.z < -0.02, "{top}");
+        assert!(top.z < -0.01, "{top}");
     }
 
     /// Pressed into the road, as in a banked bowl or at the foot of a dive, the body sinks; standing
@@ -474,10 +501,10 @@ mod tests {
         assert!(still.rotation.angle_between(Quat::IDENTITY) < 1e-4);
     }
 
-    /// A hit or a landing sets the body bouncing: down onto its springs, back up past where it
-    /// rests, and settled a second or two later (since v1.0.0-rc.44).
+    /// A hit or a landing sends the body down onto its springs and it comes back at once, without
+    /// bouncing (since v1.0.0-rc.64; it bounced from v1.0.0-rc.44).
     #[test]
-    fn a_hit_sets_the_body_bouncing() {
+    fn a_hit_sinks_the_body_and_it_comes_back_firmly() {
         let mut sway = Sway::default();
         let hit = Some(Push {
             acceleration: Vec3::ZERO,
@@ -495,9 +522,9 @@ mod tests {
         }
         let lowest = heights.iter().copied().fold(f32::MAX, f32::min);
         let highest = heights[..90].iter().copied().fold(f32::MIN, f32::max);
-        assert!(lowest < -0.03, "{lowest}");
-        assert!(highest > 0.005, "it never bounced back up: {highest}");
-        assert!(heights[179].abs() < 0.005, "{}", heights[179]);
+        assert!(lowest < -0.005, "{lowest}");
+        assert!(highest < 0.001, "it bounced: {highest}");
+        assert!(heights[30].abs() < 0.001, "{}", heights[30]);
     }
 
     /// The springs never go past their limits, and stay calm at a low frame rate.

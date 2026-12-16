@@ -33,6 +33,10 @@ const INTERPOLATION_DELAY: f64 = 3.0 * TICK_SECONDS as f64;
 /// expects. Small, so one delayed snapshot barely moves the estimate, but a lasting delay is
 /// followed within a second or two.
 const CLOCK_CATCH_UP: f64 = 0.02;
+/// The same when they arrive earlier, up to [`CLOCK_JUMP`] seconds earlier; past it the estimate
+/// was wrong and is replaced.
+const CLOCK_HURRY: f64 = 0.08;
+const CLOCK_JUMP: f64 = 0.03;
 
 pub struct RacePlugin;
 
@@ -666,7 +670,13 @@ impl SnapshotBuffer {
         self.clock_offset = Some(match self.clock_offset {
             // Later than expected: probably a delayed snapshot, follow slowly.
             Some(current) if offset > current => current + (offset - current) * CLOCK_CATCH_UP,
-            // Earlier than expected: the estimate was pessimistic, adopt it.
+            // A little earlier: follow it, quicker but not at once, or every car on screen jumps
+            // ahead with the clock, 9 cm for each millisecond at top speed (since v1.0.0-rc.64,
+            // the user's word "Il y a des a-coups d'image").
+            Some(current) if current - offset < CLOCK_JUMP => {
+                current + (offset - current) * CLOCK_HURRY
+            }
+            // Far earlier: the estimate was pessimistic, adopt it.
             _ => offset,
         });
         self.snapshots.push_back(snapshot);
@@ -759,6 +769,8 @@ pub(crate) fn interpolate(from: &Car, to: &Car, t: f32) -> Car {
         altitude: lerp(from.altitude, to.altitude),
         climb: lerp(from.climb, to.climb),
         thrust: lerp(from.thrust, to.thrust),
+        tilt: lerp(from.tilt, to.tilt),
+        nose: lerp(from.nose, to.nose),
         ..*to
     }
 }

@@ -266,7 +266,10 @@ fn spawn_hud(
     touchscreen: Res<Touchscreen>,
     preferences: Res<StoredPreferences>,
     script: Res<crate::settings::Script>,
-    mut arc_materials: ResMut<Assets<super::gauges::ArcMaterial>>,
+    (mut arc_materials, mut bar_materials): (
+        ResMut<Assets<super::gauges::ArcMaterial>>,
+        ResMut<Assets<super::gauges::BarMaterial>>,
+    ),
 ) {
     let controls = preferences.get().controls;
     // A phone is a short screen held close, with a thumb over each bottom corner: everything is
@@ -649,11 +652,11 @@ fn spawn_hud(
                 }
             });
 
-            // Around the car, near the middle: the drift, turbo and thrust gauges as arcs.
-            super::gauges::spawn_gauges(root, &fonts, &mut arc_materials, touchscreen.0);
+            // Around the car, near the middle: the drift, turbo and thrust gauges.
+            super::gauges::spawn_gauges(root, &fonts, &mut bar_materials, touchscreen.0);
 
-            // The speed, centered inside the gauges' ring, just over the turbo's arc
-            // (gauges::speed_place). Its node is the ring's center; the line hangs from it.
+            // The speed, right over the gauges' bars (gauges::speed_place). Its node is what they
+            // are centered on; the line hangs from it.
             let speed_size = pick(44.0, 30.0);
             let line = speed_size * 1.2;
             let ((center_x, center_y), top) = super::gauges::speed_place(touchscreen.0, line);
@@ -1100,7 +1103,7 @@ fn build_model(
             gauges.shown = true;
             gauges.turbo = (car.turbo, car.turbo_boost > 0.0);
             let tuning = membership.state.as_ref().map(|state| &state.tuning);
-            // The drift arc holds the charge itself while drifting, from nothing to the most a
+            // The drift's bar holds the charge itself while drifting, from nothing to the most a
             // drift pays, with where it starts to pay; then the boost it paid out.
             gauges.drift = match tuning {
                 Some(tuning) if car.is_drifting() => {

@@ -405,12 +405,75 @@ mod tests {
                     "from {from:.0} m/s, hopping {hopping}, weave {weave}: {speed:.1} m/s, {far:.0} m, {hops} hops"
                 );
                 assert!(!hopping || hops > 15, "{hops} hops");
-                // Hopping straight on gains nothing and costs nothing; weaving costs a little.
+                // Landing flat, a hop gains nothing over driving: it may even cost a little.
                 if weave == 0.0 {
-                    assert!((speed - flat).abs() < 0.5, "{speed} against {flat}");
+                    assert!(speed < flat + 0.5, "{speed} against {flat}");
                 }
             }
         }
+    }
+
+    /// The bunny hop (since v1.0.0-rc.64): jump, dodge, tilt the car to the right with the Air Roll,
+    /// land on the front right wheel, jump again. Nothing of it is a move of its own, only the rules
+    /// of the jump, the dodge and the landing; chained, it gathers speed the road alone never
+    /// gives, and the same hops landed flat do not.
+    #[test]
+    fn bunny_hops_on_one_wheel_gather_speed() {
+        use racing_sim::TICK_SECONDS;
+        use racing_sim::car::{Car, CarInput};
+
+        let tracks = load_tracks(&data_dir()).unwrap();
+        let track = &tracks["bunny"].track;
+        let tuning = load_car_tuning(&data_dir().join(CAR_TUNING_FILE), &tracks).unwrap();
+        // `late`: how many ticks after touching the road the jump is pressed.
+        let run = |tilted: bool, dodging: bool, late: usize, seconds: f32| {
+            let mut car = Car::on_grid(track, 0);
+            let start = track.point_at(50.0);
+            car.position = start.position;
+            car.velocity = start.direction * tuning.top_speed;
+            car.heading = start.direction.to_angle();
+            let (mut hops, mut on_wheel, mut grounded, mut flown) = (0, 0, 0, 0);
+            for _ in 0..(seconds / TICK_SECONDS) as usize {
+                let mut input = CarInput::new(true, 0.0);
+                if car.is_airborne() {
+                    flown += 1;
+                    grounded = 0;
+                    input = CarInput::new(true, if tilted { 0.9 } else { 0.0 })
+                        .with_drift(true)
+                        .with_air_roll(tilted, 0.3)
+                        .with_dash(dodging && flown == 2);
+                } else {
+                    if flown > 0 && car.wheel > 0.0 {
+                        on_wheel += 1;
+                    }
+                    flown = 0;
+                    // Held from one hop to the next, so the stick only tilts the car.
+                    input = input.with_drift(car.wheel > 0.0);
+                    if grounded == late {
+                        hops += 1;
+                        input = input.with_jump(true);
+                    }
+                    grounded += 1;
+                }
+                car.step(input, &tuning, track);
+                assert_eq!(car.respawns, 0);
+            }
+            (car.velocity.length(), hops, on_wheel)
+        };
+        for seconds in [2.0, 5.0, 10.0] {
+            println!("{seconds} s: {:?}", run(true, true, 0, seconds));
+        }
+        for late in [3, 8, 14] {
+            println!("10 s, {late} ticks late: {:?}", run(true, true, late, 10.0));
+        }
+        let (flat, _, _) = run(false, true, 0, 10.0);
+        let (undodged, _, _) = run(true, false, 0, 10.0);
+        println!("flat {flat:.1}, without dodging {undodged:.1}");
+        let (speed, hops, on_wheel) = run(true, true, 4, 10.0);
+        assert!(on_wheel + 2 > hops, "{on_wheel} of {hops} on one wheel");
+        assert!(speed > tuning.top_speed * 1.35, "only {speed} m/s");
+        assert!(speed > flat + 10.0, "{speed} against {flat} landed flat");
+        assert!((undodged - tuning.top_speed).abs() < 1.0, "{undodged}");
     }
 
     /// Every shipped track loads, and the autopilot laps it with the shipped car: drifting without

@@ -138,6 +138,16 @@ pub struct Car {
     /// steering the car. Its side, as the dash's.
     pub roll: f32,
     pub roll_side: i8,
+    /// Whether the car has used its dodge since it left the road: one a flight.
+    pub dodged: bool,
+    /// How far the car is tilted about its length, in radians, its right side down positive, and
+    /// its nose about its width, down positive: turned by the Air Roll, kept once it is let go
+    /// of, and what it lands on (since v1.0.0-rc.64). Back level on the road.
+    pub tilt: f32,
+    pub nose: f32,
+    /// Seconds left of the car standing on the one wheel it landed on: until they run out the road
+    /// takes nothing from its speed.
+    pub wheel: f32,
     /// How the car was as it passed its last gate, for a reset that puts it back as it was then.
     /// `None` until it has passed one.
     pub passed: Option<Passed>,
@@ -163,6 +173,24 @@ pub const FALL_BELOW: f32 = 15.0;
 pub const ASTRAY_SECONDS: f32 = 2.4;
 /// How far to a side the stick must be for a Dash to throw the car that way rather than roll it.
 const DASH_STICK: f32 = 0.3;
+/// A car comes down on one wheel when it is tilted between these two, in degrees: less, and it is
+/// flat on the four; more, and it falls on its side.
+const WHEEL_TILT: (f32, f32) = (9.0, 70.0);
+/// A car that was in the air for less than this, in seconds, went over a bump: it does not land.
+const LANDING_AIRTIME: f32 = 0.15;
+/// How fast the Air Roll tilts the car toward where the stick asks, and how fast it comes back
+/// level on one wheel and on the four, per second.
+const TILT_RATE: f32 = 14.0;
+const LEVEL_ON_WHEEL: f32 = 5.0;
+const LEVEL_ON_ROAD: f32 = 16.0;
+/// The climb a dodge gives a car that is coming down, in m/s, and the share of the pull of
+/// gravity it feels while it rolls: the roll has the time to go right round before the road.
+const DODGE_LIFT: f32 = 4.0;
+const DODGE_FLOAT: f32 = 0.5;
+/// How far the nose of a car falling freely dips, in radians per m/s of its fall, and at most: a
+/// car comes down nose first, so on a front wheel.
+const NOSE_PER_FALL: f32 = 0.009;
+const NOSE_MOST: f32 = 0.16;
 /// Seconds over which a car pressed against a wall rolls back onto its wheels.
 const PRESS_RELEASE: f32 = 0.2;
 
@@ -538,6 +566,20 @@ pub struct CarTuning {
     pub air_roll_grip: f32,
     pub air_roll_dive: f32,
     pub air_roll_lift: f32,
+    /// How far over the Air Roll tilts the car with the stick fully to a side, and its nose with
+    /// the stick fully forward, in degrees: what it needs to land on one wheel.
+    pub air_roll_tilt: f32,
+    pub air_roll_nose: f32,
+    /// The dodge, a press of the dash in the air (since v1.0.0-rc.64): a barrel roll that throws
+    /// the car the way its body points by `dodge_speed` (m/s), less the nearer it is to
+    /// `dodge_top_speed` (m/s), and nothing past it. Once a flight.
+    pub dodge_speed: f32,
+    pub dodge_top_speed: f32,
+    /// Coming down flat, the road takes this share, from 0 to 1, of what the car has beyond its
+    /// top speed, unless a boost is pushing it. Landing on one wheel it takes nothing, and nothing
+    /// for `wheel_time` (s) after: long enough to jump again.
+    pub landing_loss: f32,
+    pub wheel_time: f32,
     /// As a drift's body swings back into line, the travel turns to meet it by this share of the
     /// way the body closes, and when the drift ends this share of what is left becomes a slide
     /// the grip takes up: the car comes out of its slide on a curve, as a real one does, instead
@@ -702,6 +744,11 @@ impl CarTuning {
             ("air_roll_grip", self.air_roll_grip),
             ("air_roll_dive", self.air_roll_dive),
             ("air_roll_lift", self.air_roll_lift),
+            ("air_roll_tilt", self.air_roll_tilt),
+            ("air_roll_nose", self.air_roll_nose),
+            ("dodge_speed", self.dodge_speed),
+            ("landing_loss", self.landing_loss),
+            ("wheel_time", self.wheel_time),
             ("drift_exit_share", self.drift_exit_share),
             ("drift_kick_time", self.drift_kick_time),
             ("drift_kick_swing", self.drift_kick_swing),
@@ -723,10 +770,17 @@ impl CarTuning {
         for (name, value) in [
             ("air_steering", self.air_steering),
             ("drift_exit_share", self.drift_exit_share),
+            ("landing_loss", self.landing_loss),
         ] {
             if value > 1.0 {
                 return Err(format!("{name} must be at most 1, not {value}"));
             }
+        }
+        if !(self.dodge_top_speed.is_finite() && self.dodge_top_speed > 0.0) {
+            return Err(format!(
+                "dodge_top_speed must be a positive number, not {}",
+                self.dodge_top_speed
+            ));
         }
         if self.drift_button_charge < 1.0 {
             return Err(format!(
@@ -928,6 +982,102 @@ impl Car {
         };
     }
 
+    /// The dodge: once a flight, a press of the dash in the air rolls the car right round, quickly,
+    /// to the side of the stick, and throws it the way its body points. What Rocket Racing chains
+    /// its hops with (since v1.0.0-rc.64, the user's word "Après le jump, on doit pouvoir air
+    /// dodge et ca nous fait faire un tonneau rapide dans la direction de la voiture").
+    fn dodge(&mut self, input: CarInput, tuning: &CarTuning) {
+        self.dodged = true;
+        let steer = input.steer();
+        self.roll = tuning.roll_time;
+        self.roll_side = if steer.abs() >= DASH_STICK {
+            if steer > 0.0 { 1 } else { -1 }
+        } else if self.is_drifting() {
+            self.drift
+        } else {
+            1
+        };
+        self.climb = self.climb.max(DODGE_LIFT);
+        let share = (1.0 - self.velocity.length() / tuning.dodge_top_speed).max(0.0);
+        let body = Vec2::from_angle(self.body_heading());
+        let before = self.velocity;
+        self.velocity += body * tuning.dodge_speed * share;
+        if self.is_drifting() && before.length_squared() > 1e-6 {
+            // The travel bent toward the nose, which stays where it was pointing.
+            let bent = before.angle_to(self.velocity);
+            self.heading = wrap_angle(self.heading + bent);
+            self.body -= bent;
+        }
+    }
+
+    /// Whether the car holds its line: with the drift button held in the air, its orientation, its
+    /// travel and its drift stay as they were when it left the road, whatever the stick does,
+    /// which is then free to tilt it; and so on the one wheel it lands on, until it is down on the
+    /// four (since v1.0.0-rc.64, the user's word "Si maintient la touche de drift en thrustant
+    /// et/ou jumpant, cela doit conserver notre orientation et notre niveau de drift").
+    fn holds_its_line(&self, input: CarInput) -> bool {
+        input.drift && (self.is_airborne() || self.wheel > 0.0)
+    }
+
+    /// How far round a barrel roll the car is, in radians, its right side going down positive:
+    /// eased in and out, as it is drawn.
+    pub fn rolled(&self, tuning: &CarTuning) -> f32 {
+        let (share, side) = self.roll_share(tuning);
+        side * std::f32::consts::TAU * share * share * (3.0 - 2.0 * share)
+    }
+
+    /// Tilts the car in the air with the Air Roll, and brings it back level on the road. In the
+    /// air, let go of, it keeps its tilt; its nose dips as it falls.
+    fn lean(&mut self, input: CarInput, tuning: &CarTuning, dt: f32) {
+        if !self.is_airborne() {
+            let rate = if self.wheel > 0.0 {
+                LEVEL_ON_WHEEL
+            } else {
+                LEVEL_ON_ROAD
+            };
+            self.tilt *= decay(rate, dt);
+            self.nose *= decay(rate, dt);
+            if self.tilt.abs() < 1e-3 {
+                self.tilt = 0.0;
+            }
+            if self.nose.abs() < 1e-3 {
+                self.nose = 0.0;
+            }
+            return;
+        }
+        let eased = 1.0 - decay(TILT_RATE, dt);
+        let mut nose = (-self.climb * NOSE_PER_FALL).clamp(-NOSE_MOST, NOSE_MOST);
+        if input.air_roll {
+            let tilt = tuning.air_roll_tilt.to_radians() * input.steer();
+            self.tilt += (tilt - self.tilt) * eased;
+            nose += tuning.air_roll_nose.to_radians() * input.pitch();
+        }
+        self.nose += (nose - self.nose) * eased;
+    }
+
+    /// The car comes down on the road. Tilted, it lands on one wheel and keeps all its speed;
+    /// flat, the road takes back a share of what it has beyond its top speed. A barrel roll that
+    /// is far enough round counts: the car lands on whatever it has turned to.
+    fn land(&mut self, tuning: &CarTuning) {
+        self.dodged = false;
+        if self.airtime < LANDING_AIRTIME {
+            return;
+        }
+        let tilt = wrap_angle(self.tilt + self.rolled(tuning));
+        let degrees = tilt.abs().to_degrees();
+        if (WHEEL_TILT.0..=WHEEL_TILT.1).contains(&degrees) {
+            self.tilt = tilt;
+            self.roll = 0.0;
+            self.wheel = tuning.wheel_time;
+        } else if !self.is_boosting() {
+            let speed = self.velocity.length();
+            let excess = speed - tuning.top_speed;
+            if excess > 0.0 {
+                self.velocity *= (speed - excess * tuning.landing_loss) / speed;
+            }
+        }
+    }
+
     /// A press of the dash button, once the last dash or roll has had `dash_wait`. With the stick
     /// to a side and the wall on that side within `dash_reach`, the car is thrown at it for the
     /// time it takes to get there, and lands on it pressed flat; with the wall farther off, or
@@ -940,6 +1090,12 @@ impl Car {
         self.dash_wait = (self.dash_wait - dt).max(0.0);
         let pressed = input.dash && !self.dash_button;
         self.dash_button = input.dash;
+        if pressed && self.is_airborne() {
+            if !self.dodged {
+                self.dodge(input, tuning);
+            }
+            return;
+        }
         if !pressed || self.dash_wait > 0.0 {
             return;
         }
@@ -1108,9 +1264,11 @@ impl Car {
             } else if road {
                 return;
             }
+            self.wheel = 0.0;
         }
         self.airtime += dt;
-        let mut lift = -tuning.air_gravity;
+        let dodging = self.dodged && self.roll > 0.0;
+        let mut lift = -tuning.air_gravity * if dodging { DODGE_FLOAT } else { 1.0 };
         if input.air_roll && self.is_airborne() {
             // The Air Roll: the stick pushed forward dives, pulled back holds the car up.
             let pitch = input.pitch();
@@ -1140,7 +1298,7 @@ impl Car {
             self.thrust = (self.thrust - dt).max(0.0);
             self.thrusting = true;
         }
-        if road && !self.thrusting && self.climb < 0.0 {
+        if road && !self.thrusting && !dodging && self.climb < 0.0 {
             // Over the road, its hold pulls a car coming down back onto it harder the faster it
             // goes, so a hop lands firmly instead of floating down; over a gap nothing holds it.
             lift -= tuning.air_gravity * (self.load(tuning) - 1.0);
@@ -1155,6 +1313,7 @@ impl Car {
             // with the road.
             self.altitude = 0.0;
             self.climb = road_rate;
+            self.land(tuning);
         } else if self.altitude == 0.0 {
             // Rolled off the lip with no climb at all: the fall starts on the next tick.
             self.altitude = -f32::EPSILON;
@@ -1176,7 +1335,9 @@ impl Car {
             return;
         }
         self.reset_button = resetting;
+        self.wheel = (self.wheel - dt).max(0.0);
         self.start_dash(input, tuning, track, dt);
+        self.lean(input, tuning, dt);
         let before = track.project_near(self.position, self.road);
         let was_inside = track.within_walls(&before);
         let height_before = track.height_at(&before);
@@ -1290,7 +1451,11 @@ impl Car {
         } else {
             0.0
         };
-        self.swing(tuning, dt);
+        if self.holds_its_line(input) {
+            self.body_rate = 0.0;
+        } else {
+            self.swing(tuning, dt);
+        }
         self.drift_button = input.drift;
         self.turbo_button = input.turbo;
     }
@@ -1404,6 +1569,7 @@ impl Car {
             // has followed it.
             if input.drift
                 && self.drift_against == 0.0
+                && self.wheel <= 0.0
                 && input.steer() * f32::from(self.drift) < -DRIFT_SWITCH_STICK
             {
                 self.drift = -self.drift;
@@ -1573,6 +1739,11 @@ impl Car {
     }
 
     fn steer(&mut self, input: CarInput, tuning: &CarTuning, dt: f32) {
+        if self.holds_its_line(input) {
+            self.yaw_rate = 0.0;
+            self.kick = 0.0;
+            return;
+        }
         let steering_speed = self.forward_speed().max(tuning.min_steering_speed);
         // The curvature at full lock of a car that grips, on a radius that widens with speed.
         let speed_share = (steering_speed / tuning.top_speed).min(1.0);
@@ -1632,8 +1803,11 @@ impl Car {
         let right = -forward.perp();
         let speed = self.velocity.length();
         let forward_speed = self.drive(self.velocity.dot(forward), speed, input, tuning, dt);
-        // Nothing grips in the air: the travel follows the nose only slowly.
-        let grip = if self.is_airborne() {
+        // Nothing grips in the air: the travel follows the nose only slowly, and not at all while
+        // the car holds its line. On one wheel hardly more.
+        let grip = if self.holds_its_line(input) {
+            0.0
+        } else if self.is_airborne() || self.wheel > 0.0 {
             self.air_grip(input, tuning)
         } else {
             tuning.grip * self.load(tuning)
@@ -1695,7 +1869,13 @@ impl Car {
         } else {
             // Faster than the engine alone goes, after a boost or down a dive, the car keeps its
             // momentum: the excess fades, a lot of it quickly and the last of it slowly.
-            let excess = (speed - tuning.top_speed).max(0.0);
+            // In the air and on one wheel nothing takes it.
+            let free = self.is_airborne() || self.wheel > 0.0;
+            let excess = if free {
+                0.0
+            } else {
+                (speed - tuning.top_speed).max(0.0)
+            };
             let held_back = excess * (1.0 - decay(tuning.overspeed_drag, dt));
             let coasting = if input.accelerate {
                 0.0
@@ -1704,7 +1884,7 @@ impl Car {
             };
             move_towards(forward_speed, 0.0, held_back + coasting)
         };
-        if input.drift && !self.is_airborne() {
+        if input.drift && !self.is_airborne() && self.wheel <= 0.0 {
             // The drift button brakes, hard, for as long as it is held and whether or not it has
             // the bike in a drift yet (since v1.0.0-rc.60): a turn is slowed into, then boosted
             // out of.
@@ -2959,6 +3139,161 @@ mod tests {
         assert!(rolled > 1.5 * turned, "{rolled} {turned}");
     }
 
+    /// The drift button held off the road keeps the car as it left it, whatever the stick does:
+    /// where it points, where it goes and what its drift has built.
+    #[test]
+    fn the_drift_button_held_in_the_air_keeps_the_line() {
+        let track = Track::build(&open_track()).unwrap();
+        for thrust in [false, true] {
+            let mut car = at_top_speed(&track);
+            press_into_a_drift(&mut car, 1.0, &track);
+            run(&mut car, drifting(1.0), 1.0, &track);
+            let up = drifting(1.0).with_jump(true).with_thrust(thrust);
+            car.step(up, &tuning(), &track);
+            car.step(up, &tuning(), &track);
+            assert!(car.is_airborne() && car.is_drifting());
+            let (body, travel) = (car.body_heading(), car.velocity.to_angle());
+            let charge = car.drift_charge;
+            let mut flown = 0;
+            for _ in 0..ticks(0.5) {
+                // The stick thrown the other way, as to tilt the car.
+                let input = drifting(-1.0)
+                    .with_jump(true)
+                    .with_thrust(thrust)
+                    .with_air_roll(true, 0.0);
+                car.step(input, &tuning(), &track);
+                if !car.is_airborne() {
+                    break;
+                }
+                flown += 1;
+                assert!(wrap_angle(car.body_heading() - body).abs() < 1e-3);
+                assert!(wrap_angle(car.velocity.to_angle() - travel).abs() < 1e-3);
+                assert_eq!(car.drift_charge, charge);
+                assert!(car.is_drifting());
+            }
+            assert!(flown > 5, "{flown} ticks in the air");
+        }
+    }
+
+    /// A press of the dash in the air rolls the car right round and throws it the way its body
+    /// points, across its travel in a drift, its nose where it was; once a flight.
+    #[test]
+    fn a_dodge_throws_the_car_where_it_points_once_a_flight() {
+        let track = Track::build(&open_track()).unwrap();
+        let tuning = tuning();
+        let mut car = at_top_speed(&track);
+        press_into_a_drift(&mut car, 1.0, &track);
+        run(&mut car, drifting(1.0), 1.0, &track);
+        for _ in 0..2 {
+            car.step(drifting(1.0).with_jump(true), &tuning, &track);
+        }
+        let (before, body) = (car.velocity, car.body_heading());
+        car.step(drifting(0.0).with_dash(true), &tuning, &track);
+        let gained = car.velocity - before;
+        assert!(gained.length() > 3.0, "{gained}");
+        assert!(gained.angle_to(Vec2::from_angle(body)).abs() < 0.05);
+        assert!(wrap_angle(car.body_heading() - body).abs() < 1e-3);
+        assert!(car.roll > 0.0 && car.dodged);
+        let speed = car.velocity.length();
+        car.step(drifting(0.0), &tuning, &track);
+        car.step(drifting(0.0).with_dash(true), &tuning, &track);
+        assert!(car.velocity.length() < speed + 0.01, "dodged twice");
+        while car.is_airborne() {
+            car.step(ACCELERATE, &tuning, &track);
+        }
+        assert!(!car.dodged, "the road gives it back");
+    }
+
+    /// Tilted by the Air Roll, the car lands on one wheel, keeps all its speed and stands there for
+    /// a moment; flat, the road takes its share of what is beyond top speed.
+    #[test]
+    fn landing_on_one_wheel_keeps_the_speed() {
+        let track = Track::build(&open_track()).unwrap();
+        let tuning = tuning();
+        let land = |steer: f32| {
+            let mut car = at_top_speed(&track);
+            car.velocity *= 1.5;
+            let speed = car.velocity.length();
+            car.step(ACCELERATE.with_jump(true), &tuning, &track);
+            assert!(car.is_airborne());
+            while car.is_airborne() {
+                let rolling = CarInput::new(true, steer)
+                    .with_drift(true)
+                    .with_air_roll(true, 0.0);
+                car.step(rolling, &tuning, &track);
+            }
+            (car, car.velocity.length() / speed)
+        };
+        let (right, kept) = land(1.0);
+        assert!(right.wheel > 0.0 && right.tilt > 0.2, "{}", right.tilt);
+        assert!(kept > 0.99, "{kept}");
+        let (left, _) = land(-1.0);
+        assert!(left.wheel > 0.0 && left.tilt < -0.2, "{}", left.tilt);
+        let (flat, kept) = land(0.0);
+        assert!(flat.wheel == 0.0);
+        assert!(kept < 0.9, "{kept}");
+        // Down on the four wheels in the end, level.
+        let mut car = right;
+        run(&mut car, ACCELERATE, 1.0, &track);
+        assert!(car.tilt == 0.0 && car.nose == 0.0 && car.wheel == 0.0);
+    }
+
+    /// What a drift is worth in the shipped car: through a right angle and the four seconds
+    /// after it, a drift held on its button carries the car further than gripping the same turn,
+    /// though the button slows it on the way in (since v1.0.0-rc.64, the user's word "Le drift
+    /// ralentit un peu trop, drifter n'est pas intéressant pour le gain de vitesse").
+    #[test]
+    fn a_shipped_drift_pays_in_speed() {
+        let tuning: CarTuning = ron::from_str(include_str!("../../server/data/car.ron")).unwrap();
+        // Wide enough to turn anywhere and never meet a wall.
+        let mut plain = open_track();
+        plain.width = 2000.0;
+        for segment in &mut plain.segments {
+            if let crate::track::Segment::Turn { radius, .. } = segment {
+                *radius = 1500.0;
+            }
+        }
+        let track = Track::build(&plain).unwrap();
+        let way = |angle: f32, hold: bool, drift: bool| {
+            let mut car = Car::new(Vec2::ZERO, 0.0);
+            for _ in 0..ticks(12.0) {
+                car.step(ACCELERATE, &tuning, &track);
+            }
+            let start = car.velocity.to_angle();
+            let (mut far, mut slowest, mut fastest) = (0.0, f32::MAX, 0.0f32);
+            let (mut turning, mut turned) = (true, 0.0);
+            for tick in 0..ticks(5.0) {
+                turning &= wrap_angle(start - car.velocity.to_angle()).to_degrees() < angle - 12.0;
+                let input = if turning {
+                    turned += TICK_SECONDS;
+                    CarInput::new(true, if drift { 1.0 } else { 0.7 })
+                        .with_drift(drift && (hold || tick < 3))
+                } else {
+                    ACCELERATE
+                };
+                car.step(input, &tuning, &track);
+                let speed = car.velocity.length();
+                far += speed * TICK_SECONDS;
+                slowest = slowest.min(speed);
+                fastest = fastest.max(speed);
+            }
+            println!(
+                "{angle} degrees, drift {drift}, held {hold}: turning {turned:.2} s, {far:.0} m in 5 s, {slowest:.1} to {fastest:.1} m/s, {:.1} at the end",
+                car.velocity.length()
+            );
+            far
+        };
+        for angle in [60.0, 90.0, 140.0] {
+            let (grip, tap, held) = (
+                way(angle, false, false),
+                way(angle, false, true),
+                way(angle, true, true),
+            );
+            assert!(tap > grip, "{angle}: tapped {tap}, gripping {grip}");
+            assert!(held > grip + 10.0, "{angle}: held {held}, gripping {grip}");
+        }
+    }
+
     /// A reset puts the car back at its last gate, as it passed it or standing still on it, keeps
     /// its turbo and counts as a respawn; held, it does it once.
     #[test]
@@ -3978,9 +4313,10 @@ mod tests {
         // degrees instead of 55, no speed lost, and charging 1.7 times faster than a tap.
         // Since v1.0.0-rc.60 the button brakes: the path turns 84.8 degrees in that second rather
         // than 101.1, and the body, less held by the road at that speed, stands 33.5 out.
-        // 76.3 since v1.0.0-rc.63, the slide starting calmer.
-        near("held, path at 1 s", drift(usize::MAX, 1.0).1, 76.3, 3.0);
-        near("held, body at 1 s", drift(usize::MAX, 1.0).0, 33.5, 2.0);
+        // 76.3 since v1.0.0-rc.63, the slide starting calmer; 82.5, the body 31.0 out, since
+        // v1.0.0-rc.64, the button braking at 20 m/s² rather than 32.
+        near("held, path at 1 s", drift(usize::MAX, 1.0).1, 82.5, 3.0);
+        near("held, body at 1 s", drift(usize::MAX, 1.0).0, 31.0, 2.0);
         let held_for = |hold: usize| {
             let mut car = fast();
             let speed = car.velocity.length();
@@ -3996,7 +4332,7 @@ mod tests {
         let ((held_lost, held_charge), (_, tapped_charge)) = (held_for(usize::MAX), held_for(3));
         // Since v1.0.0-rc.60 the button brakes hard, at the user's word "vraiment grosse perte de
         // vitesse sur touche de drift": held a second from top speed, 93 km/h gone.
-        near("held, speed lost in a second", -held_lost, 26.0, 1.5);
+        near("held, speed lost in a second", -held_lost, 16.3, 1.5);
         near(
             "held, charge against a tap's",
             held_charge / tapped_charge,

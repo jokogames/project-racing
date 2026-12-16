@@ -116,6 +116,7 @@ struct Ring {
 struct Seen {
     airborne: bool,
     thrusting: bool,
+    on_wheel: bool,
     last_pulse: f32,
 }
 
@@ -201,6 +202,11 @@ fn shed_rings(
             shed.push((PULSE, 0.0));
             was.last_pulse = now;
         }
+        // Down on one wheel: a small ring says the landing kept its speed (since v1.0.0-rc.64).
+        if car.wheel > 0.0 && !was.on_wheel {
+            shed.push((HOP_ECHO, 0.0));
+        }
+        was.on_wheel = car.wheel > 0.0;
         was.airborne = airborne;
         was.thrusting = car.thrusting;
         if shed.is_empty() {

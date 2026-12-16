@@ -20,7 +20,7 @@ pub mod ranked;
 pub mod rewards;
 
 /// Bump on every incompatible protocol change.
-pub const PROTOCOL_VERSION: u32 = 56;
+pub const PROTOCOL_VERSION: u32 = 57;
 
 /// Local server port. In production, the reverse proxy terminates TLS and forwards here.
 pub const DEFAULT_PORT: u16 = 8080;
@@ -899,6 +899,10 @@ mod tests {
                     dash_button: true,
                     roll: 0.3,
                     roll_side: 1,
+                    dodged: true,
+                    tilt: 0.4,
+                    nose: 0.1,
+                    wheel: 0.2,
                     passed: Some(racing_sim::car::Passed {
                         position: Vec2::new(4.0, 5.0),
                         velocity: Vec2::new(40.0, -1.0),
