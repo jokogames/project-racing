@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/jokogames/racing/actions/workflows/ci.yml/badge.svg)](https://github.com/jokogames/racing/actions/workflows/ci.yml)
 
-An online multiplayer cyber-bike racing game written in Rust with [Bevy](https://bevy.org). A game by **Joko Games**.
+An online multiplayer racing game written in Rust with [Bevy](https://bevy.org). A game by **Joko Games**.
 The graphics are deliberately geometric.
 
 > **All the code is written by an AI.** Claude (Anthropic), through Claude Code, writes the code and the documentation, and makes the technical choices.

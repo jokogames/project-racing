@@ -32,11 +32,11 @@ use crate::weight::{FollowedPush, Oscillator, Push, Spring, sway};
 use crate::world;
 
 /// Distance behind the car and height, in meters.
-const DISTANCE: f32 = 7.0;
-const HEIGHT: f32 = 2.8;
+const DISTANCE: f32 = 8.5;
+const HEIGHT: f32 = 3.2;
 /// The camera aims this far ahead of the car, this high.
 const LOOK_AHEAD: f32 = 6.0;
-const LOOK_HEIGHT: f32 = 0.6;
+const LOOK_HEIGHT: f32 = 1.0;
 /// How quickly the camera swings back behind the car when it turns, per second. The slight lag
 /// shows the car turning, instead of the whole world rotating around a fixed car. 7 since
 /// v1.0.0-rc14, back to 5 since v1.0.0-rc.24 with a heavier car: the camera swinging round more

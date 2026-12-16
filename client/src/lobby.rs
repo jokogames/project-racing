@@ -231,7 +231,7 @@ pub fn join_error_text(error: JoinError) -> &'static str {
         JoinError::UnknownTrack => "The server does not have this track.",
         JoinError::AccountRequired => "Ranked is for players with an account: sign in to play it.",
         JoinError::InvalidTrack => {
-            "The server refused this circuit: it does not build, or a bike does not fit it."
+            "The server refused this circuit: it does not build, or the car does not fit it."
         }
     }
 }

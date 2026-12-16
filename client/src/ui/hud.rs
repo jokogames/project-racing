@@ -27,7 +27,6 @@ use super::touch::Touchscreen;
 use super::widgets::{ButtonKind, button, panel, small_hint, small_hint_row};
 use crate::bindings::{Action, Input};
 use crate::camera::MainCamera;
-use crate::i18n::tr;
 use crate::latency::{Latency, LatencyOverlay};
 use crate::lobby::{CurrentLobby, Membership, Tracks, leave_lobby};
 use crate::net::Network;
@@ -770,7 +769,7 @@ fn spawn_hud(
                                 Block::SpectatingHints,
                                 small_hint_row(),
                                 children![
-                                    small_hint(&fonts, "← →", "D-pad", tr("Other bike")),
+                                    small_hint(&fonts, "← →", "D-pad", "Other car"),
                                     small_hint(&fonts, "V", "Y", "Camera"),
                                     small_hint(&fonts, "Esc", "Start", "Menu"),
                                 ],

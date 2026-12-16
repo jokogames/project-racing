@@ -4753,7 +4753,7 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "racing-android"
-version = "1.0.0-rc.61"
+version = "1.0.0-rc.62"
 dependencies = [
  "bevy",
  "racing-client",
@@ -4761,7 +4761,7 @@ dependencies = [
 
 [[package]]
 name = "racing-client"
-version = "1.0.0-rc.61"
+version = "1.0.0-rc.62"
 dependencies = [
  "anyhow",
  "bevy",
@@ -4787,14 +4787,14 @@ dependencies = [
 
 [[package]]
 name = "racing-logger"
-version = "1.0.0-rc.61"
+version = "1.0.0-rc.62"
 dependencies = [
  "tracing-subscriber",
 ]
 
 [[package]]
 name = "racing-protocol"
-version = "1.0.0-rc.61"
+version = "1.0.0-rc.62"
 dependencies = [
  "bitcode",
  "ed25519-dalek",
@@ -4806,7 +4806,7 @@ dependencies = [
 
 [[package]]
 name = "racing-server"
-version = "1.0.0-rc.61"
+version = "1.0.0-rc.62"
 dependencies = [
  "anyhow",
  "argon2",
@@ -4825,7 +4825,7 @@ dependencies = [
 
 [[package]]
 name = "racing-sim"
-version = "1.0.0-rc.61"
+version = "1.0.0-rc.62"
 dependencies = [
  "bitcode",
  "glam",

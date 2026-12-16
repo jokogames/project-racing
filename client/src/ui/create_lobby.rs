@@ -25,7 +25,6 @@ use super::widgets::{
     ButtonKind, ButtonLabel, Selectable, Stepper, StepperValue, button, hint, hint_row, panel,
     step_button, text_field,
 };
-use crate::i18n::tr;
 use crate::lobby::{Notice, Tracks};
 use crate::net::{Connection, NetEvent, Network};
 use crate::preferences::{DEFAULT_TRACK, LobbyPreferences, StoredPreferences};
@@ -287,7 +286,7 @@ fn spawn_dialog(
         (
             Setting::Bots,
             "Bots",
-            tr("Bikes the server drives. Each takes a place."),
+            "Cars the server drives. Each takes a place.",
             Stepper {
                 value: chosen.bots,
                 min: 0,
@@ -518,9 +517,7 @@ fn spawn_dialog(
                     TextColor(theme::TEXT),
                 ));
                 panel.spawn((
-                    Text::new(tr(
-                        "This lobby's bikes, against the server's. 100 % changes nothing.",
-                    )),
+                    Text::new("This lobby's car, against the server's. 100 % changes nothing."),
                     fonts.text(12.5, 400),
                     TextColor(theme::TEXT_FAINT),
                     Node {

@@ -1,4 +1,4 @@
-//! Drift marks: the dark line a bike's rear wheel leaves on the road while it drifts, which stays
+//! Drift marks: the dark lines a car's rear wheels leave on the road while it drifts, which stay
 //! there until the next race (since v1.0.0-rc.24, the user's word on 2026-11-30: "les voitures
 //! laissent maintenant des traces de drift sur la route, visibles des autres joueurs et restant
 //! toute la race").
@@ -11,8 +11,8 @@
 //!
 //! Since v1.0.0-rc.54 the marks are the one thing a car leaves behind (the neon trail is gone, the
 //! user's word "On simplifie les perks : on enlève les trails. Les marks au sol doivent être plus
-//! customizables"): besides their color, a style ([`MARK_STYLES`]: a line, a wide band, dashes or
-//! twin lines) and a glow ([`MARK_GLOWS`]: none, soft, or bright enough to bloom).
+//! customizables"): besides their color, a style ([`MARK_STYLES`]: two lines, wide bands, dashes or
+//! twin lines under each wheel) and a glow ([`MARK_GLOWS`]: none, soft, or bright enough to bloom).
 //!
 //! A car's marks go in chunks of at most [`CHUNK_QUADS`] quads: only the newest is built again as
 //! it grows, the older ones staying as they are, so a whole race of drifting costs a mesh rebuild
@@ -35,8 +35,10 @@ use crate::screen::Screen;
 use crate::track::CurrentTrack;
 use crate::world;
 
-/// Where the rear wheel touches the road, from the middle of the drawn body: meters back.
-const REAR: f32 = -1.3;
+/// Where the rear wheels touch the road, from the middle of the drawn body: meters back, and out
+/// to each side.
+const REAR: f32 = -1.4;
+const WHEEL_OUT: f32 = 1.15;
 /// How wide a mark is, and how far apart its points are laid, in meters.
 const WIDTH: f32 = 0.34;
 const SPACING: f32 = 1.2;
@@ -135,11 +137,11 @@ struct MarkChunk {
     mesh: Handle<Mesh>,
 }
 
-/// Where each bike's wheel last laid a point, while it drifts on the road; and which race the
+/// Where each car's wheels last laid a point, while it drifts on the road; and which race the
 /// marks belong to.
 #[derive(Resource, Default)]
 struct Laying {
-    last: HashMap<CarId, Vec3>,
+    last: HashMap<CarId, [Vec3; 2]>,
     /// Counts each car's laid steps, so dashes alternate.
     steps: HashMap<CarId, u32>,
     race: Option<u32>,
@@ -158,10 +160,12 @@ fn forget_marks(
     *laying = Laying::default();
 }
 
-/// Where a bike's rear wheel touches the road, as its body is drawn, in the plane.
-fn rear_wheel(car: &Car) -> Vec2 {
+/// Where a car's rear wheels touch the road, as its body is drawn, in the plane.
+fn rear_wheels(car: &Car) -> [Vec2; 2] {
     let heading = Vec2::from_angle(car.body_heading());
-    car.position + crate::race::swing_offset(car) + heading * REAR
+    let middle = car.position + crate::race::swing_offset(car) + heading * REAR;
+    let out = heading.perp() * WHEEL_OUT;
+    [middle + out, middle - out]
 }
 
 /// The quad of a mark from `from` to `to`, [`WIDTH`] across.
@@ -179,7 +183,7 @@ fn band(from: Vec3, to: Vec3, width: f32, out: f32) -> Option<[Vec3; 4]> {
     Some([from - across, from + across, to + across, to - across])
 }
 
-/// What the wheel lays from `from` to `to` in `style`, at its `step`-th step.
+/// What one wheel lays from `from` to `to` in `style`, at its `step`-th step.
 fn style_quads(style: MarkStyle, from: Vec3, to: Vec3, step: u32) -> Vec<[Vec3; 4]> {
     match style {
         MarkStyle::Lines => band(from, to, WIDTH, 0.0).into_iter().collect(),
@@ -243,30 +247,36 @@ fn lay_marks(
     let mut changed: HashMap<CarId, Vec<[Vec3; 4]>> = HashMap::new();
     for snapshot in &view.cars {
         let car = &snapshot.car;
-        let wheel = rear_wheel(car);
-        let projection = track.0.project_near(wheel, car.road);
+        let wheels = rear_wheels(car).map(|wheel| {
+            let projection = track.0.project_near(wheel, car.road);
+            let on_road = track.0.over_road(&projection);
+            let height = track.0.surface_at(&projection).height + LIFT;
+            (world::position(wheel, height), on_road)
+        });
         let laying_now =
-            car.is_drifting() && car.altitude <= 0.05 && track.0.over_road(&projection);
+            car.is_drifting() && car.altitude <= 0.05 && wheels.iter().all(|(_, on_road)| *on_road);
         if !laying_now {
             laying.last.remove(&snapshot.id);
             continue;
         }
-        let point = world::position(wheel, track.0.surface_at(&projection).height + LIFT);
+        let points = wheels.map(|(at, _)| at);
         match laying.last.get(&snapshot.id).copied() {
             None => {
-                laying.last.insert(snapshot.id, point);
+                laying.last.insert(snapshot.id, points);
             }
-            Some(last) if last.distance(point) >= SPACING => {
+            Some(last) if last[0].distance(points[0]) >= SPACING => {
                 // Brought back to a checkpoint mid-drift: no line across the circuit.
-                if last.distance(point) < SPACING * 8.0 {
+                if last[0].distance(points[0]) < SPACING * 8.0 {
                     let style = look_of(snapshot.id).1;
                     let step = laying.steps.entry(snapshot.id).or_default();
                     *step = step.wrapping_add(1);
                     let step = *step;
                     let quads = changed.entry(snapshot.id).or_default();
-                    quads.extend(style_quads(style, last, point, step));
+                    for (from, to) in last.into_iter().zip(points) {
+                        quads.extend(style_quads(style, from, to, step));
+                    }
                 }
-                laying.last.insert(snapshot.id, point);
+                laying.last.insert(snapshot.id, points);
             }
             Some(_) => {}
         }
@@ -326,13 +336,16 @@ fn preview_points() -> Vec<Vec3> {
         .collect()
 }
 
-/// Drift marks as the garage draws them under its turning car, in `style`, along
-/// [`preview_points`].
+/// Drift marks as the garage draws them under its turning car, in `style`: under each rear wheel
+/// along [`preview_points`].
 pub fn preview_quads(style: MarkStyle) -> Vec<[Vec3; 4]> {
     let points = preview_points();
     let mut quads = Vec::new();
     for (step, pair) in points.windows(2).enumerate() {
-        quads.extend(style_quads(style, pair[0], pair[1], step as u32));
+        for side in [-1.0, 1.0] {
+            let at = |point: Vec3| point + Vec3::Z * (side * WHEEL_OUT);
+            quads.extend(style_quads(style, at(pair[0]), at(pair[1]), step as u32));
+        }
     }
     quads
 }
@@ -384,11 +397,11 @@ mod tests {
     }
 
     #[test]
-    fn the_wheel_sits_behind_the_middle_of_the_bike() {
+    fn the_wheels_sit_behind_the_body_on_either_side() {
         let car = Car::default();
-        let back = rear_wheel(&car) - car.position;
+        let [left, right] = rear_wheels(&car);
         let heading = Vec2::from_angle(car.body_heading());
-        assert!(back.dot(heading) < -1.0);
-        assert!(back.perp_dot(heading).abs() < 1e-4);
+        assert!((left - car.position).dot(heading) < 0.0);
+        assert!((left.distance(right) - 2.0 * WHEEL_OUT).abs() < 1e-4);
     }
 }

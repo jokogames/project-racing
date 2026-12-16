@@ -2,8 +2,8 @@
 //! moves on top of that is drawn here, so that it looks as heavy as it drives (see
 //! `docs/simulation.md#weight`).
 //!
-//! Every bike leans into its turns, wheels and all, and its body rides on springs of its own over
-//! its wheels. It pitches back as the bike gathers speed, sinks into a bowl and at the foot of a dive and lifts over a crest, then
+//! Every car's body rides on springs of its own. It pitches back as the car gathers speed, rolls to
+//! the outside of a turn, sinks into a bowl and at the foot of a dive and lifts over a crest, then
 //! settles slowly, overshooting a little, as something heavy does. Nothing is scripted: what pushes
 //! the springs is the acceleration the car really has, read from how its displayed velocity changes
 //! from one frame to the next, gravity included. A wall jolts the body because it changes the
@@ -40,19 +40,21 @@ const PITCH: Spring = Spring {
     gain: 0.09 * PI / 180.0,
     limit: 4.0 * PI / 180.0,
 };
-/// The whole bike leaning into its turn, about its own length at the road, wheels and rider with
-/// it (since v1.0.0-rc.61, the cyber-bikes; the cars' bodies rolled to the outside): about 17
-/// degrees in a turn at 30 m/s², toward 40 in the hardest drift. Quick, so the lean goes with the
-/// stick, and damped, so a bike comes upright without swinging past.
-const LEAN: Spring = Spring {
-    frequency: 2.0,
-    damping: 0.8,
-    gain: 0.6 * PI / 180.0,
-    limit: 40.0 * PI / 180.0,
+/// The body rolling about the car's length, to the outside of a turn. Heavier since v0.1.44, at
+/// the user's word for more weight: slower to lean and to come back (1 Hz, 1.3 before), and
+/// further, 9 degrees where 6 was already reached at half lock at 209 km/h. Firmer since
+/// v1.0.0-rc14, at the user's word "la voiture est savonneuse dans ses trajectoires": at 1 Hz and
+/// 0.4 the body rocked like a boat out of every turn and swung back past level. Now it leans less,
+/// 5 degrees at most, and settles without swinging back. Bouncy since v1.0.0-rc.44 (see
+/// [`PITCH`]): it leans further, 7 degrees at most, and rocks back once past level as it rights
+/// itself. Heavier since v1.0.0-rc.55 (see [`PITCH`]): half the lean, 3.5 degrees at most, slower
+/// and damped to 0.7, so the body no longer tips out of a turn and back.
+const ROLL: Spring = Spring {
+    frequency: 1.2,
+    damping: 0.7,
+    gain: 0.05 * PI / 180.0,
+    limit: 3.5 * PI / 180.0,
 };
-/// How far from the middle of a tire its edge carries a leaning bike, in meters: it rises as it
-/// leans rather than sink its tires into the road.
-const TIRE_EDGE: f32 = 0.18;
 /// The body sinking toward the road when it is pressed into it, and rising when it is lightened,
 /// in meters. Stiffer than the rest: a banking transition taken off the centerline lifts the car
 /// at four or five times gravity, and a softer body would bob through every one of them.
@@ -70,15 +72,14 @@ const HEAVE: Spring = Spring {
 /// How high the body rides over its wheels, in meters, beyond where it was drawn: the car stands
 /// on its suspension (since v1.0.0-rc.44, the user's word "tu peux lever légèrement les voitures
 /// par rapport aux roues"). The wheels stay on the road; only the body sways.
-/// Less since v1.0.0-rc.61: a bike's shell sits close over its wheels.
-pub const RIDE_HEIGHT: f32 = 0.06;
+pub const RIDE_HEIGHT: f32 = 0.15;
 /// How fast a hit sends the body down onto its springs, in m/s per m/s of speed lost at once:
 /// every jolt shakes it up and down as well as about.
 const HIT_BOUNCE: f32 = 0.08;
 /// How hard the road's hold (`Car::load`) presses the body onto its springs, in m/s² per unit of
 /// hold beyond the car's weight: at top speed, the shipped hold of 0.35 sinks the body 5 cm
 /// (since v1.0.0-rc.26, the user's word "Il faut qu'il y ait une force d'adhérence avec la
-/// route").
+/// route"). The same hold stiffens the roll: the car leans out of a turn `load` times less.
 const HOLD_PRESS: f32 = 3.0 * GRAVITY;
 /// The body turns about this point of the car, low and in the middle, where its wheels would be.
 const PIVOT: Vec3 = Vec3::new(0.0, 0.25, 0.0);
@@ -123,8 +124,8 @@ pub struct Push {
 #[derive(Component)]
 pub struct CarBody;
 
-/// A bike's wheels: they stay on the road under the swaying body, leaning with it, and turning
-/// over with it in a barrel roll or pressed onto a wall.
+/// A car's wheels: they stay on the road under the swaying body, turning over with it only in a
+/// barrel roll or pressed onto a wall.
 #[derive(Component)]
 pub struct CarWheels;
 
@@ -133,7 +134,7 @@ pub struct CarWheels;
 pub struct Sway {
     motion: Motion,
     pitch: Oscillator,
-    lean: Oscillator,
+    roll: Oscillator,
     heave: Oscillator,
 }
 
@@ -141,22 +142,23 @@ impl Sway {
     /// Brings the body to rest, its springs neither stretched nor moving.
     fn rest(&mut self) {
         self.pitch = Oscillator::default();
-        self.lean = Oscillator::default();
+        self.roll = Oscillator::default();
         self.heave = Oscillator::default();
     }
 
-    /// How the bike stands, `seconds` after the last frame, pushed by `push`, or by nothing but gravity
+    /// The car's body, `seconds` after the last frame, pushed by `push`, or by nothing but gravity
     /// when there is nothing to tell. `travel` is how the car would sit on the road along its
     /// path, `body` how its body is turned there, swung across that path in a drift.
     ///
-    /// The springs feel the push along the path (since v1.0.0-rc.25): felt in the body's frame, a
-    /// drift's turn, the hardest push there is, went into the pitch as the body swung 55 degrees
-    /// across, so every drift rocked the nose (the user's word "on dirait que la voiture se
-    /// balance"). A drifting bike leans into its turn, about its own length, however far it is
-    /// swung.
+    /// The springs feel the push along the path and lean the body about the path's own axes
+    /// (since v1.0.0-rc.25): felt in the body's frame, a drift's turn, the hardest push there is,
+    /// went from the roll into the pitch as the body swung 55 degrees across, so every drift
+    /// pitched the car's nose and set it back again, rocking it (the user's word "on dirait que la
+    /// voiture se balance"). Now a drifting car leans to the outside of its turn, however far its
+    /// body is swung.
     ///
     /// `load` is how hard the road holds the car (`Car::load`, 1 with no hold): it presses the
-    /// body down onto its springs.
+    /// body down onto its springs and stiffens its roll.
     fn settle(
         &mut self,
         push: Option<Push>,
@@ -164,49 +166,35 @@ impl Sway {
         body: Quat,
         load: f32,
         seconds: f32,
-    ) -> Posture {
+    ) -> Transform {
         let acceleration = push.map_or(Vec3::ZERO, |push| push.acceleration);
         // What the springs feel, along the path: `+x` ahead, `+y` up from the road and `+z` to the
         // right. Gravity presses the car into the road, and pulls it sideways on a bank and back
         // or forth on a slope.
         let felt = travel.inverse() * (acceleration + Vec3::Y * GRAVITY);
         // Pushed ahead, the body stays behind: its nose lifts. Pushed to the right, as in a right
-        // turn, the bike leans right, a positive turn about `+x`. Pressed into the road harder than
+        // turn, its top swings left, a negative turn about `+x`. Pressed into the road harder than
         // gravity alone, it sinks.
         self.pitch.step(&PITCH, felt.x, seconds);
         if let Some(push) = push {
             self.heave.kick(-push.impact * HIT_BOUNCE);
         }
         let load = load.max(1.0);
-        self.lean.step(&LEAN, felt.z, seconds);
+        self.roll.step(&ROLL, -felt.z / load, seconds);
         self.heave.step(
             &HEAVE,
             -(felt.y - GRAVITY) - (load - 1.0) * HOLD_PRESS,
             seconds,
         );
 
-        let along_path = Quat::from_rotation_z(self.pitch.shown(&PITCH));
-        // The same pitch, about the path's axes as the body sees them.
+        let along_path = Quat::from_rotation_z(self.pitch.shown(&PITCH))
+            * Quat::from_rotation_x(self.roll.shown(&ROLL));
+        // The same lean, about the path's axes as the body sees them.
         let across = body.inverse() * travel;
         let rotation = across * along_path * across.inverse();
-        let lean = self.lean.shown(&LEAN);
-        Posture {
-            lean: Transform::from_xyz(0.0, TIRE_EDGE * lean.sin().abs(), 0.0)
-                .with_rotation(Quat::from_rotation_x(lean)),
-            sprung: Transform::from_translation(
-                PIVOT - rotation * PIVOT + Vec3::Y * self.heave.shown(&HEAVE),
-            )
-            .with_rotation(rotation),
-        }
+        Transform::from_translation(PIVOT - rotation * PIVOT + Vec3::Y * self.heave.shown(&HEAVE))
+            .with_rotation(rotation)
     }
-}
-
-/// How a bike stands on the road: how it leans, its wheels with it, and how its body has moved on
-/// its springs over them.
-#[derive(Debug, Default, Clone, Copy)]
-struct Posture {
-    lean: Transform,
-    sprung: Transform,
 }
 
 /// How a car moved last frame, to tell how it is pushed in this one.
@@ -290,7 +278,7 @@ impl Oscillator {
 
 /// How high over the road a barrel roll turns the car about, in meters: about the middle of its
 /// body.
-const ROLL_AXIS_HEIGHT: f32 = 0.9;
+const ROLL_AXIS_HEIGHT: f32 = 0.6;
 
 /// The edge a car pressed onto a wall rolls over: low on its side, about where its hull's
 /// widest point meets the road, so the underside comes to lie against the wall.
@@ -346,10 +334,10 @@ pub(crate) fn sway(
             Some(tuning) if !car.is_airborne() => car.load(tuning),
             _ => 1.0,
         };
-        let posture = sway.settle(push, travel, place.rotation, load, seconds);
-        let mut body = posture.lean * Transform::from_xyz(0.0, RIDE_HEIGHT, 0.0) * posture.sprung;
-        // The wheels share the lean and the turns below, not the springs.
-        let mut under = posture.lean;
+        let mut body = Transform::from_xyz(0.0, RIDE_HEIGHT, 0.0)
+            * sway.settle(push, travel, place.rotation, load, seconds);
+        // The wheels share only the turns below, not the springs.
+        let mut under = Transform::default();
         // A barrel roll (a Dash with the stick at rest): once round along the car's length,
         // about its middle, easing in and out.
         if let Some(tuning) = tuning {
@@ -399,10 +387,10 @@ mod tests {
 
     const FRAME: f32 = 1.0 / 60.0;
 
-    /// A drift's turn leans the bike into it, however far it is swung across its path: its nose
-    /// neither dips nor lifts for it (since v1.0.0-rc.25).
+    /// A drift's turn leans the body to the outside of its path, however far the body is swung
+    /// across it: the body's nose neither dips nor lifts for it (since v1.0.0-rc.25).
     #[test]
-    fn a_swung_bike_leans_into_its_turn_without_pitching() {
+    fn a_swung_body_leans_out_of_its_turn_without_pitching() {
         // The path along `+x`, turning right: pushed toward `+z`.
         let push = Some(Push {
             acceleration: Vec3::Z * 40.0,
@@ -411,30 +399,30 @@ mod tests {
         let tilt = |swung: f32| {
             let body = Quat::from_rotation_y(swung.to_radians());
             let mut sway = Sway::default();
-            let mut posture = Posture::default();
+            let mut lean = Transform::default();
             for _ in 0..120 {
-                posture = sway.settle(push, Quat::IDENTITY, body, 1.0, FRAME);
+                lean = sway.settle(push, Quat::IDENTITY, body, 1.0, FRAME);
             }
-            // Where the bike's top and its nose point, in the world.
-            let shown = body * posture.lean.rotation * posture.sprung.rotation;
-            (shown * Vec3::Y, shown * Vec3::X)
+            // Where the body's top points, in the world.
+            body * lean.rotation * Vec3::Y
         };
         let straight = tilt(0.0);
         let swung = tilt(55.0);
-        for (top, nose) in [straight, swung] {
-            assert!(top.z > 0.2, "no lean: {top}");
-            assert!((top.y - straight.0.y).abs() < 1e-3, "{top}");
-            assert!(nose.y.abs() < 1e-3, "the nose pitched: {nose}");
-        }
+        assert!(straight.z < -0.02, "no lean: {straight}");
+        assert!(
+            (swung - straight).length() < 1e-3,
+            "{swung} against {straight}"
+        );
+        assert!(swung.x.abs() < 1e-3, "the nose pitched: {swung}");
     }
 
     /// Drives a car along `+x` for `seconds` with a world acceleration of `acceleration`, starting
     /// at `speed`, and returns its body as it stands then.
-    fn pushed(acceleration: Vec3, speed: f32, seconds: f32) -> (Sway, Posture) {
+    fn pushed(acceleration: Vec3, speed: f32, seconds: f32) -> (Sway, Transform) {
         let mut sway = Sway::default();
         let mut position = Vec3::ZERO;
         let mut velocity = Vec3::X * speed;
-        let mut body = Posture::default();
+        let mut body = Transform::default();
         for _ in 0..(seconds / FRAME) as usize {
             let push = sway.motion.update(position, velocity, FRAME);
             body = sway.settle(push, Quat::IDENTITY, Quat::IDENTITY, 1.0, FRAME);
@@ -447,21 +435,18 @@ mod tests {
     #[test]
     fn gathering_speed_lifts_the_nose_and_it_settles() {
         let (_, body) = pushed(Vec3::X * 20.0, 10.0, 3.0);
-        let nose = body.sprung.rotation * Vec3::X;
+        let nose = body.rotation * Vec3::X;
         let settled = PITCH.limit * (PITCH.gain * 20.0 / PITCH.limit).tanh();
         assert!(nose.y > 0.0, "{nose}");
         assert!((nose.y.asin() - settled).abs() < 0.002, "{nose} {settled}");
     }
 
-    /// Turning right, the bike is pushed to its right, `+z`, and leans that way, upright again once
-    /// the road runs straight.
+    /// Turning right, the car is pushed to its right, `+z`, and its body leans out to the left.
     #[test]
-    fn a_turn_leans_the_bike_into_it() {
+    fn a_turn_rolls_the_body_to_the_outside() {
         let (_, body) = pushed(Vec3::Z * 30.0, 30.0, 2.0);
-        let top = body.lean.rotation * Vec3::Y;
-        assert!(top.z > 0.2 && top.y > 0.75, "{top}");
-        let (_, straight) = pushed(Vec3::X * 10.0, 30.0, 2.0);
-        assert!((straight.lean.rotation * Vec3::Y).z.abs() < 1e-3);
+        let top = body.rotation * Vec3::Y;
+        assert!(top.z < -0.02, "{top}");
     }
 
     /// Pressed into the road, as in a banked bowl or at the foot of a dive, the body sinks; standing
@@ -469,12 +454,10 @@ mod tests {
     #[test]
     fn pressed_into_the_road_the_body_sinks() {
         let (_, pressed) = pushed(Vec3::Y * 8.0, 0.0, 2.0);
-        assert!(pressed.sprung.translation.y < -0.02, "{pressed:?}");
+        assert!(pressed.translation.y < -0.02, "{pressed:?}");
         let (_, still) = pushed(Vec3::ZERO, 0.0, 2.0);
-        for part in [still.lean, still.sprung] {
-            assert!(part.translation.length() < 1e-4, "{still:?}");
-            assert!(part.rotation.angle_between(Quat::IDENTITY) < 1e-3);
-        }
+        assert!(still.translation.length() < 1e-4, "{still:?}");
+        assert!(still.rotation.angle_between(Quat::IDENTITY) < 1e-4);
     }
 
     /// A hit or a landing sets the body bouncing: down onto its springs, back up past where it
@@ -494,7 +477,7 @@ mod tests {
         for frame in 0..180 {
             let push = if frame == 0 { hit } else { still };
             let body = sway.settle(push, Quat::IDENTITY, Quat::IDENTITY, 1.0, FRAME);
-            heights.push(body.sprung.translation.y);
+            heights.push(body.translation.y);
         }
         let lowest = heights.iter().copied().fold(f32::MAX, f32::min);
         let highest = heights[..90].iter().copied().fold(f32::MIN, f32::max);
@@ -509,11 +492,11 @@ mod tests {
         for frame in [1.0 / 300.0, 1.0 / 15.0] {
             let mut oscillator = Oscillator::default();
             for _ in 0..(5.0 / frame) as usize {
-                oscillator.step(&LEAN, 500.0, frame);
-                assert!(oscillator.shown(&LEAN).abs() <= LEAN.limit);
+                oscillator.step(&ROLL, 500.0, frame);
+                assert!(oscillator.shown(&ROLL).abs() <= ROLL.limit);
             }
-            oscillator.step(&LEAN, 0.0, 10.0);
-            assert!(oscillator.shown(&LEAN).abs() < 1e-3, "{oscillator:?}");
+            oscillator.step(&ROLL, 0.0, 10.0);
+            assert!(oscillator.shown(&ROLL).abs() < 1e-3, "{oscillator:?}");
         }
     }
 
