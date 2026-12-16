@@ -3,7 +3,7 @@
 #   ./run.ps1                                        build, start a local server, play
 #   ./run.ps1 --guest --lobby Test --min-players 1   straight into a race, alone
 #   ./run.ps1 -Clients 2 --guest --lobby Test        two players on one machine
-#   ./run.ps1 --autopilot-drift --track hippodrome   let it drive the circuit
+#   ./run.ps1 --autopilot-drift --track bunny   let it drive the circuit
 #   ./run.ps1 -Online                                play on jokogames.com
 #   ./run.ps1 -Web                                   play in the browser
 #   ./run.ps1 -Test -Jobs 1                          the tests, one at a time

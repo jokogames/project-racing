@@ -38,9 +38,9 @@ const COMMAND_BUFFER: usize = 256;
 /// How often the matchmaker looks at the queue.
 const MATCHMAKING_PERIOD: Duration = Duration::from_millis(250);
 
-/// Laps of a ranked race, and of the lobbies quick play opens: five of the Hippodrome, about a
-/// minute and a half (two of the Odyssey from v0.1.49 to v1.0.0-rc12).
-const LAPS: u8 = 5;
+/// Laps of a ranked race, and of the lobbies quick play opens: two of Bunny Hop, about
+/// a minute and a half (five of the Hippodrome until v1.0.0-rc.62).
+const LAPS: u8 = 2;
 /// How many players a lobby quick play opens wants, and holds.
 const QUICK_PLAY_MIN_PLAYERS: u8 = 2;
 const QUICK_PLAY_MAX_PLAYERS: u8 = 8;

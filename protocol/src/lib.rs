@@ -20,7 +20,7 @@ pub mod ranked;
 pub mod rewards;
 
 /// Bump on every incompatible protocol change.
-pub const PROTOCOL_VERSION: u32 = 55;
+pub const PROTOCOL_VERSION: u32 = 56;
 
 /// Local server port. In production, the reverse proxy terminates TLS and forwards here.
 pub const DEFAULT_PORT: u16 = 8080;
@@ -982,7 +982,7 @@ mod tests {
     fn lobby_settings_validation() {
         let settings = LobbySettings {
             name: "Friday night".into(),
-            track: "hippodrome".into(),
+            track: "bunny".into(),
             laps: 3,
             min_players: 2,
             max_players: 8,

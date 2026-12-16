@@ -1582,7 +1582,7 @@ impl Car {
         let curvature = if self.is_drifting() {
             // The steering sets the curve the car travels on, and it is signed: centered runs
             // straight, fully to one side turns on `drift_radius_tight`, whichever side the drift
-            // is on. The curve tightens from the gripping car's as the body swings out, so a drift
+            // is on. The curve tightens as the body swings out, so a drift
             // turns harder as it gets under way rather than all at once; and that is all the body
             // does to where the car goes.
             let mut drifting = 1.0 / tuning.drift_radius_tight;
@@ -1592,7 +1592,13 @@ impl Car {
                 let held = (self.drift_held / DRIFT_BUTTON_TIGHTEN_TIME).min(1.0);
                 drifting /= 1.0 + (tuning.drift_button_tighten - 1.0) * held;
             }
-            gripping + (drifting - gripping) * self.swung(tuning)
+            // Past top speed the curve opens with the speed, so a boost or the turbo never turns a
+            // slide faster than top speed does (since v1.0.0-rc.63).
+            let over = (steering_speed / tuning.top_speed).max(1.0);
+            // A slide never turns tighter than its own curve while its body swings out (since
+            // v1.0.0-rc.63): started on the gripping car's, tighter at speed, it darted to the side.
+            let start = gripping.min(1.0 / tuning.drift_radius_tight);
+            (start + (drifting - start) * self.swung(tuning)) / over
         } else {
             gripping
         };
@@ -3959,17 +3965,21 @@ mod tests {
         // that much further in the same time (47.4 degrees at half a second), and the body swings
         // round slower (`drift_swing_rate` 110, `drift_kick_swing` 140): 12.0 degrees out at a
         // tenth of a second, 28.5 at a quarter.
-        for (seconds, body, path) in [(0.1, 12.0, 7.3), (0.25, 28.5, 22.8), (0.5, 44.6, 47.4)] {
+        // Since v1.0.0-rc.63 the free slide is calmer, at the user's word "Quand on glisse [...] on
+        // déporte encore trop et trop vite": the body half as far out at a quarter of a second and
+        // 28 degrees at most rather than 45, the path turning 111 degrees in 1.5 s rather than 142.
+        for (seconds, body, path) in [(0.1, 6.2, 4.8), (0.25, 15.2, 15.7), (0.5, 27.0, 34.6)] {
             let (b, p) = drift(3, seconds);
             near(&format!("tapped, body at {seconds} s"), b, body, 2.0);
             near(&format!("tapped, path at {seconds} s"), p, path, 2.0);
         }
-        near("tapped, path at 1.5 s", drift(3, 1.5).1, 142.1, 3.0);
+        near("tapped, path at 1.5 s", drift(3, 1.5).1, 110.6, 3.0);
         // Held, since v0.1.78: calmer than it was (94 degrees at 1 s), the body settling at 36
         // degrees instead of 55, no speed lost, and charging 1.7 times faster than a tap.
         // Since v1.0.0-rc.60 the button brakes: the path turns 84.8 degrees in that second rather
         // than 101.1, and the body, less held by the road at that speed, stands 33.5 out.
-        near("held, path at 1 s", drift(usize::MAX, 1.0).1, 84.8, 3.0);
+        // 76.3 since v1.0.0-rc.63, the slide starting calmer.
+        near("held, path at 1 s", drift(usize::MAX, 1.0).1, 76.3, 3.0);
         near("held, body at 1 s", drift(usize::MAX, 1.0).0, 33.5, 2.0);
         let held_for = |hold: usize| {
             let mut car = fast();
@@ -3997,7 +4007,7 @@ mod tests {
         // `steering_rate` 20, docs/simulation.md#the-phone-calibrated), so a drift broken into
         // has turned 33.6 degrees by half a second rather than 31.2.
         // At the speed of v1.0.0-rc.55, 40.6 degrees by half a second, the body slower to swing.
-        for (seconds, body, path) in [(0.5, 20.9, 40.6), (0.75, 41.9, 65.8)] {
+        for (seconds, body, path) in [(0.5, 14.4, 36.2), (0.75, 26.6, 55.3)] {
             let (b, p) = drift(0, seconds);
             near(&format!("broken into, body at {seconds} s"), b, body, 2.0);
             near(&format!("broken into, path at {seconds} s"), p, path, 2.0);
@@ -4024,17 +4034,18 @@ mod tests {
         near(
             "let go of, seconds",
             ticks_out as f32 * TICK_SECONDS,
-            0.48,
+            0.43,
             0.04,
         );
         let turned = wrap_angle(car.velocity.to_angle() - travel)
             .to_degrees()
             .abs();
-        near("let go of, path", turned, 20.8, 2.0);
+        near("let go of, path", turned, 13.3, 2.0);
 
         // Carried over through an S, the button held: the body 20 degrees past the line (45 until
         // v0.1.77, when a held drift swung out to 55 degrees; 30 until v1.0.0-rc.26, when it
-        // stopped at 36; it stops at 26.5 at top speed now, held by the road).
+        // stopped at 36; it stops at 26.5 at top speed now, held by the road). In 0.92 s since
+        // v1.0.0-rc.63 (0.55 before), the body swinging at 60 degrees a second rather than 110.
         let mut car = fast();
         for _ in 0..ticks(1.0) {
             car.step(drifting(1.0), &tuning, &track);
@@ -4047,7 +4058,7 @@ mod tests {
         near(
             "carried over, seconds",
             ticks_over as f32 * TICK_SECONDS,
-            0.55,
+            0.92,
             0.04,
         );
         let off = off.into_inner();

@@ -7,7 +7,7 @@
 //! the race: the circuit, its city and the cars on entering a lobby (about sixty), then a turbo,
 //! a car model seen for the first time. Natively Bevy makes them off the main thread
 //! and nothing shows. So the game now draws, once, behind a loading screen, a piece of everything
-//! a race shows -- the Hippodrome and its city, every car, every turbo skin, a jump's
+//! a race shows -- a night circuit and its city, a surface of the test hall, every car, every turbo skin, a jump's
 //! ring, a gauge -- in front of the camera as the menu sets it, with a fog as a race has, and
 //! goes to the first screen once every pipeline is made and no new one has come for a moment.
 //! The pipelines stay in the cache for the rest of the run. See docs/web.md#shaders-compiled-mid-race.
@@ -30,8 +30,9 @@ use crate::screen::Screen;
 use crate::ui::gauges::ArcMaterial;
 use crate::ui::theme::{self, Fonts};
 
-/// The circuit drawn: the one shipped, so its road, walls, scenery and city are a race's.
-const HIPPODROME: &str = include_str!("../../server/data/tracks/hippodrome.ron");
+/// The circuit drawn: an oval at night, so the road, walls, scenery and city of the circuits the
+/// level editor makes are ready too. The test hall's own surface is drawn with the effects.
+pub(crate) const NIGHT_CIRCUIT: &str = include_str!("warm_up/night.ron");
 
 /// Where the scene is set, in front of the menu's camera (`ui/backdrop.rs`): the grid's first slot
 /// this far down and ahead of it, the road running away from it.
@@ -268,7 +269,7 @@ fn advance(
     match progress.step {
         Step::Start | Step::Done => {}
         Step::Road => {
-            let description: TrackDescription = match ron::from_str(HIPPODROME) {
+            let description: TrackDescription = match ron::from_str(NIGHT_CIRCUIT) {
                 Ok(description) => description,
                 Err(error) => {
                     error!("the loading's circuit cannot be read: {error}");

@@ -89,9 +89,16 @@ const PIVOT: Vec3 = Vec3::new(0.0, 0.25, 0.0);
 /// body is not thrown about for it.
 const TELEPORT_DISTANCE: f32 = 6.0;
 const TELEPORT_SPEED: f32 = 45.0;
-/// Driving never changes the velocity faster than this, in m/s²: a boost pushes at 35 and the
-/// tightest drift turns the car at about 90. Beyond it, the car hit something.
+/// A hit takes more than this from the car, in m/s²: what its velocity changed by beyond it is how
+/// hard it was.
 const IMPACT_ACCELERATION: f32 = 150.0;
+/// And it slows the car harder than anything driving does, in m/s²: the drift button brakes at 32,
+/// the overspeed after a turbo fades at 15, a climb takes a few more. Told by the change of velocity
+/// alone until v1.0.0-rc.62, a hit was also any fast turn: since the cars of v1.0.0-rc.55 a drift at
+/// full lock turns them at 140 m/s², over 200 on the turbo, so every one of them shook the camera,
+/// knocked the body down on its springs and rumbled the pad from start to end (the user's word
+/// "Ca tremble trop").
+const IMPACT_BRAKING: f32 = 65.0;
 /// The springs are stepped this finely at most, in seconds, so a slow frame cannot make them blow
 /// up.
 const MAX_STEP: f32 = 1.0 / 120.0;
@@ -221,9 +228,16 @@ impl Motion {
         // A hit is told by the speed lost along the road: landing stops the car falling all at
         // once, which the springs feel, but it is not a hit.
         let along = Vec3::new(acceleration.x, 0.0, acceleration.z);
+        let flat = |velocity: Vec3| Vec2::new(velocity.x, velocity.z).length();
+        let braked = (flat(last_velocity) - flat(velocity)) / seconds;
+        let impact = if braked > IMPACT_BRAKING {
+            (along.length() - IMPACT_ACCELERATION).max(0.0) * seconds
+        } else {
+            0.0
+        };
         Some(Push {
             acceleration,
-            impact: (along.length() - IMPACT_ACCELERATION).max(0.0) * seconds,
+            impact,
         })
     }
 }
@@ -501,6 +515,43 @@ mod tests {
     }
 
     /// A wall changes the velocity at once, which counts as a hit; driving never does.
+    /// The shipped car sliding at full lock on the turbo, then braked by the drift button: pushed
+    /// far harder than a hit used to be told by, and nothing of it is a hit.
+    #[test]
+    fn the_hardest_drift_is_not_a_hit() {
+        use racing_sim::car::{Car, CarInput, CarTuning};
+        use racing_sim::track::{Track, TrackDescription};
+
+        let tuning: CarTuning = ron::from_str(include_str!("../../server/data/car.ron")).unwrap();
+        let description: TrackDescription =
+            ron::from_str(include_str!("../../server/data/tracks/bunny.ron")).unwrap();
+        let track = Track::build(&description).unwrap();
+        let mut car = Car::on_grid(&track, 0);
+        let start = track.point_at(400.0);
+        car.position = start.position;
+        car.velocity = start.direction * tuning.turbo_top_speed;
+        car.heading = start.direction.to_angle();
+        let mut motion = Motion::default();
+        let mut hardest = 0.0f32;
+        for tick in 0..45 {
+            // Swerving one way and the other, the button tapped then held.
+            let steer = if tick / 15 % 2 == 0 { 1.0 } else { -1.0 };
+            let drift = !(3..30).contains(&tick);
+            car.step(
+                CarInput::new(true, steer).with_drift(drift),
+                &tuning,
+                &track,
+            );
+            let place = world::position(car.position, 0.0);
+            let velocity = world::direction(car.velocity);
+            if let Some(push) = motion.update(place, velocity, racing_sim::TICK_SECONDS) {
+                hardest = hardest.max(push.acceleration.length());
+                assert_eq!(push.impact, 0.0, "tick {tick}: {push:?}");
+            }
+        }
+        assert!(hardest > 120.0, "{hardest}");
+    }
+
     #[test]
     fn a_hit_is_told_apart_from_driving() {
         let mut motion = Motion::default();
@@ -510,9 +561,10 @@ mod tests {
             .update(Vec3::X * 0.67, Vec3::new(40.0, 0.0, 1.5), FRAME)
             .unwrap();
         assert_eq!(drifting.impact, 0.0, "{drifting:?}");
-        // Into a wall at 15 degrees: the speed into it gone in a tick.
+        // Into a wall at 15 degrees: the speed into it gone in a tick, and half as much along it
+        // (`wall_impact_friction`).
         let hit = motion
-            .update(Vec3::X * 1.34, Vec3::new(39.0, 0.0, -9.0), FRAME)
+            .update(Vec3::X * 1.34, Vec3::new(34.0, 0.0, -9.0), FRAME)
             .unwrap();
         assert!(hit.impact > 5.0, "{hit:?}");
     }

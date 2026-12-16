@@ -1383,13 +1383,13 @@ mod tests {
         let tracks = content::load_tracks(&data_dir).unwrap();
         let tuning =
             content::load_car_tuning(&data_dir.join(content::CAR_TUNING_FILE), &tracks).unwrap();
-        (Arc::clone(&tracks["hippodrome"]), tuning)
+        (Arc::clone(&tracks["bunny"]), tuning)
     }
 
     fn settings(laps: u8, min_players: u8, max_players: u8) -> LobbySettings {
         LobbySettings {
             name: "Test".into(),
-            track: "hippodrome".into(),
+            track: "bunny".into(),
             laps,
             min_players,
             max_players,
@@ -1606,8 +1606,8 @@ mod tests {
         };
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].car, car);
-        // A sanity check rather than a benchmark: one lap of the hippodrome from the grid is
-        // under half a minute of driving, and what matters here is that the lap was timed at all. What the
+        // A sanity check rather than a benchmark: one lap of Bunny Hop from the grid is
+        // under a minute of driving, and what matters here is that the lap was timed at all. What the
         // autopilot is really worth on a circuit is measured in `content::tests`.
         let time_ms = results[0].time_ms.expect("the race was finished");
         assert!((10_000..100_000).contains(&time_ms), "{time_ms} ms");

@@ -1,3 +1,6 @@
+// Not a circuit anyone races since v1.0.0-rc.63, when only the test hall stayed (the user's word
+// "On ne garde que le niveau de test"): the loading screen draws it, for the night city the level
+// editor still shows, and the prediction's tests drive it.
 // The Hippodrome (v1.0.0-rc13): the one circuit shipped while circuits of quality are made, at the
 // user's word on 2026-11-25: "Supprime tous les niveaux, ne conserve qu'un circuit hyppodrome très
 // simple, on fera du niveau de qualité a la pelle plus tard". Two straights of 260 m and two half

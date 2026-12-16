@@ -28,7 +28,7 @@ pub const DEFAULT_LAPS: u8 = 2;
 pub const DEFAULT_MIN_PLAYERS: u8 = 2;
 pub const DEFAULT_MAX_PLAYERS: u8 = 8;
 /// The track offered first, when the server has it.
-pub const DEFAULT_TRACK: &str = "hippodrome";
+pub const DEFAULT_TRACK: &str = "bunny";
 
 pub struct PreferencesPlugin {
     pub store: IdentityStore,
@@ -310,7 +310,7 @@ mod tests {
             nickname: Some("Turbo Otter".into()),
             lobby: LobbyPreferences {
                 name: Some("Friday night".into()),
-                track: Some("hippodrome".into()),
+                track: Some("bunny".into()),
                 laps: 5,
                 min_players: 3,
                 max_players: 4,
@@ -365,7 +365,7 @@ mod tests {
     fn only_a_lobby_name_the_player_typed_is_kept() {
         let settings = |name: &str| LobbySettings {
             name: name.into(),
-            track: "hippodrome".into(),
+            track: "bunny".into(),
             laps: 3,
             min_players: 2,
             max_players: 8,

@@ -759,7 +759,7 @@ mod tests {
             car: CarId(2),
             settings: LobbySettings {
                 name: "Friday night".into(),
-                track: "hippodrome".into(),
+                track: "bunny".into(),
                 laps: 3,
                 min_players: 2,
                 max_players: 8,

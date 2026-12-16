@@ -110,7 +110,10 @@
     // coté": tapped, the body is 11 degrees out at 0.1 s, 26 at 0.25 s and 48 at 0.5 s (18, 38, 55).
     // 60 since v1.0.0-rc.48, with the swing below, at the user's pick of "plus de toucher: la voiture
     // pivote plus franchement": 44 degrees across at top speed rather than 41.
-    drift_angle: 60.0,
+    // 38 since v1.0.0-rc.63, with the swings below about halved and the curve eased, at the user's
+    // word "Quand on glisse (sans appuyer sur le bouton donc), je trouve qu'on déporte encore trop
+    // et trop vite, corrige ca franchement": 28 degrees across at top speed rather than 44.
+    drift_angle: 38.0,
     // How the body swings there and back: it comes off the travel on the very tick the drift
     // starts, slowly, its swing gathering speed at this many degrees per second per second, up to
     // the fastest swing, in degrees per second, and slowing the same way to stop on its angle.
@@ -121,21 +124,26 @@
     // drift_swing_knee_rate) went in v0.1.57: at 55 degrees and 400 the body never swung fast
     // enough past it for it to change anything.
     // 340 and 125 since v1.0.0-rc.48 (260 and 100 before): the pivot gathers and turns faster.
-    drift_swing_acceleration: 340.0,
-    drift_swing_rate: 110.0,
+    // 200 and 60 since v1.0.0-rc.63 (340 and 110 before).
+    drift_swing_acceleration: 200.0,
+    drift_swing_rate: 60.0,
     // Radius of the curve the car drifts on with the stick fully to one side and the body swung
     // fully out, in meters: the curve tightens from the gripping car's to this one as the body
     // swings out. The stick is signed: centered runs straight and against the drift turns the
     // other way. The car goes where the stick says; it does not run wide. 26 until v0.1.36.
     // Since v0.1.55, 44: the path turns at 75 degrees per second at top speed where 30 turned it at
     // 111, the user finding it turned too fast. Since v1.0.0-rc1, 52: about 65 degrees per second.
-    drift_radius_tight: 52.0,
+    // 64 since v1.0.0-rc.63, at the user's word above: the slide turns calmer. Past top speed, on a
+    // boost or the turbo, the curve opens with the speed, so a slide never turns faster than it
+    // does at top speed.
+    drift_radius_tight: 64.0,
     // Holding the drift button multiplies the drift radius by this: it tightens the turn beyond
     // what the stick alone gives. Held with the stick well against the drift, it carries the drift
     // over to the other side, charge and all, through an S.
     // 0.7 until v0.1.77: held, the drift turned at 105 degrees a second, the user finding it threw
     // the car to the side so fast nobody wanted to hold it. Now it tightens a little.
-    drift_button_tighten: 0.9,
+    // 0.73 since v1.0.0-rc.63, so the held drift keeps its curve of 47 m.
+    drift_button_tighten: 0.73,
     // What holding the button costs, in m/s² when it is pressed, then that much more per second it
     // stays held: a drift costs nothing, tightening it does, harder and harder.
     // 1.5 and 0.5 until v0.1.77: holding braked, so it cost speed and paid nothing. Now it costs
@@ -152,7 +160,8 @@
     // faire du boost/vitesse": held, a drift charges this many times faster, and its body swings
     // out to this share of drift_angle, under control rather than thrown across.
     drift_button_charge: 1.7,
-    drift_button_angle: 0.65,
+    // 1 since v1.0.0-rc.63: a free slide's body now swings no further than a held one's did.
+    drift_button_angle: 1.0,
     // Seconds a press of the drift button is remembered: pressed a moment before the stick is
     // turned, or before the car is fast enough, it still starts the drift. 0.15 until v0.1.34.
     drift_press_buffer: 0.25,
@@ -258,13 +267,15 @@
     // after it the drift is as slow as ever and the stick tightens or opens it. 0 is no kick.
     // Until v0.1.56 three numbers (drift_kick, drift_kick_acceleration, drift_kick_fade), whose
     // only felt effect was that lighter weight (docs/simulation.md#fewer-drift-numbers).
-    drift_kick_time: 0.1,
+    // 0.05 since v1.0.0-rc.63, see drift_angle: the path no longer darts aside as the slide starts.
+    drift_kick_time: 0.05,
     // Since v0.1.55, at the user's word "ça tourne trop vite quand on drift, et on doit vraiment
     // avoir une rotation de la voiture sur son axe beaucoup plus claire": thrown, the body pivots
     // on its own axis, swung out at drift_kick_swing degrees per second and braking onto its
     // angle.
     // 170 since v1.0.0-rc.48 (130 before): thrown, the body is round sooner.
-    drift_kick_swing: 140.0,
+    // 70 since v1.0.0-rc.63, see drift_angle.
+    drift_kick_swing: 70.0,
     // Since v1.0.0-rc6, the user's word "Quand on spam le drift en virage, ça doit faire des à-coups
     // supplémentaires": every new press during a drift, the stick into it, throws the rotation
     // further in by drift_tap_yaw and the body by drift_tap_swing (degrees per second; 36 and 130
@@ -273,7 +284,8 @@
     // since the drifting test laps graze the walls past about 36), and the car's weight takes them
     // back. A press against the turn ends the drift and straightens the car.
     drift_tap_yaw: 36.0,
-    drift_tap_swing: 130.0,
+    // drift_tap_swing 80 since v1.0.0-rc.63, in step with the smaller angle.
+    drift_tap_swing: 80.0,
 
     // Walls. The bounce is the share of the impact speed that comes back, from 0 to 1. The impact
     // friction is the speed along the wall a hit takes, per m/s it takes into it: a graze costs

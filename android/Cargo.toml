@@ -1,6 +1,6 @@
 [package]
 name = "racing-android"
-version = "1.0.0-rc.62"
+version = "1.0.0-rc.63"
 edition = "2024"
 license = "Unlicense"
 publish = false

@@ -348,7 +348,7 @@ fn receive_lobby_events(
     }
 }
 
-const SCRIPT_TRACK: &str = "hippodrome";
+const SCRIPT_TRACK: &str = "bunny";
 
 /// Enters the scripted lobby once connected and listed.
 /// With `--rounds`, leaves the lobby `round_seconds` after entering it, the way a player does

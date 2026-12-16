@@ -453,7 +453,7 @@ mod tests {
     fn shipped() -> (Track, CarTuning) {
         let data = concat!(env!("CARGO_MANIFEST_DIR"), "/../server/data");
         let read = |path: &str| std::fs::read_to_string(format!("{data}/{path}")).unwrap();
-        let description: TrackDescription = ron::from_str(&read("tracks/hippodrome.ron")).unwrap();
+        let description: TrackDescription = ron::from_str(crate::warm_up::NIGHT_CIRCUIT).unwrap();
         let tuning: CarTuning = ron::from_str(&read("car.ron")).unwrap();
         (Track::build(&description).unwrap(), tuning)
     }

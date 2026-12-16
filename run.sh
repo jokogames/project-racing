@@ -4,7 +4,7 @@
 #   ./run.sh                                        build, start a local server, play
 #   ./run.sh --guest --lobby Test --min-players 1   straight into a race, alone
 #   ./run.sh --clients 2 --guest --lobby Test       two players on one machine
-#   ./run.sh --autopilot-drift --track hippodrome   let it drive the circuit
+#   ./run.sh --autopilot-drift --track bunny   let it drive the circuit
 #   ./run.sh --online                               play on jokogames.com
 #   ./run.sh --web                                  play in the browser
 #   ./run.sh --test --jobs 1                        the tests, one at a time

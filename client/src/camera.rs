@@ -103,9 +103,11 @@ const DIP: Spring = Spring {
 };
 /// It shakes when the car hits something: this far, in meters, for every m/s the hit took, up to
 /// `SHAKE_MOST`, dying away in about `SHAKE_FADE` seconds.
-const SHAKE_PER_IMPACT: f32 = 0.012;
-const SHAKE_MOST: f32 = 0.12;
-const SHAKE_FADE: f32 = 0.25;
+/// Half of it since v1.0.0-rc.63, at the user's word "Ca tremble trop" (see `weight.rs`,
+/// `IMPACT_BRAKING`, for the shaking that was no hit at all).
+const SHAKE_PER_IMPACT: f32 = 0.006;
+const SHAKE_MOST: f32 = 0.06;
+const SHAKE_FADE: f32 = 0.2;
 /// No camera goes lower than this over the road beneath it, in meters: a shot worked out from the
 /// car alone would otherwise end up under a road that climbs toward it, or rises into a bank.
 const ROAD_CLEARANCE: f32 = 0.8;

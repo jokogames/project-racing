@@ -248,7 +248,7 @@ mod tests {
     fn settings() -> LobbySettings {
         LobbySettings {
             name: "Ada's lobby".into(),
-            track: "hippodrome".into(),
+            track: "bunny".into(),
             laps: 3,
             min_players: 2,
             max_players: 8,
